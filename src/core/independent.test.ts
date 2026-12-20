@@ -95,7 +95,7 @@ function synthFiles(s: Synth): F[] {
     path: "synth/fonts/synth.yaml",
     text: stringify(doc("Font", "synth", {
       family: "Synth", version: "0.001", upm: 1000, layers: ["vm", ...s.fontLayers],
-      glyphs: glyphs.map((g) => g.name), defaultMaster: s.masters[0].name,
+      glyphs: glyphs.map((g) => g.name), defaultMaster: s.masters[0]!.name,
       masters: s.masters.map((m) => ({ name: m.name, location: {}, layers: m.layers })),
     })),
   });
@@ -111,7 +111,7 @@ function synth(s: Synth) {
   return { project, loadDiags: diagnostics };
 }
 /** Resolve one synthetic glyph; collects every diagnostic from load and resolve. */
-function run(s: Synth, glyph: string, master = s.masters[0].name) {
+function run(s: Synth, glyph: string, master = s.masters[0]!.name) {
   const { project, loadDiags } = synth(s);
   if (!project) return { r: { diagnostics: [] as any[], values: undefined as any, merged: undefined as any }, diags: loadDiags, project };
   const r: any = resolveGlyph(project, "synth", glyph, master);
@@ -137,7 +137,7 @@ test("fixtures/resolve.yaml: every case holds within 0.01", () => {
       checks++;
     }
     for (const [k, want] of Object.entries<number>(c.sides ?? {})) {
-      near(r.values.sides[k].v, want, `${c.glyph}/${c.master} side ${k}`);
+      near(r.values!.sides[k]!.v, want, `${c.glyph}/${c.master} side ${k}`);
       checks++;
     }
   });
@@ -172,7 +172,7 @@ const INFO: Record<string, { form?: string; upper?: boolean; w?: number }> = {
 const hasBold = (m: string) => m === "bold" || m === "bold-condensed";
 const hasCond = (m: string) => m === "condensed" || m === "bold-condensed";
 function model(glyph: string, m: string) {
-  const i = INFO[glyph];
+  const i = INFO[glyph]!;
   let stem = 0.168 * X;
   if (hasCond(m)) stem *= 0.94;
   if (hasBold(m)) stem = 0.29 * X;
@@ -214,7 +214,7 @@ test("law: all 10 glyphs x 4 masters resolve without errors and match the hand-d
     near(val(r, "round_tension").v, 0.6, `${at} round_tension`);
     near(val(r, "join_thin").v, e.join, `${at} join_thin`);
     assert.equal(val(r, "join_thin").u, "ratio");
-    if (INFO[g].w !== undefined) {
+    if (INFO[g]!.w !== undefined) {
       near(val(r, "width").v, e.width, `${at} width`);
       assert.equal(val(r, "width").u, "length");
     }
@@ -222,8 +222,8 @@ test("law: all 10 glyphs x 4 masters resolve without errors and match the hand-d
     if (g === "e") near(val(r, "aperture").v, m === "bold-condensed" ? 0.22 * 0.92 : 0.22, `${at} aperture`);
     if (g === "H") near(val(r, "bar_height").v, 0.52 * 728, `${at} bar_height`);
     for (const [k, v] of Object.entries(e.sides)) {
-      near(r.values.sides[k].v, v, `${at} side ${k}`);
-      assert.equal(r.values.sides[k].u, "length");
+      near(r.values!.sides[k]!.v, v, `${at} side ${k}`);
+      assert.equal(r.values!.sides[k]!.u, "length");
     }
   });
 });
@@ -666,8 +666,8 @@ test("SPEC 11.5: explain mentions each layer that touched the value, in order", 
     return hits[0];
   });
   own.forEach((i, k) => assert.ok(i !== undefined, `file of layer ${order[k]} not named in:\n${e.text}`));
-  const asc = own.every((v, i) => i === 0 || own[i - 1] < v);
-  const desc = own.every((v, i) => i === 0 || own[i - 1] > v);
+  const asc = own.every((v, i) => i === 0 || own[i - 1]! < v!);
+  const desc = own.every((v, i) => i === 0 || own[i - 1]! > v!);
   assert.ok(asc || desc, `layers must appear in application order (or exactly reversed): ${own}\n${e.text}`);
 });
 
