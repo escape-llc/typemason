@@ -74,3 +74,15 @@ Adapting it (the copy still names toolcrib things):
 - Keep the per-issue checklist file in the scratchpad, not the repo.
 - Commit messages and PR bodies end with the attribution lines the session gives.
 - This repo's SPEC.md milestone replaces the issue's contract; `PROGRESS.md` stays current.
+
+## Standing policy: session summaries
+
+`contributing/SESSION_SUMMARIES.md` (copied from toolcrib) says when and how to post a session
+summary: one per commit-worthy checkpoint, after pushing, with a back-link comment on the PR.
+
+Adapting it:
+- Post to the **AI Session Summaries** category of `escape-llc/typemason` Discussions.
+  Repository id `R_kgDOWbLlEQ`, category id `DIC_kwDOWbLlEc4DN9h3`. Ignore the toolcrib ids in the copy.
+- Omit the "PR Review" section until the repo has an automated review.
+- Replace "Toolcrib surface touched" with the Typemason parts, glyphs, flavors or `src/core/` files touched.
+- Post only after the owner agrees, since a Discussion is public.
