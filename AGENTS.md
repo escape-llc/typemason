@@ -44,3 +44,33 @@ Run both before saying any work is done. Never weaken or delete a test to make i
 
 Keep `PROGRESS.md` current: milestone, what works, what doesn't, open questions.
 Start each session by reading it.
+
+## Standing policy: test-first by independent authors
+
+`contributing/TEST_FIRST.md` (copied verbatim from toolcrib) governs every change that adds or
+changes tests. **Read it in full before starting such a change.** In short: a test's expected
+answer must come from outside the code it tests (SPEC.md sections, `fixtures/`, owner rulings,
+hand arithmetic), and be written by someone who has not seen the implementation. The implementer
+never edits those tests. Disputes are settled on proof, never "the code does this".
+
+Adapting it to this repo (the copy still names toolcrib things; this is the translation):
+- No GitHub issues, PRs, Stryker, Playwright or `LAWS.md` yet. The "issue" is the milestone entry in
+  `PROGRESS.md`, the contract is the relevant SPEC.md section, and the laws register is SPEC.md section 11.
+- Roles are subagents (arbiter, test author, implementer). Use them for new work as the policy says.
+- Mutation proofs (step 5) apply: break the code, confirm the tests fail, restore.
+- Record what a step produced in `PROGRESS.md`.
+
+## Standing policy: contributor workflow
+
+`contributing/WORKFLOW.md` (copied from toolcrib) is how every real change gets merged: one
+issue, one conversation, one PR; branch off an up-to-date `main`; verify locally; PR with
+`## Summary` and `## Test plan`; wait for CI; squash-merge; sync `main`. Never commit real
+changes straight to `main`. Remote: `escape-llc/typemason`.
+
+Adapting it (the copy still names toolcrib things):
+- Local checks are `npm test`, `npm run typecheck` and `npm run check`, not the toolcrib scripts.
+- No `ci-complete`, Gemini review, `cli/`, `mcp/`, Discussions summaries or Consumer Patches yet.
+  Skip those steps until the repo has them. Check `gh pr checks` instead of `npm run ci-complete`.
+- Keep the per-issue checklist file in the scratchpad, not the repo.
+- Commit messages and PR bodies end with the attribution lines the session gives.
+- This repo's SPEC.md milestone replaces the issue's contract; `PROGRESS.md` stays current.
