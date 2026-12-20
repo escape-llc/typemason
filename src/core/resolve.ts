@@ -47,6 +47,8 @@ function solver(table: Record<string, Expr>, seed: Record<string, Value>, out: D
 
 export function resolve(project: Project, m: Merged, upm: number): { values?: Resolved; diagnostics: Diagnostic[] } {
   const out: Diagnostic[] = [];
+  for (const [n, e] of Object.entries(m.params)) if (n in m.tokens)
+    out.push(error(e.source, `param "${n}" hides the token of the same name. Expected a param name that no token uses (SPEC section 4)`));
   const scope: Record<string, Expr> = { ...m.tokens, ...m.params };       // params win, then tokens
   const s = solver(scope, { upm: { v: upm, u: "length" } }, out);
   const run = (names: string[], f: (n: string, v: Value) => void) => {

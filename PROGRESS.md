@@ -26,4 +26,11 @@ Scope note: the owner asked for no UI and no packaging work, so M5 (Bun packagin
 - Not done from before: `terminal` and two-ended `attach` (M2), drawing quality is rough, `a` joins need work.
 
 ### Open questions
-- The owner asked for `toolcrib/contributing/test_first.md` to be copied in as standing policy. The file was not found. Waiting for its path.
+- A flavor rule that sets a param the glyph never declares is silently dropped by `merge`; `tools/check.ts` reports it, the core does not. SPEC is silent. Two todo tests in `independent.test.ts` wait on a ruling. Recommendation: make it an error in `merge` (AGENTS.md rule 7, errors are an interface).
+
+### Process
+- Standing policies adopted: `contributing/TEST_FIRST.md`, `WORKFLOW.md`, `SESSION_SUMMARIES.md` (see AGENTS.md).
+- **Independent review of M0/M1 (issue #9): done.** `src/core/resolve.test.ts` was written by the implementing session. A separate test author, who never read the implementation, wrote `src/core/independent.test.ts` (33 tests: 31 run, 2 todo) from SPEC.md and the fixtures. It found one real defect: a param sharing a token's name was accepted by the core (SPEC section 4 forbids it; only `tools/check.ts` caught it). Fixed in `resolve.ts`. One type-only edit (`!` on array indexing) was made to the test file by the arbiter so it typechecks; no expectation changed.
+- Mutation proofs (5): pass order swapped (4 tests fail), length+ratio allowed (6), `prev` not substituted (26), clash check removed (1), params/tokens scope order swapped (survives: equivalent now that a clash is an error).
+- Not covered: glyph `advance` is not in the resolved values, so its length rule waits for M2.
+- Next: M2 (place and expand). Needs a contract and a source audit first (TEST_FIRST step 0 and 0b).
