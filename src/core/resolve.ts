@@ -1,0 +1,100 @@
+// Evaluate (SPEC section 4): merged expressions in, typed numbers out. Reports every problem.
+import type { Node } from "./expr.ts";
+import type { Diagnostic, Expr, Merged } from "./contracts.ts";
+import { type Project, error } from "./project.ts";
+import { ExprError, type Value, accepts, evalTyped } from "./units.ts";
+
+export interface Resolved {
+  tokens: Record<string, Value>;
+  params: Record<string, Value>;
+  sides: Record<string, Value>;
+  filters: Record<string, Record<string, Value>>;
+}
+
+/** A failure already reported; callers that depend on it stay quiet. */
+class Reported extends Error {}
+
+const LENGTH_TOKENS = ["x_height", "cap_height", "ascender", "descender", "line_gap"];
+
+/** Evaluate one name in a table of expressions, following references in any order. */
+function solver(table: Record<string, Expr>, seed: Record<string, Value>, out: Diagnostic[]) {
+  const done = new Map<string, Value>(Object.entries(seed));
+  const failed = new Set<string>();
+  const stack: string[] = [];
+  const get = (name: string): Value => {
+    const hit = done.get(name);
+    if (hit) return hit;
+    if (failed.has(name)) throw new Reported();
+    const e = table[name];
+    if (!e) throw new ExprError(`unknown name "${name}". Expected a token, a param of this glyph, or upm`);
+    const at = stack.indexOf(name);
+    if (at >= 0) throw new ExprError(`cycle: ${[...stack.slice(at), name].join(" → ")}`);
+    stack.push(name);
+    try {
+      const v = evalTyped(e.node, get);
+      if (!Number.isFinite(v.v)) throw new ExprError("the result is not a finite number");
+      done.set(name, v);
+      return v;
+    } catch (x) {
+      failed.add(name);
+      if (x instanceof Reported) throw x;
+      if (x instanceof ExprError) { out.push(error(e.source, x.message)); throw new Reported(); }
+      throw x;
+    } finally { stack.pop(); }
+  };
+  return { get, done };
+}
+
+export function resolve(project: Project, m: Merged, upm: number): { values?: Resolved; diagnostics: Diagnostic[] } {
+  const out: Diagnostic[] = [];
+  const scope: Record<string, Expr> = { ...m.tokens, ...m.params };       // params win, then tokens
+  const s = solver(scope, { upm: { v: upm, u: "length" } }, out);
+  const run = (names: string[], f: (n: string, v: Value) => void) => {
+    for (const n of names) { try { f(n, s.get(n)); } catch (x) { if (!(x instanceof Reported)) throw x; } }
+  };
+  const bad = (e: Expr | undefined, msg: string) => { if (e) out.push(error(e.source, msg)); };
+
+  const values: Resolved = { tokens: {}, params: {}, sides: {}, filters: {} };
+  run(Object.keys(m.tokens).filter((n) => !(n in m.params)), (n, v) => {
+    values.tokens[n] = v;
+    if (LENGTH_TOKENS.includes(n) && !accepts("length", v.u)) bad(m.tokens[n], `token "${n}" must be a length, but this is a ratio`);
+  });
+  run(Object.keys(m.params), (n, v) => { values.params[n] = v; });
+  for (const n of LENGTH_TOKENS) if (!(n in m.tokens)) out.push(error({ file: "", path: `Glyph/${m.glyph} master ${m.master}`, text: "" }, `no layer defines the token "${n}"`));
+
+  const sideScope = solver(m.tokens, { upm: { v: upm, u: "length" } }, out);
+  for (const n of Object.keys(m.sides)) {
+    // Sides see tokens only; a side may refer to other sides' tokens but not to glyph params.
+    const e = m.sides[n]!;
+    try {
+      const v = evalTyped(e.node, sideScope.get);
+      if (!accepts("length", v.u)) bad(e, `side "${n}" must be a length, but this is a ratio`);
+      values.sides[n] = v;
+    } catch (x) {
+      if (x instanceof ExprError) bad(e, x.message); else if (!(x instanceof Reported)) throw x;
+    }
+  }
+
+  for (const f of m.filters) {
+    const def = project.index.get(`Filter/${f.use}`);
+    values.filters[f.name] = {};
+    for (const [k, e] of Object.entries(f.with)) {
+      try {
+        const v = evalTyped(e.node, (p) => s.get(p));
+        const want = def?.spec.params?.[k]?.type;
+        if (want === "length" && !accepts("length", v.u)) bad(e, `filter "${f.name}" param "${k}" must be a length, but this is a ratio`);
+        if ((want === "ratio" || want === "angle" || want === "seed") && !accepts("ratio", v.u)) bad(e, `filter "${f.name}" param "${k}" must be a ratio, but this is a length`);
+        values.filters[f.name]![k] = v;
+      } catch (x) {
+        if (x instanceof ExprError) bad(e, x.message); else if (!(x instanceof Reported)) throw x;
+      }
+    }
+  }
+  return { values: out.length ? undefined : values, diagnostics: out };
+}
+
+/** Names mentioned in an expression. */
+export function refsOf(n: Node): string[] {
+  return n.type === "ref" ? [n.path] : n.type === "neg" ? refsOf(n.arg)
+    : n.type === "bin" ? [...refsOf(n.left), ...refsOf(n.right)] : n.type === "call" ? n.args.flatMap(refsOf) : [];
+}

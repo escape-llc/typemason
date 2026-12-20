@@ -1,0 +1,11 @@
+node_modules/
+build/
+dist/
+*.ufo/
+*.designspace
+*.ttf
+*.otf
+*.woff2
+app/src-tauri/target/
+__pycache__/
+.DS_Store

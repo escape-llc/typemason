@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=../schema/typemason.v1alpha1.schema.yaml
+apiVersion: typemason/v1alpha1
+kind: Flavor
+metadata: { name: soft }
+spec:
+  type: Style
+  filters:
+    - { name: corners, use: round_corners, with: { radius: 0.2 * stem } }

@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=../schema/typemason.v1alpha1.schema.yaml
+apiVersion: typemason/v1alpha1
+kind: Glyph
+metadata: { name: a, labels: { case: lower, form: mixed } }
+spec:
+  unicodes: [U+0061]
+  params: { width: 0.94 * x_height, bowl_height: 0.6 * x_height }
+  use:
+    - id: hood
+      part: spline
+      with:
+        knots:
+          - { name: tip, at: [0.11 * width, 0.74 * x_height], dir: 68, width: hairline }
+          - { name: crown, at: [0.5 * width, x_height + overshoot - hairline / 2], dir: 0, width: hairline }
+          - { name: turn, at: [width - stem / 2, 0.66 * x_height], dir: 270, width: stem }
+          - { name: foot, at: [width - stem / 2, 0], dir: 270, width: stem }
+    - { id: bowl, part: bowl, with: { width: width - stem / 2, height: bowl_height }, at: [0, 0 - overshoot] }
+  spacing: { left: open, right: straight }

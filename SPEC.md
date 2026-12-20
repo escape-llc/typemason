@@ -1,0 +1,218 @@
+# Typemason: compiler specification, typemason/v1alpha1
+
+The schema says what a document may contain. This file says what it means.
+If the two disagree with the code, the code is wrong.
+
+## 1. Documents
+
+| Kind | Answers | Implemented in code? |
+|---|---|---|
+| Part | What is this brick? | No, only YAML |
+| Filter | What does this effect take? | Yes, one function per Filter |
+| Glyph | How is this letter built? | No |
+| Flavor | What does it feel like? | No |
+| Font | What gets shipped? | No |
+
+- A document is identified by `kind` plus `metadata.name`. Filenames carry no meaning.
+- Parse as YAML 1.2. Quote any expression containing a comma when it sits inside `[ ]` or `{ }`.
+- The compiler never writes to source documents.
+- Reserved for later: `Kerning`, `Features`, `Proof`.
+
+## 2. Pipeline
+
+    load → merge → evaluate → place → [skeleton filters] → expand
+         → [merge overlaps] → [outline filters] → space → export
+
+Types for each hand-off are in `src/core/contracts.ts`. Stages are pure. The unit of
+work is one glyph in one master, and that pair is also the cache key.
+
+## 3. Merge
+
+The stack is the Font's `layers` followed by the master's `layers`.
+Values apply in three passes, each in stack order:
+
+1. font-wide values
+2. rules selecting by label
+3. rules selecting by `matchNames`
+
+Within a flavor, rules apply in list order. A rule that uses `matchNames` with
+label conditions belongs to pass 3.
+
+So **specific beats general, then later beats earlier**. A correction such as
+"capitals are 8% heavier" survives when Bold replaces `stem`.
+
+- `prev` is the value built so far, in parentheses. It is an error where there is none.
+- Merging works on expressions. Nothing is evaluated until merging is finished, so
+  `hairline: 0.8 * stem` follows whatever `stem` ends up as.
+- A Glyph's own `params` are the lowest layer for params.
+- `useGlyph` takes `use`, `params`, `spacing` and `anchors` from the other glyph. The
+  original keeps its name, labels and unicodes, and rules match against those.
+- `parts` replaces a Part wherever that role is used. The replacement must accept every
+  param and expose every port the glyph uses.
+- Filters merge by `name` and keep the position where they were added.
+
+## 4. Evaluate
+
+Scope, first match wins: params, then tokens. A param may not share a token's name.
+
+- In a Glyph, `id.port.x`, `.y`, `.dir` and `.width` refer to instances defined **earlier** in `use`.
+- `with` values are evaluated in the glyph's scope. Param defaults are evaluated in the part's scope.
+- Dependencies resolve in topological order. A cycle is an error that prints its path.
+
+Types: `upm` is a length, and a bare number is a ratio. An angle is written as a ratio.
+
+| Operation | Result |
+|---|---|
+| length ± length, ratio ± ratio | same type |
+| length ± ratio | error, unless the ratio is a literal `0` |
+| length × ratio, length ÷ ratio | length |
+| length ÷ length | ratio |
+| length × length, ratio ÷ length | error |
+| `min` `max` `clamp` | arguments must share a type |
+| `lerp(a, b, t)` | `a` and `b` share a type, `t` is a ratio |
+
+A literal `0` counts as either type. `at`, `width`, `sides` and `advance` must be lengths.
+
+## 5. Place
+
+Font units, y up, origin on the baseline. Order for one instance: evaluate, `flip`
+about the part's origin, rotate, translate.
+
+- **No `at` or `attach`:** the part's origin lands on the glyph's origin.
+- **One `attach`:** translate so the two ports meet. With `join: smooth`, first rotate so both directions agree.
+- **Two `attach`es:** lines and curves only. Both ends land on their targets. Interior knots
+  and directions follow the similarity transform that carries the old ends to the new. Widths do not change.
+- Every line has ports `start` and `end`. Every curve has those plus its named knots. Declared ports win on a clash.
+- Lines become two-knot strokes, and rings become closed four-knot strokes. After this stage
+  only strokes and shapes exist.
+
+## 6. Expand
+
+Each knot gives one point per side, at half its width along the normal. Nothing is ever
+subdivided to fit better; if a curve fits badly, the source needs another knot.
+
+Handles, for a segment from P to Q at distance d:
+- If the two tangents meet ahead of both points, each handle is `tension` × the distance to that meeting point, at most d.
+- Otherwise each handle is d / 3.
+
+Ends follow the stroke's `cut`. Outer contours run counterclockwise and counters clockwise,
+including after a flip.
+
+## 7. Filters
+
+Run in list order within each stage. A skeleton filter sees centerlines, so stem weight
+survives slanting and stretching. Every filter must give all masters the same contours,
+points and segment types in the same order.
+
+A filter with `needsMerge` merges overlaps in every master first. If the merged outlines stop
+matching between masters, the build stops and names the glyph. It never falls back silently.
+
+Ink traps are not a filter. They belong to the join, so a Part provides them.
+
+Randomness depends only on `seed`, glyph name and point index, never on the master.
+
+## 8. Space
+
+- Left sidebearing is from x = 0 to the outline's leftmost extent, not to its control points. Right is the mirror of that.
+- `advance` replaces both, and leaves the outline where it is.
+- Coordinates and advance are rounded once, here, half up.
+
+## 9. Export
+
+- UFO per master plus a designspace file. fontmake builds static fonts and the variable font.
+- Overlaps stay in variable fonts and are merged in static ones.
+- Vertical metrics come from the `ascender`, `descender` and `line_gap` tokens.
+- `kind: Font` supplies names, version, vendor, axes and instances.
+
+## 10. Errors and warnings
+
+Every message names the file, the document and the value, and says what was expected. The
+agent reads these, so they are part of the interface. Report all problems, not just the first.
+
+Warnings: an expression that does not move linearly with weight, a counter or gap thinner than
+0.25 × stem, a named-glyph rule on more than a quarter of the font, and an unused Part or Flavor.
+
+## 11. Done means
+
+1. Every case in `fixtures/` passes.
+2. `n o s` match between all masters in point count and segment type, and so do the rest.
+3. The same input gives byte-identical output.
+4. The font installs and sets `Hanoves noon` at 16 px in a browser.
+5. `explain n width --master bold` prints each layer that touched the value.
+6. `terminal`, part swapping, `useGlyph` and two-ended `attach` each have a test, since the sample letters use none of them.
+
+## 12. Build order
+
+Each milestone ends with `npm test` passing and a short note in `PROGRESS.md`.
+
+| # | Milestone | Done when |
+|---|---|---|
+| M0 | Project setup: Peggy, strict TypeScript, test runner | The skipped grammar test runs and passes |
+| M1 | Load, parse, type-check expressions, merge, evaluate, `explain` | `fixtures/resolve.yaml` passes; `x_height + 10` is rejected |
+| M2 | Place and expand | `proof` writes an SVG of every master; `n o s` match across masters |
+| M3 | Space and export UFO + designspace | fontmake builds a static and a variable font from them |
+| M4 | **fontc test** | fontc builds the same sources; results compared and written up. **Decides the app shell (section 14).** |
+| M5 | Command line, packaged with Bun | `typemason check/build/explain/proof` work from one executable |
+| M6 | Tauri app: open a folder, live preview, build | Edits to YAML appear in the preview within a second |
+| M7 | Filters, starting with `slant` | Slanted masters still blend |
+
+Stop after M4 and report before starting M5.
+
+## 13. Out of scope for the first version
+
+Kerning, OpenType features, accents, true italics, serifs, hinting and an editor.
+Slanting moves a curve's extreme points, so slanted output is a draft until that is handled.
+
+## 14. Architecture
+
+| Piece | Choice | Where |
+|---|---|---|
+| Font logic | TypeScript and Peggy | `src/core/` |
+| Command line | The same core, packaged with Bun | `src/cli/` |
+| Desktop app | Tauri, with a thin Rust layer | `app/` |
+| Font binaries | fontc, bundled as a separate executable | called from Rust or the CLI |
+| Tests only | Python, fontTools and fontmake | `tests/` |
+
+    Webview    editor, preview, core
+       ↕ Tauri commands
+    Rust       files, folder watching, runs fontc
+       ↕ process
+    fontc      UFO + designspace → .ttf / variable .ttf
+
+Rules:
+- `src/core/` uses no Node, Bun, Tauri or DOM APIs. It takes strings and returns data, so it runs in all three places.
+- Rust holds no font logic. If it passes a few hundred lines, stop and say so.
+- The user's fonts are plain YAML in a folder they own. The app never hides them in a database.
+- **If M4 shows fontc cannot build our output correctly:** keep fontmake. Run it as a bundled Python process (Electron `utilityProcess` supervising Python, talking JSON lines over stdin/stdout, logs on stderr) and reconsider Electron instead of Tauri.
+
+## 15. Rendering in the app
+
+| View | Technology |
+|---|---|
+| Glyph editor | SVG: knots, handles and ports are real elements |
+| Glyph grid and long proofs | Canvas, through `new Path2D(d)` |
+| Proof files from the CLI | SVG |
+| Real-size check | The built font, loaded with `FontFace` and set as text |
+
+- The core exports one SVG path string per glyph; both views use it.
+- One path per glyph, `nonzero` fill. Never one path per part: seams show.
+- Flip y once, at the outermost transform.
+- Scale canvases by `devicePixelRatio`. Handles keep a constant screen size when zooming.
+- Start with SVG everywhere. Move a view to canvas only when it is measurably slow.
+
+## 16. Decisions so far
+
+| Decision | Reason |
+|---|---|
+| YAML for sources, JSON Schema (written in YAML) to validate | Comments, clean diffs, expressions without quotes |
+| Kubernetes-style `apiVersion` / `kind` / `metadata` / `spec`, labels and selectors | Every file says what it is; flavors target glyphs by label |
+| All lengths relative; only `upm` is absolute | Any glyph works in any font |
+| Glyph files hold structure, flavors hold numbers | One set of glyphs, many fonts |
+| Specific beats general, then later beats earlier | Corrections survive weight changes |
+| Masters are stacks of Tuning flavors | One mechanism, and masters stay compatible |
+| Bold-condensed is its own Tuning flavor | Weight and width fight each other at that corner |
+| Skeleton filters run before stroke expansion | Slanting and squeezing keep stem weight |
+| Ink traps belong to Parts, not filters | They need to know where strokes join |
+| Peggy for expressions | Successor to PEG.js |
+| Tauri + fontc, Bun for the CLI | No Python in the shipped app; pending M4 |
+| Name: Typemason | Quick search found no clash; TypeMaison exists, so check trademarks before launch |

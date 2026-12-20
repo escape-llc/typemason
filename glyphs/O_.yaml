@@ -1,0 +1,10 @@
+# yaml-language-server: $schema=../schema/typemason.v1alpha1.schema.yaml
+apiVersion: typemason/v1alpha1
+kind: Glyph
+metadata: { name: O, labels: { case: upper, form: round } }
+spec:
+  unicodes: [U+004F]
+  params: { width: 1.46 * x_height }
+  use:
+    - { id: ring, part: ring, with: { width: width, height: cap_height + 2 * overshoot }, at: [0, 0 - overshoot] }
+  spacing: { left: round, right: round }

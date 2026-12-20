@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=../schema/typemason.v1alpha1.schema.yaml
+apiVersion: typemason/v1alpha1
+kind: Flavor
+metadata: { name: grotesque }
+spec:
+  type: Style
+  tokens:
+    x_height: 0.52 * upm
+    hairline: 0.86 * stem    # low contrast
+    round_tension: 0.6
+  rules:
+    - selector: { matchLabels: { case: upper } }
+      tokens: { stem: prev * 1.08 }

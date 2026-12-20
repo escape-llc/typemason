@@ -1,0 +1,50 @@
+# yaml-language-server: $schema=../schema/typemason.v1alpha1.schema.yaml
+apiVersion: typemason/v1alpha1
+kind: Filter
+metadata: { name: slant }
+spec:
+  stage: Skeleton
+  description: Shears centerlines about the baseline, so stems keep their weight.
+  params:
+    angle: { type: angle, description: Degrees clockwise from vertical }
+---
+apiVersion: typemason/v1alpha1
+kind: Filter
+metadata: { name: scale }
+spec:
+  stage: Skeleton
+  description: Stretches centerlines without changing stroke width.
+  params:
+    x: { type: ratio, default: 1 }
+    y: { type: ratio, default: 1 }
+---
+apiVersion: typemason/v1alpha1
+kind: Filter
+metadata: { name: bounce }
+spec:
+  stage: Skeleton
+  description: Shifts whole glyphs up or down by a repeatable pseudo-random amount.
+  params:
+    amount: { type: length }
+    seed:   { type: seed, default: 1 }
+---
+apiVersion: typemason/v1alpha1
+kind: Filter
+metadata: { name: round_corners }
+spec:
+  stage: Outline
+  needsMerge: true      # otherwise corners buried inside a join get rounded and leave notches
+  description: Replaces each outer corner with an arc.
+  params:
+    radius: { type: length }
+---
+apiVersion: typemason/v1alpha1
+kind: Filter
+metadata: { name: roughen }
+spec:
+  stage: Outline
+  needsMerge: true
+  description: Moves existing points by a repeatable pseudo-random amount. Adds none.
+  params:
+    amount: { type: length }
+    seed:   { type: seed, default: 1 }

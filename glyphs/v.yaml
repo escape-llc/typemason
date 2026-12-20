@@ -1,0 +1,11 @@
+# yaml-language-server: $schema=../schema/typemason.v1alpha1.schema.yaml
+apiVersion: typemason/v1alpha1
+kind: Glyph
+metadata: { name: v, labels: { case: lower, form: diagonal } }
+spec:
+  unicodes: [U+0076]
+  params: { spread: 0.39 * x_height }
+  use:
+    - { id: right, part: diagonal, with: { run: spread } }
+    - { id: left, part: diagonal, with: { run: 0 - spread }, attach: { foot: right.foot } }
+  spacing: { left: diagonal, right: diagonal }

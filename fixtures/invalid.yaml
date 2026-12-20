@@ -1,0 +1,12 @@
+# Each case edits one valid file; the checker must fail with the given message.
+- { file: glyphs/n.yaml, replace: left.base_right, by: left.bse_right, message: '"left" has no port "bse_right"' }
+- { file: glyphs/n.yaml, replace: "kind: Glyph", by: "kind: Glif", message: must be equal to one of the allowed values }
+- { file: glyphs/o.yaml, replace: 1.07 * x_height, by: 1.07 * x_hieght, message: 'unknown name "x_hieght"' }
+- { file: glyphs/o.yaml, replace: "width: 1.07", by: "stem: 1.07", message: 'param "stem" hides the token' }
+- { file: flavors/bold.yaml, replace: "type: Tuning", by: "type: Tuning\n  parts: { stem: ring }", message: can only change numbers }
+- { file: flavors/bold.yaml, replace: "spread:", by: "sprad:", message: 'sets "sprad"' }
+- { file: flavors/bold.yaml, replace: "type: Tuning", by: "type: Tuning\n  filters: [{ name: c, use: slant, with: { angle: 9 } }]", message: can only change numbers }
+- { file: flavors/soft.yaml, replace: "radius:", by: "radios:", message: 'round_corners has no param "radios"' }
+- { file: flavors/soft.yaml, replace: "use: round_corners, ", by: "", message: 'adjusts filter "corners", which no earlier layer adds', font: "[base, grotesque, soft]" }
+- { file: fonts/first-slice.yaml, replace: "layers: [bold]", by: "layers: [grotesque]", message: masters may only use Tuning flavors }
+- { file: fonts/first-slice.yaml, replace: "wght: 700, wdth: 100 }, layers", by: "wght: 900, wdth: 100 }, layers", message: outside the wght range }

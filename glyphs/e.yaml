@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=../schema/typemason.v1alpha1.schema.yaml
+apiVersion: typemason/v1alpha1
+kind: Glyph
+metadata: { name: e, labels: { case: lower, form: round } }
+spec:
+  unicodes: [U+0065]
+  params: { width: 1.03 * x_height, aperture: 0.22, bar_height: 0.5 * x_height }
+  use:
+    - id: body
+      part: spline
+      with:
+        knots:
+          - { name: eye, at: [width - stem / 2, bar_height - hairline / 2], dir: 90, width: stem }
+          - { name: crown, at: [0.51 * width, x_height + overshoot - hairline / 2], dir: 180, width: hairline }
+          - { name: back, at: [stem / 2, 0.5 * x_height], dir: 270, width: stem }
+          - { name: base, at: [0.53 * width, hairline / 2 - overshoot], dir: 0, width: hairline }
+          - { name: tip, at: [0.92 * width, aperture * x_height], dir: 52, width: hairline }
+    - { id: bar, part: crossbar, with: { length: width - stem }, at: [stem / 2, bar_height] }
+  spacing: { left: round, right: open }

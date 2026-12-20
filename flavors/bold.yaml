@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=../schema/typemason.v1alpha1.schema.yaml
+apiVersion: typemason/v1alpha1
+kind: Flavor
+metadata: { name: bold }
+spec:
+  type: Tuning
+  tokens:
+    stem: 0.29 * x_height
+    hairline: 0.72 * stem
+    join_thin: 0.5
+  sides:
+    straight: prev * 0.8
+    arch: prev * 0.8
+    round: prev * 0.75
+    open: prev * 0.75
+  rules:
+    - selector: { matchExpressions: [{ key: form, operator: In, values: [round, arched, mixed, spine] }] }
+      params: { width: prev * 1.1 }
+    - selector: { matchNames: [a, e, s] }   # three strokes deep, so they clog first
+      tokens: { hairline: prev * 0.86 }
+    - selector: { matchNames: [v] }
+      params: { spread: prev * 1.12 }

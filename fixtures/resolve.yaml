@@ -1,0 +1,10 @@
+# Expected values after merge + evaluate, for fonts/first-slice.yaml. Tolerance 0.01.
+- { glyph: H, master: regular, expect: { stem: 94.35, cap_height: 728 } }
+- { glyph: H, master: bold, expect: { stem: 162.86 } }              # the 1.08 rule survives bold
+- { glyph: H, master: bold-condensed, expect: { stem: 140.06 } }
+- { glyph: n, master: regular, expect: { stem: 87.36, hairline: 75.13, width: 509.6 }, sides: { straight: 88.4 } }
+- { glyph: n, master: bold, expect: { stem: 150.8, hairline: 108.58, width: 560.56 }, sides: { straight: 70.72 } }
+- { glyph: n, master: condensed, expect: { width: 397.49 } }        # 0.78
+- { glyph: n, master: bold-condensed, expect: { width: 437.24 } }   # 0.78 * 1.1
+- { glyph: e, master: bold, expect: { hairline: 93.38 } }           # 0.72 * stem * 0.86
+- { glyph: e, master: bold-condensed, expect: { aperture: 0.2024, join_thin: 0.425 } }

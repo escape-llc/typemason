@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=../schema/typemason.v1alpha1.schema.yaml
+apiVersion: typemason/v1alpha1
+kind: Flavor
+metadata: { name: base }
+spec:
+  type: Style
+  tokens:
+    x_height: 0.5 * upm
+    cap_height: 1.4 * x_height
+    ascender: 1.46 * x_height
+    descender: -0.42 * x_height
+    line_gap: 0 * upm
+    stem: 0.168 * x_height
+    hairline: 0.81 * stem
+    overshoot: 0.022 * x_height
+    join_thin: 0.62          # ratio
+    round_tension: 0.58      # ratio; 0.55 is close to an ellipse, higher is squarer
+  sides:
+    straight: 0.17 * x_height
+    arch: 0.155 * x_height
+    round: 0.085 * x_height
+    open: 0.075 * x_height
+    diagonal: 0.025 * x_height

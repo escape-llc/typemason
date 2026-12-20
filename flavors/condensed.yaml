@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=../schema/typemason.v1alpha1.schema.yaml
+apiVersion: typemason/v1alpha1
+kind: Flavor
+metadata: { name: condensed }
+spec:
+  type: Tuning
+  tokens: { stem: prev * 0.94 }
+  rules:
+    - selector: { matchExpressions: [{ key: form, operator: In, values: [straight, round, arched, mixed, spine] }] }
+      params: { width: prev * 0.78 }
+    - selector: { matchNames: [v] }
+      params: { spread: prev * 0.78 }

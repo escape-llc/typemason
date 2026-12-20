@@ -1,0 +1,20 @@
+{
+  "name": "typemason",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "tsx --test src/core/*.test.ts tools/check.test.ts",
+    "check": "tsx tools/check.ts",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "ajv": "^8.0.0",
+    "yaml": "^2.0.0"
+  },
+  "devDependencies": {
+    "peggy": "^4.0.0",
+    "tsx": "^4.0.0",
+    "typescript": "^5.0.0",
+    "@types/node": "^22.0.0"
+  }
+}

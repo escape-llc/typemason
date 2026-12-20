@@ -1,0 +1,125 @@
+# yaml-language-server: $schema=../schema/typemason.v1alpha1.schema.yaml
+# Local coordinates: origin bottom-left, y up.
+apiVersion: typemason/v1alpha1
+kind: Part
+metadata: { name: stem }
+spec:
+  params:
+    height: { type: length, default: x_height }
+    weight: { type: length, default: stem }
+  line: { from: [weight / 2, 0], to: [weight / 2, height], width: weight, cut: flat }
+  ports:
+    base_left:  { at: [0, 0] }
+    base_right: { at: [weight, 0] }
+    mid_left:   { at: [0, height / 2] }
+    mid_right:  { at: [weight, height / 2] }
+    top_left:   { at: [0, height] }
+    top_right:  { at: [weight, height] }
+---
+apiVersion: typemason/v1alpha1
+kind: Part
+metadata: { name: crossbar }
+spec:
+  params:
+    length: { type: length, default: 0.5 * x_height, description: Ignored when both ends are attached }
+    weight: { type: length, default: hairline }
+  line: { from: [0, 0], to: [length, 0], width: weight, cut: square }
+  ports:
+    start: { at: [0, 0], dir: 180, width: weight }
+    end:   { at: [length, 0], dir: 0, width: weight }
+---
+apiVersion: typemason/v1alpha1
+kind: Part
+metadata: { name: diagonal }
+spec:
+  params:
+    run:    { type: length, description: Horizontal travel; negative leans left }
+    rise:   { type: length, default: x_height }
+    weight: { type: length, default: stem }
+  line: { from: [0, 0], to: [run, rise], width: weight, cut: flat }
+  ports:
+    foot: { at: [0, 0], width: weight }
+    head: { at: [run, rise], width: weight }
+---
+apiVersion: typemason/v1alpha1
+kind: Part
+metadata: { name: ring }
+spec:
+  params:
+    width:  { type: length }
+    height: { type: length, default: x_height + 2 * overshoot }
+    side:   { type: length, default: stem }
+    cap:    { type: length, default: hairline }
+  ring: { width: width, height: height, side: side, cap: cap, tension: round_tension }
+  ports:
+    left:   { at: [0, height / 2] }
+    right:  { at: [width, height / 2] }
+    top:    { at: [width / 2, height] }
+    bottom: { at: [width / 2, 0] }
+---
+# Leaves a stem, turns over the top and lands as a second stem.
+apiVersion: typemason/v1alpha1
+kind: Part
+metadata: { name: shoulder }
+spec:
+  params:
+    span:   { type: length, description: Stem edge to outer right edge }
+    crown:  { type: length, default: x_height + overshoot }
+    weight: { type: length, default: stem }
+    branch: { type: length, default: join_thin * hairline }
+  curve:
+    tension: round_tension
+    knots:
+      - { name: spring, at: [0 - 0.6 * branch, 0.68 * crown], dir: 58, width: branch }
+      - { name: crown, at: [0.52 * span, crown - hairline / 2], dir: 0, width: hairline }
+      - { name: turn, at: [span - weight / 2, 0.62 * crown], dir: 270, width: weight }
+      - { name: foot, at: [span - weight / 2, 0], dir: 270, width: weight }
+  ports:
+    base: { at: [0, 0] }
+---
+# Open round, drawn with its opening on the right.
+apiVersion: typemason/v1alpha1
+kind: Part
+metadata: { name: bowl }
+spec:
+  params:
+    width:  { type: length }
+    height: { type: length, default: x_height + 2 * overshoot }
+    side:   { type: length, default: stem }
+    cap:    { type: length, default: hairline }
+    branch: { type: length, default: join_thin * hairline }
+  curve:
+    tension: round_tension
+    knots:
+      - { name: upper, at: [width, height - cap / 2], dir: 180, width: cap }
+      - { name: shelf, at: [0.55 * width, height - cap / 2], dir: 180, width: cap }
+      - { name: side, at: [side / 2, 0.48 * height], dir: 270, width: side }
+      - { name: base, at: [0.46 * width, cap / 2], dir: 0, width: cap }
+      - { name: lower, at: [width, 0.34 * height], dir: 58, width: branch }
+---
+# Anything the other parts can't express. The glyph supplies the knots.
+apiVersion: typemason/v1alpha1
+kind: Part
+metadata: { name: spline }
+spec:
+  params:
+    knots: { type: knots }
+  curve: { knots: knots, tension: round_tension }
+---
+# Port frame: x runs out along the stroke, y runs across it.
+apiVersion: typemason/v1alpha1
+kind: Part
+metadata: { name: terminal }
+spec:
+  params:
+    weight: { type: length }
+    reach:  { type: length, default: 0.15 * weight }
+    shear:  { type: ratio, default: 0 }
+  shape:
+    points:
+      - [0, weight / 2]
+      - [reach - shear * weight, weight / 2]
+      - [reach + shear * weight, 0 - weight / 2]
+      - [0, 0 - weight / 2]
+  ports:
+    root: { at: [0, 0], dir: 0, width: weight }

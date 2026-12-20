@@ -1,0 +1,10 @@
+# yaml-language-server: $schema=../schema/typemason.v1alpha1.schema.yaml
+apiVersion: typemason/v1alpha1
+kind: Flavor
+metadata: { name: bold-condensed }
+spec:
+  type: Tuning      # corrections only; stack it on top of condensed + bold
+  tokens: { stem: prev * 0.86, join_thin: prev * 0.85 }
+  rules:
+    - selector: { matchNames: [e] }
+      params: { aperture: prev * 0.92 }

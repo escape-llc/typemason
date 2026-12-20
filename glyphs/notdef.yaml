@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=../schema/typemason.v1alpha1.schema.yaml
+apiVersion: typemason/v1alpha1
+kind: Glyph
+metadata: { name: .notdef }
+spec:
+  params: { width: x_height }
+  use:
+    - { id: left, part: stem, with: { height: cap_height, weight: hairline } }
+    - { id: right, part: stem, with: { height: cap_height, weight: hairline }, at: [width - hairline, 0] }
+    - { id: bottom, part: crossbar, with: { length: width }, at: [0, hairline / 2] }
+    - { id: top, part: crossbar, with: { length: width }, at: [0, cap_height - hairline / 2] }
+  spacing: { left: straight, right: straight }

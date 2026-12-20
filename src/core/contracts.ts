@@ -1,0 +1,62 @@
+// What passes between compiler stages. Types only; SPEC.md gives the rules.
+// Every stage is a pure function, run once per glyph per master unless noted.
+import type { Node } from "./expr.ts";
+
+export type Point = readonly [x: number, y: number];
+export type ParamType = "length" | "ratio" | "angle" | "knots" | "seed";
+
+/** 1. merge: layers flattened into expressions, not yet evaluated. */
+export interface Merged {
+  glyph: string;            // output name
+  structure: string;        // Glyph supplying `use`; differs after useGlyph
+  master: string;
+  tokens: Record<string, Expr>;
+  params: Record<string, Expr>;
+  sides: Record<string, Expr>;
+  parts: Record<string, string>;
+  filters: { name: string; use: string; with: Record<string, Expr> }[];
+}
+export interface Expr { node: Node; source: Source }
+/** Where a value came from. `below` is the value this layer sat on (and replaced, unless `usesPrev`). Powers `explain`. */
+export interface Source { file: string; path: string; text: string; usesPrev?: boolean; below?: Source }
+
+/** 2. place: numbers in font units, in glyph coordinates. */
+export interface Skeleton {
+  glyph: string;
+  master: string;
+  items: (Stroke | Shape)[];
+}
+export interface Stroke {
+  kind: "stroke";
+  id: string;               // instance id, used in messages
+  closed: boolean;          // true for a ring
+  knots: Knot[];
+  tension: number;
+  cut: "square" | "flat";
+}
+export interface Knot { name?: string; at: Point; dir: number; width: number }
+export interface Shape { kind: "shape"; id: string; points: Point[] }
+
+/** 3. expand: closed cubic contours. Outer runs counterclockwise, counters clockwise. */
+export interface Outline { glyph: string; master: string; contours: Contour[] }
+export interface Contour { id: string; start: Point; segments: Segment[] }
+export type Segment =
+  | { type: "line"; to: Point }
+  | { type: "curve"; c1: Point; c2: Point; to: Point };
+
+/** 4. space: outline moved to its left sidebearing and rounded to whole units. */
+export interface Spaced extends Outline { advance: number; anchors: Record<string, Point> }
+
+export type SkeletonFilter = (s: Skeleton, args: Record<string, number>) => Skeleton;
+export type OutlineFilter = (o: Outline, args: Record<string, number>) => Outline;
+
+/** 5. export: whole font, all masters. */
+export interface Built {
+  masters: { name: string; location: Record<string, number>; glyphs: Spaced[] }[];
+}
+
+export interface Diagnostic {
+  severity: "error" | "warning";
+  at: Source | { glyph: string; master?: string; id?: string };
+  message: string;
+}

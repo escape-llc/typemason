@@ -1,0 +1,329 @@
+# JSON Schema (draft-07), written in YAML.
+$schema: http://json-schema.org/draft-07/schema#
+$id: typemason.v1alpha1.schema.yaml
+title: Typemason source documents, typemason/v1alpha1
+type: object
+required: [ apiVersion, kind, metadata, spec ]
+additionalProperties: false
+properties:
+  apiVersion: { const: typemason/v1alpha1 }
+  kind: { enum: [ Part, Filter, Glyph, Flavor, Font ] }
+  metadata: { $ref: "#/definitions/metadata" }
+  spec: { type: object }
+allOf:
+  - if: { properties: { kind: { const: Part } } }
+    then: { properties: { spec: { $ref: "#/definitions/partSpec" } } }
+  - if: { properties: { kind: { const: Filter } } }
+    then: { properties: { spec: { $ref: "#/definitions/filterSpec" } } }
+  - if: { properties: { kind: { const: Glyph } } }
+    then: { properties: { spec: { $ref: "#/definitions/glyphSpec" } } }
+  - if: { properties: { kind: { const: Flavor } } }
+    then: { properties: { spec: { $ref: "#/definitions/flavorSpec" } } }
+  - if: { properties: { kind: { const: Font } } }
+    then: { properties: { spec: { $ref: "#/definitions/fontSpec" } } }
+definitions:
+  name: { type: string, pattern: "^(\\.notdef|[A-Za-z_][A-Za-z0-9_.-]*)$", maxLength: 63 }
+  ident:
+    description: Visible to expressions, so no hyphens or dots.
+    type: string
+    pattern: ^[a-z_][a-z0-9_]*$
+    not: { enum: [ prev, upm, min, max, clamp, lerp, abs ] }
+  portRef:
+    description: instance.port
+    type: string
+    pattern: ^[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*$
+  expr:
+    description: A number, or an expression in the expr.peggy language.
+    anyOf: [ { type: number }, { type: string, minLength: 1 } ]
+  point: { type: array, items: { $ref: "#/definitions/expr" }, minItems: 2, maxItems: 2 }
+  exprMap:
+    type: object
+    propertyNames: { $ref: "#/definitions/ident" }
+    additionalProperties: { $ref: "#/definitions/expr" }
+  labels: { type: object, additionalProperties: { type: string } }
+  metadata:
+    type: object
+    required: [ name ]
+    additionalProperties: false
+    properties:
+      name: { $ref: "#/definitions/name" }
+      labels: { $ref: "#/definitions/labels" }
+      annotations: { description: Free-form notes; never affect output., $ref: "#/definitions/labels" }
+  selector:
+    description: Picks glyphs. All conditions given must hold.
+    type: object
+    minProperties: 1
+    additionalProperties: false
+    properties:
+      matchNames: { type: array, minItems: 1, items: { $ref: "#/definitions/name" } }
+      matchLabels: { allOf: [ { $ref: "#/definitions/labels" } ], minProperties: 1 }
+      matchExpressions:
+        type: array
+        minItems: 1
+        items:
+          type: object
+          required: [ key, operator ]
+          additionalProperties: false
+          properties:
+            key: { type: string }
+            operator: { enum: [ In, NotIn, Exists, DoesNotExist ] }
+            values: { type: array, minItems: 1, items: { type: string } }
+          if: { properties: { operator: { enum: [ In, NotIn ] } } }
+          then: { required: [ values ] }
+          else: { not: { required: [ values ] } }
+  knot:
+    description: A point on a stroke's centerline.
+    type: object
+    required: [ at, dir, width ]
+    additionalProperties: false
+    properties:
+      name: { description: Makes the knot a port., $ref: "#/definitions/ident" }
+      at: { $ref: "#/definitions/point" }
+      dir:
+        description: Travel direction in degrees; 0 is right, 90 is up.
+        $ref: "#/definitions/expr"
+      width: { $ref: "#/definitions/expr" }
+  knots: { type: array, minItems: 2, items: { $ref: "#/definitions/knot" } }
+  partSpec:
+    type: object
+    required: [ params ]
+    additionalProperties: false
+    properties:
+      params:
+        type: object
+        propertyNames: { $ref: "#/definitions/ident" }
+        additionalProperties:
+          type: object
+          required: [ type ]
+          additionalProperties: false
+          properties:
+            type: { enum: [ length, ratio, angle, knots ] }
+            default: { description: Omit to make the parameter required., $ref: "#/definitions/expr" }
+            description: { type: string }
+      line:
+        type: object
+        required: [ from, to, width ]
+        additionalProperties: false
+        properties:
+          from: { $ref: "#/definitions/point" }
+          to: { $ref: "#/definitions/point" }
+          width: { $ref: "#/definitions/expr" }
+          cut:
+            description: "square: across the stroke. flat: parallel to the baseline."
+            enum: [ square, flat ]
+            default: square
+      curve:
+        type: object
+        required: [ knots ]
+        additionalProperties: false
+        properties:
+          knots:
+            anyOf:
+              - { $ref: "#/definitions/knots" }
+              - { description: Name of a param of type knots., $ref: "#/definitions/ident" }
+          tension: { $ref: "#/definitions/expr" }
+      ring:
+        type: object
+        required: [ width, height, side, cap ]
+        additionalProperties: false
+        properties:
+          width: { $ref: "#/definitions/expr" }
+          height: { $ref: "#/definitions/expr" }
+          side: { description: Stroke at left and right., $ref: "#/definitions/expr" }
+          cap: { description: Stroke at top and bottom., $ref: "#/definitions/expr" }
+          tension: { $ref: "#/definitions/expr" }
+      shape:
+        type: object
+        required: [ points ]
+        additionalProperties: false
+        properties: { points: { type: array, minItems: 3, items: { $ref: "#/definitions/point" } } }
+      ports:
+        type: object
+        propertyNames: { $ref: "#/definitions/ident" }
+        additionalProperties:
+          type: object
+          required: [ at ]
+          additionalProperties: false
+          properties:
+            at: { $ref: "#/definitions/point" }
+            dir: { $ref: "#/definitions/expr" }
+            width: { $ref: "#/definitions/expr" }
+    oneOf:
+      - { required: [ line ] }
+      - { required: [ curve ] }
+      - { required: [ ring ] }
+      - { required: [ shape ] }
+  filterSpec:
+    description: Declares a filter the compiler implements under the same name.
+    type: object
+    required: [ stage, params ]
+    additionalProperties: false
+    properties:
+      stage:
+        description: Skeleton runs before strokes are expanded, Outline after.
+        enum: [ Skeleton, Outline ]
+      needsMerge:
+        description: Overlaps must be merged first, in every master.
+        type: boolean
+        default: false
+      description: { type: string }
+      params:
+        type: object
+        propertyNames: { $ref: "#/definitions/ident" }
+        additionalProperties:
+          type: object
+          required: [ type ]
+          additionalProperties: false
+          properties:
+            type: { enum: [ length, ratio, angle, seed ] }
+            default: { $ref: "#/definitions/expr" }
+            description: { type: string }
+    if: { required: [ needsMerge ], properties: { needsMerge: { const: true } } }
+    then: { properties: { stage: { const: Outline } } }
+  glyphSpec:
+    type: object
+    required: [ use ]
+    additionalProperties: false
+    properties:
+      unicodes:
+        type: array
+        uniqueItems: true
+        items: { type: string, pattern: "^U\\+[0-9A-F]{4,6}$" }
+      params: { $ref: "#/definitions/exprMap" }
+      use:
+        type: array
+        items:
+          type: object
+          required: [ id, part ]
+          additionalProperties: false
+          properties:
+            id: { $ref: "#/definitions/ident" }
+            part: { $ref: "#/definitions/name" }
+            with:
+              type: object
+              propertyNames: { $ref: "#/definitions/ident" }
+              additionalProperties: { anyOf: [ { $ref: "#/definitions/expr" }, { $ref: "#/definitions/knots" } ] }
+            at: { $ref: "#/definitions/point" }
+            attach:
+              description: own port -> instance.port. Two entries pin both ends of a line or curve.
+              type: object
+              minProperties: 1
+              maxProperties: 2
+              propertyNames: { $ref: "#/definitions/ident" }
+              additionalProperties: { $ref: "#/definitions/portRef" }
+            join:
+              description: "butt: move only. smooth: also rotate to match direction."
+              enum: [ butt, smooth ]
+              default: butt
+            flip: { enum: [ horizontal, vertical, both ] }
+          not: { required: [ at, attach ] }
+      anchors:
+        type: object
+        propertyNames: { $ref: "#/definitions/ident" }
+        additionalProperties: { $ref: "#/definitions/point" }
+      spacing:
+        type: object
+        required: [ left, right ]
+        additionalProperties: false
+        properties: { left: { $ref: "#/definitions/ident" }, right: { $ref: "#/definitions/ident" } }
+      advance:
+        description: Fixed advance width, for glyphs such as space.
+        $ref: "#/definitions/expr"
+    oneOf: [ { required: [ spacing ] }, { required: [ advance ] } ]
+  flavorSpec:
+    type: object
+    required: [ type ]
+    additionalProperties: false
+    properties:
+      type: { enum: [ Style, Tuning ] }
+      tokens: { $ref: "#/definitions/exprMap" }
+      sides: { description: Sidebearing for each spacing class., $ref: "#/definitions/exprMap" }
+      parts:
+        description: "Swap one part for another: role -> Part name."
+        type: object
+        additionalProperties: { $ref: "#/definitions/name" }
+      rules:
+        type: array
+        items:
+          type: object
+          required: [ selector ]
+          minProperties: 2
+          additionalProperties: false
+          properties:
+            selector: { $ref: "#/definitions/selector" }
+            tokens: { $ref: "#/definitions/exprMap" }
+            params: { $ref: "#/definitions/exprMap" }
+            useGlyph:
+              description: Draw the selected glyph with another Glyph's structure.
+              $ref: "#/definitions/name"
+      filters:
+        description: Ordered. A Style flavor adds filters; any later flavor can adjust one by name.
+        type: array
+        items:
+          type: object
+          required: [ name ]
+          minProperties: 2
+          additionalProperties: false
+          properties:
+            name: { $ref: "#/definitions/ident" }
+            use:
+              description: Filter name. Present only where the filter is added.
+              $ref: "#/definitions/name"
+            with: { $ref: "#/definitions/exprMap" }
+    if: { properties: { type: { const: Tuning } } }
+    then:
+      not: { required: [ parts ] }
+      properties:
+        rules: { items: { not: { required: [ useGlyph ] } } }
+        filters: { items: { not: { required: [ use ] } } }
+  fontSpec:
+    type: object
+    required: [ family, version, upm, layers, glyphs, defaultMaster, masters ]
+    additionalProperties: false
+    properties:
+      family: { type: string, minLength: 1 }
+      version: { type: string, pattern: "^[0-9]+\\.[0-9]{3}$" }
+      designer: { type: string }
+      copyright: { type: string }
+      license: { type: string }
+      vendorId: { type: string, pattern: "^[ -~]{4}$" }
+      upm: { description: The only absolute length., type: integer, minimum: 16, maximum: 16384 }
+      layers: { type: array, minItems: 1, uniqueItems: true, items: { $ref: "#/definitions/name" } }
+      glyphs:
+        description: Glyphs in output order. .notdef must come first.
+        type: array
+        minItems: 1
+        uniqueItems: true
+        items: { $ref: "#/definitions/name" }
+      axes:
+        type: array
+        items:
+          type: object
+          required: [ tag, name, min, default, max ]
+          additionalProperties: false
+          properties:
+            tag: { type: string, pattern: "^[A-Za-z][A-Za-z0-9 ]{3}$" }
+            name: { type: string }
+            min: { type: number }
+            default: { type: number }
+            max: { type: number }
+      defaultMaster: { $ref: "#/definitions/name" }
+      masters:
+        type: array
+        minItems: 1
+        items:
+          type: object
+          required: [ name, layers ]
+          additionalProperties: false
+          properties:
+            name: { $ref: "#/definitions/name" }
+            location: { $ref: "#/definitions/location" }
+            layers: { type: array, items: { $ref: "#/definitions/name" } }
+      instances:
+        type: array
+        items:
+          type: object
+          required: [ name, location ]
+          additionalProperties: false
+          properties: { name: { type: string }, location: { $ref: "#/definitions/location" } }
+  location: { type: object, additionalProperties: { type: number } }
