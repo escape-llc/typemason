@@ -42,7 +42,7 @@ metadata: { name: arm }
 spec:
   params:
     run:    { type: length, description: Horizontal travel; negative leans left }
-    rise:   { type: length, default: 0 }
+    rise:   { type: length }
     weight: { type: length, default: stem }
   line: { from: [0, 0], to: [run, rise], width: weight, cut: flat }
   ports:

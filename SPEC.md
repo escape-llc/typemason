@@ -33,8 +33,8 @@ shadowing, cycles, `prev` with nothing below, selectors, rule params the glyph d
 params, axes, instances and `defaultMaster`, and the units of tokens, params, sides and filter arguments.
 Units are typed for each glyph and master separately, one layer at a time from the lowest, with `prev` carrying
 the type below; a problem is reported once, at the lowest layer where it appears. Units of `use[].with`, `at`,
-`anchors`, `advance`, Part geometry and port fields need the part scope that M2 defines, so bind covers their
-names only until then. A problem in another Font does not block this one. `bindAll` binds every Font and also
+`anchors`, `advance`, Part geometry and port fields are checked in the part scope (M2a); values are evaluated
+later, inside `place`, because they need port values from earlier instances. A problem in another Font does not block this one. `bindAll` binds every Font and also
 checks the documents no Font reaches, for references and names.
 
 If there are no errors, bind returns a `Bound`: a deep-frozen copy of what the Font reaches, kept apart from the
@@ -105,20 +105,36 @@ about the part's origin, rotate, translate.
 - **Two `attach`es:** lines and curves only. Both ends land on their targets. Interior knots
   and directions follow the similarity transform that carries the old ends to the new. Widths do not change.
 - Every line has ports `start` and `end`. Every curve has those plus its named knots. Declared ports win on a clash.
-- Lines become two-knot strokes, and rings become closed four-knot strokes. After this stage
-  only strokes and shapes exist.
+- A port's `dir` is the heading of the stroke at that port, the same as a knot's `dir`.
+- Lines become two-knot strokes, and rings become closed four-knot strokes (top, left, bottom, right,
+  travelling counterclockwise). After this stage only strokes and shapes exist.
+- Every stroke records its `geometry`, `line` or `curve` (rings are `curve`), taken from the Part's kind. It alone
+  decides the segment type in `expand`. A stroke and a shape may carry the `source` of the `use` entry that made it.
 
 ## 6. Expand
 
-Each knot gives one point per side, at half its width along the normal. Nothing is ever
-subdivided to fit better; if a curve fits badly, the source needs another knot.
+Each knot gives one point per side, at half its width along the normal: right of travel is `dir - 90`,
+left is `dir + 90`. Nothing is ever subdivided to fit better; if a curve fits badly, the source needs another knot.
 
-Handles, for a segment from P to Q at distance d:
-- If the two tangents meet ahead of both points, each handle is `tension` × the distance to that meeting point, at most d.
-- Otherwise each handle is d / 3.
+An open stroke with n knots is one contour starting at the right point of knot 0: the right side (n-1 segments),
+the end cap, the left side back down (n-1 segments), the start cap. That is 2n segments. A ring is two contours:
+the outer one through the right points (counterclockwise), then the counter through the left points, starting at
+the top and running through the knots in reverse order (clockwise). Contour ids are the instance id, and
+`<id>.counter`. A shape is one contour; its points must run counterclockwise with positive area, else it is an error.
 
-Ends follow the stroke's `cut`. Outer contours run counterclockwise and counters clockwise,
-including after a flip.
+Segment type is structural, never decided by values: strokes with `geometry: line` give line segments on the sides,
+`curve` strokes and rings give curve segments, and shapes and caps are lines. It is the same in every master.
+
+Handles, for a segment from P to Q at distance d, with unit tangents tP and tQ along the direction of travel:
+- If the lines through P along tP and through Q along tQ meet at M with `P + t*tP = M = Q - s*tQ`, t > 0 and s > 0,
+  each handle is `tension` × the distance to M (|PM| and |QM|), at most d.
+- Otherwise (parallel, or M behind either point) each handle is d / 3. If d is 0 both handles sit on the point.
+
+Ends follow the stroke's `cut`. `square` joins the two side points of the end knot. `flat` makes the cap horizontal:
+each side point slides along the line through it parallel to the knot's `dir` until it reaches the knot's y. A flat cut at an end
+where `abs(sin dir)` < 1e-3 is an error. Outer contours run counterclockwise and counters clockwise,
+including after a flip. Errors name the item's `source` (doc, path, span, text); with none they use
+`Skeleton/<glyph>` and the item id.
 
 ## 7. Filters
 
@@ -196,7 +212,8 @@ Stop after M4 and report before starting M5.
 ## 13. Out of scope for the first version
 
 Kerning, OpenType features, accents, true italics, hinting and an editor.
-Serif, finial, ear, spur, tail and tittle Parts exist as descriptors, but drawing them is unproven until M2 renders them.
+Serif, finial, ear, spur, tail and tittle Parts exist as descriptors, but drawing them is unproven until the proof image (M2d) renders them.
+Curved shape edges are out too: shapes are straight-edged, so bracketed serifs and round tittles are chamfered polygons.
 Slanting moves a curve's extreme points, so slanted output is a draft until that is handled.
 
 ## 14. Architecture

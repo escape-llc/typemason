@@ -71,9 +71,9 @@ spec:
     hook:   { type: length, default: 0, description: Sideways offset of the point }
   shape:
     points:
-      - [0, weight / 2]
-      - [reach, hook]
       - [0, 0 - weight / 2]
+      - [reach, hook]
+      - [0, weight / 2]
   ports:
     root: { at: [0, 0], dir: 0, width: weight }
 ---
