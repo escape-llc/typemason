@@ -4,7 +4,10 @@ kind: Glyph
 metadata: { name: i, labels: { case: lower, form: bar } }
 spec:
   unicodes: [U+0069]
+  # The dot's top stays at or below the ascender, so the bold weight does not stretch the line.
+  params:
+    gap: min(0.7 * stem, ascender - x_height - 1.3 * stem)
   use:
     - { id: stem, part: stem }
-    - { id: dot, part: tittle, at: [0 - 0.15 * stem, x_height + 0.7 * stem] }
+    - { id: dot, part: tittle, at: [0 - 0.15 * stem, x_height + gap] }
   spacing: { left: straight, right: straight }

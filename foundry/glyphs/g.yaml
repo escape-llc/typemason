@@ -11,9 +11,22 @@ spec:
     loop_w: 0.9 * width
     join_x: 0.78 * width
     seat: x_height + overshoot - upper
+  # The link and the ear are splines, so the link can start heavy where it leaves the bowl and its
+  # end can be buried in the top stroke of the loop (no stub), and the ear is a short tapered flick.
   use:
     - { id: bowl, part: ring, with: { width: width, height: upper + overshoot }, at: [0, seat] }
-    - { id: ear, part: ear, at: [0.8 * width, 0.9 * x_height] }
-    - { id: link, part: link, with: { run: width / 2 - join_x, drop: seat + hairline / 2 + overshoot - descender - low }, at: [join_x, seat + hairline / 2] }
-    - { id: loop, part: loop, with: { width: loop_w, height: low }, attach: { top: link.end } }
+    - id: ear
+      part: spline
+      with:
+        knots:
+          - { name: root, at: [0.5 * width, x_height + overshoot - hairline / 2], dir: 0, width: 0.7 * hairline }
+          - { name: tip, at: [0.98 * width, 1.02 * x_height], dir: 345, width: 0.8 * hairline }
+    - id: link
+      part: spline
+      with:
+        knots:
+          - { name: start, at: [join_x, seat + hairline], dir: 255, width: 0.7 * stem }
+          - { name: mid, at: [0.64 * width, seat - 0.35 * low], dir: 235, width: 0.8 * hairline }
+          - { name: end, at: [0.5 * width, descender + low - overshoot - hairline / 2], dir: 180, width: hairline }
+    - { id: loop, part: loop, with: { width: loop_w, height: low }, at: [(width - loop_w) / 2, descender - overshoot] }
   spacing: { left: round, right: round }

@@ -1,11 +1,20 @@
-﻿# yaml-language-server: $schema=../schema/typemason.v1alpha1.schema.yaml
+# yaml-language-server: $schema=../schema/typemason.v1alpha1.schema.yaml
 apiVersion: typemason/v1alpha1
 kind: Glyph
 metadata: { name: u, labels: { case: lower, form: arched } }
 spec:
   unicodes: [U+0075]
   params: { width: 0.98 * x_height }
+  # One stroke down the left stem, round the bottom and up the right stem, so the bottom left is a
+  # continuous curve (no square foot sticking out).
   use:
-    - { id: left, part: stem, with: { height: 0.74 * x_height }, at: [0, 0.26 * x_height] }
-    - { id: sweep, part: shoulder, with: { span: width - stem, crown: x_height + overshoot }, attach: { base: left.top_right }, flip: vertical }
+    - id: bowl
+      part: spline
+      with:
+        knots:
+          - { name: top_left, at: [stem / 2, x_height], dir: 270, width: stem }
+          - { name: left, at: [stem / 2, 0.42 * x_height], dir: 270, width: stem }
+          - { name: base, at: [0.5 * width, hairline / 2 - overshoot], dir: 0, width: hairline }
+          - { name: right, at: [width - stem / 2, 0.42 * x_height], dir: 90, width: stem }
+          - { name: top_right, at: [width - stem / 2, x_height], dir: 90, width: stem }
   spacing: { left: straight, right: straight }

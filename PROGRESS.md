@@ -74,6 +74,9 @@ Scope note: the owner asked for no UI and no packaging work, so M5 (Bun packagin
 - New `src/core/place.ts`: `place(bound, glyph, master) -> { skeleton?, diagnostics }`. Merges and resolves the glyph, then evaluates and places each `use` instance in order (flip, rotate or similarity, translate), records every instance's ports for later `at`, `with` and `attach`, and emits strokes (lines, curves, closed four-knot rings) and shapes, each with its `source`. Directions are rounded to 9 decimals and reduced to [0, 360); nothing else is rounded. All problems are reported at the glyph's `use` entry. Throws `NotBoundError` for a non-Bound.
 - Tests: `src/core/place.test.ts` (39 tests, written first by an independent author). Laws P01-P04, P11 and P13 are covered. SPEC section 5 gained the flip, two-attach and error-location rules. No schema change.
 
+### Glyph polish (issue #49 owner review, done in foundry YAML only)
+- `four`, `seven`: the diagonal's run is solved from the flat cap's width so its outer top corner lands exactly on the stem's right edge (4) or the bar's right end (7). `u`, `c`: now one spline each (continuous curve at the bottom left; short turned terminal instead of a slab). `g`: spline link buried in the loop top, short tapered ear. `i`: the dot stays at or below the ascender.
+
 ### Notes
 - Contract change: `Source` gained `usesPrev`, and `below` now always points at the layer underneath (used by `explain`). No schema change.
 
