@@ -2,9 +2,9 @@
 // A glyph with `spacing` is shifted by dx = lsb - minX, where minX is the true left extreme of the outline (cubic
 // extremes, never control points), and gets advance = lsb + width + rsb. A glyph with `advance` is not moved at all.
 // Rounding happens once, at the end, half up, from the unrounded values; -0 is written as 0.
-// Port-based anchors (`id.port.x`) are not supported: place does not carry ports into this stage (issue #52).
+// Anchors may use `id.port.x|y|dir|width` of instances (the Skeleton's ports, glyph coordinates); they are shifted like the outline.
 // Pure: no Node or DOM APIs.
-import type { Diagnostic, Outline, Point, Segment, Spaced } from "./contracts.ts";
+import type { Diagnostic, Outline, Point, Segment, Skeleton, Spaced } from "./contracts.ts";
 import { type Bound, assertBound } from "./bound.ts";
 import { ParseFailure, error, nowhere, src, toExpr } from "./project.ts";
 import { merge } from "./merge.ts";
@@ -49,19 +49,29 @@ function extent(o: Outline): { min: number; max: number } {
   return { min, max };
 }
 
-export function space(bound: Bound, outline: Outline): { spaced?: Spaced; diagnostics: Diagnostic[] } {
-  const r = spaceDetailed(bound, outline);
+/** What space needs from place to evaluate port anchors: the instance ports and the ids that failed to place. */
+export type AnchorPorts = Pick<Skeleton, "ports" | "failed">;
+
+export function space(bound: Bound, outline: Outline, ports?: AnchorPorts): { spaced?: Spaced; diagnostics: Diagnostic[] } {
+  const r = spaceDetailed(bound, outline, ports);
   return { ...(r.spaced ? { spaced: r.spaced } : {}), diagnostics: r.diagnostics };
 }
 
+/** Only the anchor problems of a glyph (used when place failed, so there is no outline to space). */
+export function anchorDiagnostics(bound: Bound, glyph: string, master: string, ports: AnchorPorts): Diagnostic[] {
+  return spaceDetailed(bound, { glyph, master, contours: [] }, ports, true).diagnostics;
+}
+
 /** space, also giving the shift dx and the anchors before that shift and before rounding (for inspection only). */
-export function spaceDetailed(bound: Bound, outline: Outline): { spaced?: Spaced; dx: number; rawAnchors: Record<string, Point>; diagnostics: Diagnostic[] } {
+export function spaceDetailed(bound: Bound, outline: Outline, portsIn?: AnchorPorts, anchorsOnly = false): { spaced?: Spaced; dx: number; rawAnchors: Record<string, Point>; diagnostics: Diagnostic[] } {
   const b = assertBound(bound);
   const mg = merge(b, outline.glyph, outline.master);
-  if (!mg.merged) return { dx: 0, rawAnchors: {}, diagnostics: mg.diagnostics };
+  if (!mg.merged) return { dx: 0, rawAnchors: {}, diagnostics: anchorsOnly ? [] : mg.diagnostics };
   const rs = resolve(b, mg.merged);
-  const diagnostics: Diagnostic[] = [...mg.diagnostics, ...rs.diagnostics];
+  const diagnostics: Diagnostic[] = anchorsOnly ? [] : [...mg.diagnostics, ...rs.diagnostics];
   if (!rs.values) return { dx: 0, rawAnchors: {}, diagnostics };
+  const portTable = portsIn?.ports ?? {};
+  const failedIds = new Set(portsIn?.failed ?? []);
   const values = rs.values;
   const gdoc = b.docs[`Glyph/${mg.merged.structure}`];
   if (!gdoc) return { dx: 0, rawAnchors: {}, diagnostics: [...diagnostics, nowhere(`Glyph/${mg.merged.structure}`, "the Bound has no such Glyph")] };
@@ -73,16 +83,32 @@ export function spaceDetailed(bound: Bound, outline: Outline): { spaced?: Spaced
     if (path === "upm") return upm;
     if (Object.hasOwn(values.params, path)) return values.params[path]!;
     if (Object.hasOwn(values.tokens, path)) return values.tokens[path]!;
-    if (path.split(".").length === 3) throw new ExprError(`"${path}" is a port of another instance. Port references in anchors are not supported yet (issue #52)`);
+    const parts = path.split(".");
+    if (parts.length === 3) {
+      const [id = "", port = "", field = ""] = parts;
+      if (failedIds.has(id)) throw new ExprError(`instance "${id}" failed to place, so its ports cannot be used (see the problem reported for it)`);
+      if (!Object.hasOwn(portTable, id)) throw new ExprError(`"${path}": there is no instance "${id}" in use before this glyph's anchors`);
+      const insPorts = portTable[id]!;
+      if (!Object.hasOwn(insPorts, port)) throw new ExprError(`"${path}": instance "${id}" has no port "${port}"`);
+      const p = insPorts[port]!;
+      if (field === "x") return { v: p.at[0], u: "length" };
+      if (field === "y") return { v: p.at[1], u: "length" };
+      if (field === "dir" || field === "width") {
+        if (p[field] === undefined) throw new ExprError(`"${path}": port "${id}.${port}" has no ${field}`);
+        return field === "dir" ? { v: p.dir!, u: "ratio" } : { v: p.width!, u: "length" };
+      }
+      throw new ExprError(`"${path}": a port has x, y, dir and width, not "${field}"`);
+    }
     throw new ExprError(`unknown name "${path}"`);
   };
+  let anchorCtx = "";
   const evalAt = (value: unknown, path: string): number | undefined => {
     try {
       const v = evalTyped(toExpr(value, gdoc, path).node, get);
       if (!Number.isFinite(v.v)) throw new ExprError("the result is not a finite number");
       return v.v;
     } catch (x) {
-      if (x instanceof ExprError) { fail(path, `Glyph/${name} (${String(value)}): ${x.message}`); return undefined; }
+      if (x instanceof ExprError) { fail(path, `Glyph/${name}${anchorCtx} (${String(value)}): ${x.message}`); return undefined; }
       if (x instanceof ParseFailure) { diagnostics.push(x.diagnostic); return undefined; }
       throw x;
     }
@@ -93,9 +119,12 @@ export function spaceDetailed(bound: Bound, outline: Outline): { spaced?: Spaced
   for (const [k, pair] of Object.entries<any>(gdoc.spec.anchors ?? {})) {
     const path = `spec.anchors.${k}`;
     if (!Array.isArray(pair) || pair.length !== 2) { fail(path, `Glyph/${name} anchor "${k}": expected a pair [x, y]`); continue; }
+    anchorCtx = ` anchor "${k}" in master ${outline.master}`;
     const x = evalAt(pair[0], `${path}[0]`), y = evalAt(pair[1], `${path}[1]`);
     if (x !== undefined && y !== undefined) anchors[k] = [x, y];
   }
+  anchorCtx = "";
+  if (anchorsOnly) return { dx: 0, rawAnchors: anchors, diagnostics };
 
   const hasAdvance = gdoc.spec.advance !== undefined;
   let advance: number | undefined;

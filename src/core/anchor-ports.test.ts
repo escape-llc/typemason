@@ -334,33 +334,53 @@ function assertReported(ds: Diag[], anchor: string, want: RegExp, what: string) 
     assert.ok(hit.every((d) => d.doc === "Glyph/zp"), `${what} (${m}): doc is Glyph/zp, got ${hit.map((d) => d.doc).join(",")}`);
   }
 }
-test("anchor port error: an unknown instance names the instance", () => {
-  assertReported(buildErrors([STEM()], "{ ghost_a: [nope.end.x, 0] }"), "ghost_a", /nope/, "unknown instance");
+// Arbiter amendment (recorded on #52): bind already checks every name in an anchor, once, before any master is built (SPEC 3: a problem is reported
+// once, at the lowest layer where it appears). So unknown instance, unknown port and .dir/.width on a port without it are BIND errors, reported once
+// (not per master); only "the instance failed to place" can be known at build, and is reported per master.
+function bindErrors(use: string[], anchors: string): Diag[] {
+  const l = core.load(zp(use, { anchors }), SCHEMA);
+  assert.ok(l.project, `load failed:\n${show(l.diagnostics)}`);
+  const b = core.bind(l.project, FONT);
+  return errorsOf([...l.diagnostics, ...b.diagnostics]);
+}
+/** Some bind error is on Glyph/zp, names the anchor (in its path or text) and says `want`. */
+function assertBindReported(ds: Diag[], anchor: string, want: RegExp, what: string) {
+  const hit = ds.filter((d) => core.format(d).includes(anchor) && core.format(d).includes("zp"));
+  assert.ok(hit.length > 0, `${what}: no bind error naming glyph zp and anchor ${anchor}. Got:\n${show(ds)}`);
+  assert.ok(hit.some((d) => want.test(core.format(d))), `${what}: expected the message to match ${want}. Got:\n${hit.map((d) => core.format(d)).join("\n")}`);
+  assert.ok(hit.every((d) => d.doc === "Glyph/zp"), `${what}: doc is Glyph/zp, got ${hit.map((d) => d.doc).join(",")}`);
+}
+test("anchor port error: an unknown instance names the instance (bind)", () => {
+  assertBindReported(bindErrors([STEM()], "{ ghost_a: [nope.end.x, 0] }"), "ghost_a", /nope/, "unknown instance");
 });
-test("anchor port error: an unknown port names the instance and the port", () => {
-  assertReported(buildErrors([STEM()], "{ ghost_b: [st.zzz.x, 0] }"), "ghost_b", /zzz/, "unknown port");
+test("anchor port error: an unknown port names the instance and the port (bind)", () => {
+  assertBindReported(bindErrors([STEM()], "{ ghost_b: [st.zzz.x, 0] }"), "ghost_b", /zzz/, "unknown port");
 });
-test("anchor port error: .dir on a port that has no dir (p.plain) names the port and dir", () => {
-  assertReported(buildErrors([PP], "{ ghost_c: [p.plain.dir * u, 0] }"), "ghost_c", /plain[\s\S]*dir|dir[\s\S]*plain/, ".dir on a port without dir");
+test("anchor port error: .dir on a port that has no dir (p.plain) names the port and dir (bind)", () => {
+  assertBindReported(bindErrors([PP], "{ ghost_c: [p.plain.dir * u, 0] }"), "ghost_c", /plain[\s\S]*dir|dir[\s\S]*plain/, ".dir on a port without dir");
 });
-test("anchor port error: .width on a port that has no width (p.wrap) names the port and width", () => {
-  assertReported(buildErrors([PP], "{ ghost_d: [p.wrap.width, 0] }"), "ghost_d", /wrap[\s\S]*width|width[\s\S]*wrap/, ".width on a port without width");
+test("anchor port error: .width on a port that has no width (p.wrap) names the port and width (bind)", () => {
+  assertBindReported(bindErrors([PP], "{ ghost_d: [p.wrap.width, 0] }"), "ghost_d", /wrap[\s\S]*width|width[\s\S]*wrap/, ".width on a port without width");
 });
-test("anchor port error: an instance that failed to place cannot be referred to (names the instance)", () => {
+test("anchor port error: an instance that failed to place cannot be referred to (names the instance; build, every master)", () => {
   assertReported(buildErrors([STEM(), BAD_PLACE], "{ ghost_e: [bad.end.x, 0] }"), "ghost_e", /bad/, "instance that failed to place");
 });
-test("anchor port error: all four kinds, with a good anchor beside them, are reported together in one run", () => {
-  const ds = buildErrors([STEM(), PP, BAD_PLACE],
-    "{ ghost_a: [nope.end.x, 0], ghost_b: [st.zzz.x, 0], ghost_c: [p.plain.dir * u, 0], ghost_d: [p.wrap.width, 0], ghost_e: [bad.end.x, 0], fine: [st.end.x, st.end.y] }");
-  assertReported(ds, "ghost_a", /nope/, "unknown instance");
-  assertReported(ds, "ghost_b", /zzz/, "unknown port");
-  assertReported(ds, "ghost_c", /plain/, ".dir");
-  assertReported(ds, "ghost_d", /wrap/, ".width");
+test("anchor port error: the four bind kinds, with a good anchor beside them, are reported together in one bind run", () => {
+  const ds = bindErrors([STEM(), PP],
+    "{ ghost_a: [nope.end.x, 0], ghost_b: [st.zzz.x, 0], ghost_c: [p.plain.dir * u, 0], ghost_d: [p.wrap.width, 0], fine: [st.end.x, st.end.y] }");
+  assertBindReported(ds, "ghost_a", /nope/, "unknown instance");
+  assertBindReported(ds, "ghost_b", /zzz/, "unknown port");
+  assertBindReported(ds, "ghost_c", /plain/, ".dir");
+  assertBindReported(ds, "ghost_d", /wrap/, ".width");
+  assert.ok(!ds.some((d) => core.format(d).includes("fine")), "the good anchor is not blamed");
+});
+test("anchor port error: a failed-place anchor and a good anchor: only the bad one is blamed, in every master", () => {
+  const ds = buildErrors([STEM(), BAD_PLACE], "{ ghost_e: [bad.end.x, 0], fine: [st.end.x, st.end.y] }");
   assertReported(ds, "ghost_e", /bad/, "failed place");
   assert.ok(!ds.some((d) => core.format(d).includes("fine")), "the good anchor is not blamed");
 });
-test("anchor port error: two bad anchors of one glyph in one run give two separate errors, not only the first", () => {
-  const ds = buildErrors([STEM()], "{ ghost_a: [nope.end.x, 0], ghost_b: [st.zzz.x, 0] }");
-  assertReported(ds, "ghost_a", /nope/, "first");
-  assertReported(ds, "ghost_b", /zzz/, "second");
+test("anchor port error: two bad anchors of one glyph in one bind run give two separate errors, not only the first", () => {
+  const ds = bindErrors([STEM()], "{ ghost_a: [nope.end.x, 0], ghost_b: [st.zzz.x, 0] }");
+  assertBindReported(ds, "ghost_a", /nope/, "first");
+  assertBindReported(ds, "ghost_b", /zzz/, "second");
 });

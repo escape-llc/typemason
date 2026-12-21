@@ -31,6 +31,10 @@ export interface Skeleton {
   glyph: string;
   master: string;
   items: (Stroke | Shape)[];
+  /** Ports of every placed instance, by instance id then port name, in glyph coordinates (`dir` in [0, 360)). */
+  ports: Record<string, Record<string, { at: Point; dir?: number; width?: number }>>;
+  /** Ids of instances that failed to place (their ports do not exist). */
+  failed?: string[];
 }
 export interface Stroke {
   kind: "stroke";

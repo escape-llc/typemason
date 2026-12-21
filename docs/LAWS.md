@@ -101,6 +101,7 @@ Started 2026-12-20 from SPEC.md, AGENTS.md and the contracts of issues #11 and #
 | F04 | `Part` descriptors | Every document validates against the schema and every name, port and function it uses exists | `schema/`; `tools/check.ts` | law (`npm run check` over every real document; `tools/check.test.ts` cases) | |
 | F05 | proof | A rendered proof exists and has been looked at after any geometry change | AGENTS rule 10 | none (a human step) | |
 | F06 | `inspectGlyph` | An instance's `pointCount` and `segmentTypes` are the same in every master; inspecting never changes what `buildFont` produces | AGENTS rule 5; SPEC §8.1 | law (`inspect.test.ts`, all four masters; buildFont byte comparison) | |
+| F07 | `space`, `inspectGlyph` | An anchor `id.port.x` (or `.y`, `.dir`, `.width`) equals the placed port value (after flip, `at`, `attach`), shifted by spacing like a token anchor; glyphs without port anchors export unchanged | SPEC §8; issue #52 | law (`anchor-ports.test.ts`, hand arithmetic, all four masters) | |
 
 ## Narration only (not laws)
 
