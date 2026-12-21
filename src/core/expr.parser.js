@@ -5,7 +5,7 @@
 
 
 
-  const ARITY = { min: [2, Infinity], max: [2, Infinity], clamp: [3, 3], lerp: [3, 3], abs: [1, 1] };
+  const ARITY = { min: [2, Infinity], max: [2, Infinity], clamp: [3, 3], lerp: [3, 3], abs: [1, 1], sin: [1, 1], cos: [1, 1], atan2: [2, 2], hypot: [2, 2], sqrt: [1, 1] };
   const fold = (head, tail) =>
     tail.reduce((left, [op, right]) => ({ type: "bin", op, left, right }), head);
 
@@ -212,7 +212,8 @@ function peg$parse(input, options) {
   var peg$f0 = function(head, tail) { return fold(head, tail); };
   var peg$f1 = function(head, tail) { return fold(head, tail); };
   var peg$f2 = function(arg) { return { type: "neg", arg }; };
-  var peg$f3 = function(fn, args) {
+  var peg$f3 = function(fn, list) {
+      const args = list ?? [];
       if (!Object.hasOwn(ARITY, fn))
         error(`Unknown function "${fn}". Available: ${Object.keys(ARITY).join(", ")}`);
       const [lo, hi] = ARITY[fn];
@@ -629,22 +630,20 @@ function peg$parse(input, options) {
       if (s3 !== peg$FAILED) {
         s4 = peg$parse_();
         s5 = peg$parseArgs();
-        if (s5 !== peg$FAILED) {
-          s6 = peg$parse_();
-          if (input.charCodeAt(peg$currPos) === 41) {
-            s7 = peg$c2;
-            peg$currPos++;
-          } else {
-            s7 = peg$FAILED;
-            if (peg$silentFails === 0) { peg$fail(peg$e4); }
-          }
-          if (s7 !== peg$FAILED) {
-            peg$savedPos = s0;
-            s0 = peg$f3(s1, s5);
-          } else {
-            peg$currPos = s0;
-            s0 = peg$FAILED;
-          }
+        if (s5 === peg$FAILED) {
+          s5 = null;
+        }
+        s6 = peg$parse_();
+        if (input.charCodeAt(peg$currPos) === 41) {
+          s7 = peg$c2;
+          peg$currPos++;
+        } else {
+          s7 = peg$FAILED;
+          if (peg$silentFails === 0) { peg$fail(peg$e4); }
+        }
+        if (s7 !== peg$FAILED) {
+          peg$savedPos = s0;
+          s0 = peg$f3(s1, s5);
         } else {
           peg$currPos = s0;
           s0 = peg$FAILED;

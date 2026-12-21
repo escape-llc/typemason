@@ -1,5 +1,6 @@
 // Unit checking (SPEC section 4). `upm` is a length; a bare number is a ratio; an angle is a ratio.
 // A literal 0 counts as either, so it has its own unit that adapts to its neighbour.
+import { FUNCS } from "./expr.ts";
 import type { Node } from "./expr.ts";
 
 export type Unit = "length" | "ratio" | "zero";
@@ -19,6 +20,10 @@ const same = (what: string, us: Unit[]): Unit => {
   return out;
 };
 
+const call = (fn: string, vs: number[]): number => {
+  try { return FUNCS[fn]!(...vs); } catch (e) { throw new ExprError((e as Error).message); }
+};
+
 export function evalTyped(n: Node, get: (path: string) => Value): Value {
   switch (n.type) {
     case "num": return { v: n.value, u: n.value === 0 ? "zero" : "ratio" };
@@ -36,6 +41,12 @@ export function evalTyped(n: Node, get: (path: string) => Value): Value {
           if (a[2]!.u === "length") throw new ExprError("lerp() needs a ratio as its third argument, got a length");
           return { v: vs[0]! + (vs[1]! - vs[0]!) * vs[2]!, u: same("lerp()", [a[0]!.u, a[1]!.u]) };
         }
+        case "sin": case "cos": case "sqrt": {
+          if (a[0]!.u === "length") throw new ExprError(`${n.fn}() expected ratio, got length`);
+          return { v: call(n.fn, vs), u: "ratio" };
+        }
+        case "atan2": same("atan2()", a.map((x) => x.u)); return { v: call("atan2", vs), u: "ratio" };
+        case "hypot": return { v: call("hypot", vs), u: same("hypot()", a.map((x) => x.u)) };
       }
       throw new ExprError(`unknown function ${n.fn}`);
     }

@@ -21,6 +21,9 @@ Scope note: the owner asked for no UI and no packaging work, so M5 (Bun packagin
 - `fixtures/resolve.yaml` passes for every case. Tests also cover `useGlyph`, part swapping and filter merge (SPEC 11.6, partly).
 - `npm test` (42 tests), `npm run typecheck` and `npm run check` all pass.
 
+### Expression functions (issue #12, done)
+- Added `sin`, `cos`, `atan2`, `hypot`, `sqrt` (SPEC section 4). Tests in `src/core/trig.test.ts`, written first by an independent author; 4 mutation proofs all caught. An empty argument list now parses so `sin()` reports an arity error naming the function.
+
 ### Notes
 - Contract change: `Source` gained `usesPrev`, and `below` now always points at the layer underneath (used by `explain`). No schema change.
 
