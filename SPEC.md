@@ -178,6 +178,14 @@ line (`abs(u.y)` < 1e-9 for a `y` line) is an error, as is the inversion; `reach
 already infinite), `x` and `y` both in one object is a schema error, and so is an `x` or `y` key beside a string `to`. Errors name
 glyph, instance, end and master, all reported. `apiVersion` stays `v1alpha1`.
 
+**Trim, stage 1c.** A trim entry may carry `sides: both | left | right` (default `both`, the behaviour above). `left` and `right` are
+of the stroke's own travel direction (right = dir - 90). Only the named side point of the end moves; the other stays where the end put it
+(or where another entry moves it). The cap stays a straight segment, so point count, segment types and order never change. One end may
+now carry two entries if their `sides` do not overlap (one `left`, one `right`); any overlap (two `both`, `both` with a side, or the same
+side twice) is the "trimmed twice" error. Every other rule is unchanged per entry: reach, flat targets, parallel, curves, unknown or self
+target, and the inversion check (made on the moved points). Errors name glyph, instance, end, side and master, all reported in one run.
+A `sides` value other than `both`, `left` or `right` is a schema error. `apiVersion` stays `v1alpha1`.
+
 **Proof.** `renderProof` (`src/core/proof.ts`, pure) draws one master as an SVG row of its glyphs, left to right with a 0.1 em gap
 between bounding boxes. Glyphs with no contours are skipped. Behind the outlines it draws, in a fixed order, overshoot bands
 (baseline and x-height), the guide lines baseline, x-height, cap height, ascender and descender (labelled at the left edge),
