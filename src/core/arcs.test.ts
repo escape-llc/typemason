@@ -32,14 +32,24 @@ const PROBE: F = {
   path: "parts/probe.yaml",
   text: hdr("Part", "probe") +
     "  params:\n    px: { type: length, default: 0 }\n    py: { type: length, default: 0 }\n    pd: { type: ratio, default: 0 }\n    pw: { type: length, default: 0 }\n" +
-    "  curve:\n    tension: 0.5\n    knots:\n      - { name: v, at: [px, py], dir: pd, width: pw }\n      - { name: o, at: [px + 10, py], dir: 0, width: 0 }\n",
+    "  curve:\n    tension: 0.5\n    knots:\n      - { name: v, at: [px, py], dir: pd, width: pw }\n      - { name: o, at: [px + 10 * u, py], dir: 0, width: 0 }\n",
 };
+
+// SPEC section 4: a bare number is a ratio, so a length must be written as a length expression. The test flavor `pl` gives
+// the token `u = 0.001 * upm` = exactly 1 font unit (upm is 1000), and `lengths` writes every literal length of a `use` entry
+// (the params radius, weight, length, tail and the numbers of `at`) as `<n> * u`. The numbers, and so every expectation, stay in font units.
+const PL: F = { path: "flavors/pl.yaml", text: hdr("Flavor", "pl") + "  type: Style\n  tokens:\n    u: 0.001 * upm\n" };
+const NUM = "(-?\\d+(?:\\.\\d+)?)";
+const lengths = (entry: string): string => entry
+  .replace(new RegExp(`\\b(radius|weight|length|tail): ${NUM}(?=,| })`, "g"), "$1: $2 * u")
+  .replace(new RegExp(`at: \\[${NUM}, ${NUM}\\]`), "at: [$1 * u, $2 * u]");
 
 /** Files for a Font whose glyph "zp" has the given `use` entries (one flow mapping each). */
 function files(use: string[]): F[] {
-  const glyph = hdr("Glyph", "zp") + "  use:\n" + use.map((u) => `    - ${u}\n`).join("") + "  spacing: { left: straight, right: straight }\n";
-  const fs = [...SAMPLE.filter((f) => f.path !== "parts/arcs.yaml"), arcsYaml(), PROBE, { path: "glyphs/zp.yaml", text: glyph }];
-  return fs.map((f) => (f.path === "fonts/first-slice.yaml" ? { ...f, text: f.text.replace(", s, v]", ", s, v, zp]") } : f));
+  const glyph = hdr("Glyph", "zp") + "  use:\n" + use.map((e) => `    - ${lengths(e)}\n`).join("") + "  spacing: { left: straight, right: straight }\n";
+  const fs = [...SAMPLE.filter((f) => f.path !== "parts/arcs.yaml"), arcsYaml(), PROBE, PL, { path: "glyphs/zp.yaml", text: glyph }];
+  return fs.map((f) => (f.path === "fonts/first-slice.yaml"
+    ? { ...f, text: f.text.replace(", s, v]", ", s, v, zp]").replace("layers: [base, grotesque]", "layers: [base, grotesque, pl]") } : f));
 }
 function boundOf(fs: F[]) {
   const l = load(fs, SCHEMA);
@@ -144,8 +154,8 @@ test("arc: the Part is moved by `at`, and flip horizontal mirrors x and gives di
 });
 
 test("arc: the default weight is the token stem, which differs per master", () => {
-  // stem: regular 0.168 * 500 = 84; bold 0.29 * 500 = 145; condensed 84 * 0.94 = 78.96
-  const want: Record<string, number> = { regular: 84, bold: 145, condensed: 78.96 };
+  // the font layers grotesque, so x_height = 0.52 * 1000 = 520. stem: regular 0.168 * 520 = 87.36; bold 0.29 * 520 = 150.8; condensed 87.36 * 0.94 = 82.1184
+  const want: Record<string, number> = { regular: 87.36, bold: 150.8, condensed: 82.1184 };
   for (const [m, w] of Object.entries(want)) {
     const sk = skeleton(["{ id: a, part: arc, with: { radius: 100, sweep: 90 }, at: [0, 0] }"], m);
     for (const k of stroke(sk, "a").knots) close(k.width, w, `${m} width`);
@@ -187,7 +197,7 @@ test("hook: turn 60 (length 50, radius 30, weight 10, tail 4)", () => {
   knotsAre(stroke(sk, "h"), [
     ["top", 0, 0, 270, 10],
     ["bend", 0, -50, 270, 10],
-    ["mid", -30 + 30 * 0.8660254038, -65, 255, 7],
+    ["mid", -30 + 30 * 0.8660254038, -65, 240, 7],
     ["end", -15, -50 - 30 * 0.8660254038, 210, 4],
   ], "hook 60");
 });
@@ -203,19 +213,19 @@ test("hook: flip horizontal turns the foot to the right (x -> -x, dir -> 180 - d
 });
 
 test("hook: defaults are length x_height, radius 0.35 * x_height, tail hairline, weight stem (per master)", () => {
-  // x_height 500, so length 500 and radius 175 in every master. regular: stem 84, hairline 0.81 * 84 = 68.04.
-  // bold: stem 145, hairline 0.72 * 145 = 104.4. condensed: stem 84 * 0.94 = 78.96, hairline 0.81 * 78.96 = 63.9576.
-  const want: Record<string, [number, number]> = { regular: [84, 68.04], bold: [145, 104.4], condensed: [78.96, 63.9576] };
+  // x_height 520 (grotesque), so length 520 and radius 0.35 * 520 = 182 in every master. regular: stem 87.36, hairline (grotesque) 0.86 * 87.36 = 75.1296.
+  // bold: stem 150.8, hairline 0.72 * 150.8 = 108.576. condensed: stem 82.1184, hairline 0.86 * 82.1184 = 70.621824.
+  const want: Record<string, [number, number]> = { regular: [87.36, 75.1296], bold: [150.8, 108.576], condensed: [82.1184, 70.621824] };
   for (const [m, [stem, hair]] of Object.entries(want)) {
     const sk = skeleton(["{ id: h, part: hook, at: [0, 0] }"], m);
     const ks = stroke(sk, "h").knots;
     close(ks[0]!.width, stem, `${m} top width`);
-    close(ks[1]!.at[1], -500, `${m} bend y`);
+    close(ks[1]!.at[1], -520, `${m} bend y`);
     close(ks[1]!.width, stem, `${m} bend width`);
     close(ks[2]!.width, (stem + hair) / 2, `${m} mid width`);
     close(ks[3]!.width, hair, `${m} end width`);
-    close(ks[3]!.at[0], -175, `${m} end x (turn 90 default)`);
-    close(ks[3]!.at[1], -500 - 175, `${m} end y`);
+    close(ks[3]!.at[0], -182, `${m} end x (turn 90 default)`);
+    close(ks[3]!.at[1], -520 - 182, `${m} end y`);
     sameAngle(ks[3]!.dir, 180, `${m} end dir`);
   }
 });
@@ -223,9 +233,10 @@ test("hook: defaults are length x_height, radius 0.35 * x_height, tail hairline,
 // ---------------------------------------------------------------- ports
 test("arc ports: start and end are the first and last knot; centre is the Part origin", () => {
   const p = (n: string, ref: string) => `{ id: ${n}, part: probe, with: { px: ${ref}.x, py: ${ref}.y, pd: ${ref}.dir, pw: ${ref}.width } }`;
+  const pos = (n: string, ref: string) => `{ id: ${n}, part: probe, with: { px: ${ref}.x, py: ${ref}.y } }`;
   const sk = skeleton([
     "{ id: a, part: arc, with: { radius: 100, start: 0, sweep: 180, weight: 20 }, at: [30, 40] }",
-    p("ps", "a.start"), p("pe", "a.end"), p("pc", "a.centre"),
+    p("ps", "a.start"), p("pe", "a.end"), pos("pc", "a.centre"),
   ]);
   const ps = stroke(sk, "ps").knots[0]!, pe = stroke(sk, "pe").knots[0]!, pc = stroke(sk, "pc").knots[0]!;
   close(ps.at[0], 130, "start x"); close(ps.at[1], 40, "start y"); sameAngle(ps.dir, 90, "start dir"); close(ps.width, 20, "start width");
@@ -235,9 +246,10 @@ test("arc ports: start and end are the first and last knot; centre is the Part o
 
 test("hook ports: start is the top, end is the free end, centre is the middle of the foot's arc", () => {
   const p = (n: string, ref: string) => `{ id: ${n}, part: probe, with: { px: ${ref}.x, py: ${ref}.y, pd: ${ref}.dir, pw: ${ref}.width } }`;
+  const pos = (n: string, ref: string) => `{ id: ${n}, part: probe, with: { px: ${ref}.x, py: ${ref}.y } }`;
   const sk = skeleton([
     "{ id: h, part: hook, with: { length: 200, radius: 60, turn: 90, weight: 20, tail: 10 }, at: [30, 40] }",
-    p("ps", "h.start"), p("pe", "h.end"), p("pc", "h.centre"),
+    p("ps", "h.start"), p("pe", "h.end"), pos("pc", "h.centre"),
   ]);
   const ps = stroke(sk, "ps").knots[0]!, pe = stroke(sk, "pe").knots[0]!, pc = stroke(sk, "pc").knots[0]!;
   close(ps.at[0], 30, "start x"); close(ps.at[1], 40, "start y"); sameAngle(ps.dir, 270, "start dir"); close(ps.width, 20, "start width");
