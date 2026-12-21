@@ -8,9 +8,9 @@ test("fontc: command, designspace, --output-file", () => {
     ["uvx", "--python", "3.12", "fontc", "b/f.designspace", "--output-file", "b/f.ttf"]);
 });
 
-test("fontmake: -m designspace, variable output, output dir is the output's folder", () => {
+test("fontmake: -m designspace, variable output, output goes to the exact file asked for", () => {
   assert.deepEqual(backendCommand(defaultSettings, "fontmake", "b/f.designspace", "b/out/f.ttf"),
-    ["uvx", "--python", "3.12", "fontmake", "-m", "b/f.designspace", "-o", "variable", "--output-dir", "b/out"]);
+    ["uvx", "--python", "3.12", "fontmake", "-m", "b/f.designspace", "-o", "variable", "--output-path", "b/out/f.ttf"]);
 });
 
 test("args go after the command, before the files", () => {
