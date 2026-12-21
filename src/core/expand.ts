@@ -61,6 +61,7 @@ type Moved = { right?: Point; left?: Point };
 type Trimmed = { start?: Moved; end?: Moved };
 
 const RANGE_TOL = 1e-6;
+const trimmable = (i: Stroke | Shape): i is Stroke => i.kind === "stroke" && !i.closed && i.knots.length >= 2;
 const isLine = (i: Stroke | Shape): i is Stroke => i.kind === "stroke" && i.geometry === "line" && !i.closed && i.knots.length === 2;
 
 /**
@@ -81,7 +82,7 @@ function applyTrims(sk: Skeleton, errors: Diagnostic[]): Map<string, Trimmed> {
       const goal = t.flat ? `the ${t.flat.axis} = ${t.flat.at} line` : `${t.to}.${t.side}`;
       const head = `glyph ${sk.glyph}, instance ${item.id}, trim of the ${t.end} end (sides: ${sides}) to ${goal}, master ${sk.master}`;
       const fail = (why: string) => errors.push({ severity: "error", ...where(item, sk.glyph), message: `${head}: ${why}` });
-      if (!isLine(item)) { fail(`only a straight (line) stroke can be trimmed; curves, rings and shapes are stage 2`); continue; }
+      if (!trimmable(item)) { fail(`only an open stroke with two or more knots can be trimmed; closed strokes, rings and shapes are not trimmable`); continue; }
       const earlier = seen.get(t.end) ?? [];
       const clash = earlier.find((e) => named.some((n) => e.set.has(n)));
       if (clash) {
@@ -93,11 +94,12 @@ function applyTrims(sk: Skeleton, errors: Diagnostic[]): Map<string, Trimmed> {
       earlier.push({ sides, set: new Set(named) });
       seen.set(t.end, earlier);
       if (t.flat && t.reach !== undefined) { fail(`reach (${t.reach}) cannot be combined with a flat ${t.flat.axis} target, which is already an infinite line. Expected no reach key`); continue; }
-      const u = unit(item.knots[0]!.dir);
-      const k = t.end === "start" ? item.knots[0]! : item.knots[1]!;
-      const K0 = item.knots[0]!;
-      const along = (p: Point) => (p[0] - K0.at[0]) * u[0] + (p[1] - K0.at[1]) * u[1];
-      const L = along(item.knots[1]!.at);
+      const nk = item.knots.length;
+      const k = t.end === "start" ? item.knots[0]! : item.knots[nk - 1]!;
+      const neighbour = t.end === "start" ? item.knots[1]! : item.knots[nk - 2]!;
+      const u = unit(k.dir);
+      const D = dist(k.at, neighbour.at);
+      const inward = t.end === "start" ? 1 : -1;
       let hit: (sgn: 1 | -1) => Point;
       let inRange = (_p: Point): boolean => true;
       let rangeWhy = "";
@@ -109,7 +111,7 @@ function applyTrims(sk: Skeleton, errors: Diagnostic[]): Map<string, Trimmed> {
         const target = byId.get(t.to);
         if (!target) { fail(`there is no instance "${t.to}" in this glyph`); continue; }
         if (target === item) { fail(`a stroke cannot be trimmed to itself`); continue; }
-        if (!isLine(target)) { fail(`the target ${t.to} is not a straight (line) stroke; curves are stage 2`); continue; }
+        if (!isLine(target)) { fail(`the target ${t.to} is not a straight (line) stroke; curve targets are stage 3`); continue; }
         const v = unit(target.knots[0]!.dir);
         const den = cross(u, v);
         if (Math.abs(den) < PARALLEL) { fail(`the ${t.to}.${t.side} rail is parallel to this stroke, so they never meet`); continue; }
@@ -130,9 +132,10 @@ function applyTrims(sk: Skeleton, errors: Diagnostic[]): Map<string, Trimmed> {
           fail(`the ${name} side of the end ${rangeWhy} (${p[0]}, ${p[1]}), outside that rail's own length. Expected a hit between its two ends`);
           ok = false;
         }
-        const a = along(p);
-        if (t.end === "start" ? a >= L : a <= 0) {
-          fail(`the ${name} side of the end would land at (${p[0]}, ${p[1]}), at or beyond the stroke's other end, so the stroke would invert or vanish`);
+        const P0 = side(k, name === "left" ? 1 : -1);
+        const a = ((p[0] - P0[0]) * u[0] + (p[1] - P0[1]) * u[1]) * inward;
+        if (a >= D) {
+          fail(`the ${name} side of the end would land at (${p[0]}, ${p[1]}), at or beyond the neighbouring knot, so the stroke would invert or vanish`);
           ok = false;
         }
       }

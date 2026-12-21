@@ -186,6 +186,18 @@ side twice) is the "trimmed twice" error. Every other rule is unchanged per entr
 target, and the inversion check (made on the moved points). Errors name glyph, instance, end, side and master, all reported in one run.
 A `sides` value other than `both`, `left` or `right` is a schema error. `apiVersion` stays `v1alpha1`.
 
+**Trim, stage 2.** The stroke being trimmed may now be an open `curve` stroke (two or more knots), not only a two-knot `line`; the target is
+unchanged (a straight stroke's rail, or a flat `x`/`y` line), and `reach`, `sides` and every other rule work as before. Each moved side point
+slides along the straight line through it in the direction of the END KNOT's travel (its tangent) `u` to the target line, with the same
+formulas (`t = cross(B - P, v) / cross(u, v)`, or `t = (c - P.y) / u.y` for a flat line). The end segment of that side is then rebuilt by the
+handle rule above from the moved point, using the same end tangent; every other point and handle is untouched, so point count, segment types and
+order never change, and a straight stroke gives exactly the stage 1 result. For a real curve this is a tangent-ray approximation: the point moves
+along the tangent, not along the curved offset. Errors, each naming glyph, instance, end, side and master, all reported: a closed stroke, a
+ring or a shape (not trimmable); a target that is not a straight line (stage 3); a parallel tangent (`abs(cross(u, v))` < 1e-9, or `abs(u.y)` <
+1e-9 for a flat `y` line); a hit outside the target's rail segment (unless `reach: line`); the same end or side trimmed twice; and the
+generalised inversion: a moved point may not move toward the stroke's interior by the distance between the end knot and its neighbouring knot
+or more (for a two-knot line this is the old "at or beyond the other end" rule); moving outward is allowed. `apiVersion` stays `v1alpha1`.
+
 **Proof.** `renderProof` (`src/core/proof.ts`, pure) draws one master as an SVG row of its glyphs, left to right with a 0.1 em gap
 between bounding boxes. Glyphs with no contours are skipped. Behind the outlines it draws, in a fixed order, overshoot bands
 (baseline and x-height), the guide lines baseline, x-height, cap height, ascender and descender (labelled at the left edge),

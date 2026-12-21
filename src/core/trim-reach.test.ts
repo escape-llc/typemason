@@ -276,11 +276,9 @@ test("trim reach errors: with `reach: line`, a new end at or beyond the stroke's
   const errs = allErrors(zp([VB, `{ id: e_invert, ${DG}, trim: [{ end: start, to: vb.left, reach: line }] }`]), "regular");
   assert.ok(mentions(errs, "zp", "e_invert", "start", "regular"), errs.join("\n"));
 });
-test("trim reach errors: with `reach: line`, curves are still errors that say stage 2", () => {
+test("trim reach errors: with `reach: line`, a curve target is still an error that says stage 3", () => {
   const a = allErrors(zp([CX, `{ id: e_ctarget, ${DG}, trim: [{ end: end, to: cvx.left, reach: line }] }`]), "regular");
-  assert.ok(mentions(a, "e_ctarget", "stage 2"), a.join("\n"));
-  const b = allErrors(zp([BAR, "{ id: e_cself, part: cv, at: [0, 0], trim: [{ end: end, to: bar.right, reach: line }] }"]), "regular");
-  assert.ok(mentions(b, "e_cself", "stage 2"), b.join("\n"));
+  assert.ok(mentions(a, "e_ctarget", "stage 3"), a.join("\n"));
 });
 test("trim reach errors: with `reach: line`, the same end trimmed twice is still an error", () => {
   const errs = allErrors(zp([BAR, `{ id: e_twice, ${DG}, trim: [{ end: end, to: bar.right, reach: line }, { end: end, to: bar.left, reach: segment }] }`]), "regular");

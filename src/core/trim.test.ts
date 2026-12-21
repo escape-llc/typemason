@@ -363,11 +363,9 @@ test("trim errors: a trimmed end that would land at or beyond the stroke's other
   const errs = allErrors(zp([VB, `{ id: e_invert, ${DG}, trim: [{ end: start, to: vb.left }] }`]), "regular");
   assert.ok(mentions(errs, "zp", "e_invert", "start", "regular"), errs.join("\n"));
 });
-test("trim errors: a curve target, and a trim on a curve stroke, are errors that say curves are stage 2", () => {
+test("trim errors: a curve target is an error that says curve targets are stage 3", () => {
   const a = allErrors(zp([CX, `{ id: e_ctarget, ${DG}, trim: [{ end: end, to: cvx.left }] }`]), "regular");
-  assert.ok(mentions(a, "e_ctarget", "stage 2"), a.join("\n"));
-  const b = allErrors(zp([BAR, "{ id: e_cself, part: cv, at: [0, 0], trim: [{ end: end, to: bar.right }] }"]), "regular");
-  assert.ok(mentions(b, "e_cself", "stage 2"), b.join("\n"));
+  assert.ok(mentions(a, "e_ctarget", "stage 3"), a.join("\n"));
 });
 test("trim errors: the same end trimmed twice is an error naming the end", () => {
   const errs = allErrors(zp([BAR, `{ id: e_twice, ${DG}, trim: [{ end: end, to: bar.right }, { end: end, to: bar.left }] }`]), "regular");

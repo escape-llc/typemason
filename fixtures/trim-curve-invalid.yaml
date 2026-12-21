@@ -1,0 +1,11 @@
+# Must-fail cases around the trim key for stage 2 (a curve stroke's end trimmed to a straight line, issue #56). Stage 2 adds no key:
+# every case here checks that a plausible new spelling is still a schema error. Same shape as trim-sides-invalid.yaml:
+# each case edits one valid file; loading the workspace must fail with the given message.
+# Driven by src/core/trim-curve.test.ts. Every case edits the `right` instance of glyphs/v.yaml.
+# Geometry errors (parallel tangent, inversion, ring, shape, curve target) need a built glyph and are tested in the .test.ts file.
+- { file: glyphs/v.yaml, replace: "with: { run: spread } }", by: "with: { run: spread }, trim: [{ end: end, to: left.right, mode: tangent }] }", message: "must NOT have additional properties (mode)" }
+- { file: glyphs/v.yaml, replace: "with: { run: spread } }", by: "with: { run: spread }, trim: [{ end: end, to: left.right, curve: true }] }", message: "must NOT have additional properties (curve)" }
+- { file: glyphs/v.yaml, replace: "with: { run: spread } }", by: "with: { run: spread }, trim: [{ end: end, to: left.right, tension: 0.5 }] }", message: "must NOT have additional properties (tension)" }
+- { file: glyphs/v.yaml, replace: "with: { run: spread } }", by: "with: { run: spread }, trim: [{ end: end, to: left.right, reach: ray }] }", message: must be equal to one of the allowed values }
+- { file: glyphs/v.yaml, replace: "with: { run: spread } }", by: "with: { run: spread }, trim: [{ end: middle, to: left.right }] }", message: must be equal to one of the allowed values }
+- { file: glyphs/v.yaml, replace: "with: { run: spread } }", by: "with: { run: spread }, trim: [{ end: end, to: { y: 70, x: 10 } }] }", message: must }
