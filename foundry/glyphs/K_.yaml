@@ -7,6 +7,6 @@ spec:
   params: { width: 1.3 * x_height, join: 0.38 * cap_height, reach: 1.1 * stem }
   use:
     - { id: stem, part: stem, with: { height: cap_height } }
-    - { id: arm, part: arm, with: { run: width - reach - 0.6 * stem, rise: cap_height - join }, at: [reach, join] }
-    - { id: leg, part: leg, with: { run: width - reach - 0.4 * stem, drop: join }, attach: { root: arm.root } }
+    - { id: arm, part: arm, with: { run: width - reach - 0.6 * stem, rise: cap_height - join }, at: [reach, join], trim: [{ end: start, to: stem.right, reach: line }] }
+    - { id: leg, part: leg, with: { run: width - reach - 0.4 * stem, drop: join }, attach: { root: arm.root }, trim: [{ end: start, to: arm.right, reach: line }] }
   spacing: { left: straight, right: diagonal }
