@@ -6,7 +6,12 @@ edition = "2021"
 
 [lib]
 name = "typemason_lib"
+path = "lib.rs"
 crate-type = ["staticlib", "cdylib", "rlib"]
+
+[[bin]]
+name = "typemason"
+path = "main.rs"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

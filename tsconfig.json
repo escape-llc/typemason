@@ -10,5 +10,6 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["src", "tools"]
+  "include": ["src", "tools"],
+  "exclude": ["src/app", "src/toolcrib"]
 }

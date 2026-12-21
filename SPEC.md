@@ -336,7 +336,7 @@ Slanting moves a curve's extreme points, so slanted output is a draft until that
 |---|---|---|
 | Font logic | TypeScript and Peggy | `src/core/` |
 | Command line | The same core, packaged with Bun | `src/cli/` |
-| Desktop app | Tauri, with a thin Rust layer | `app/` |
+| Desktop app | Tauri, with a thin Rust layer | `src-tauri/`, with the React front end in `src/app/` |
 | Font binaries | fontc, bundled as a separate executable | called from Rust or the CLI |
 | Tests only | Python, fontTools and fontmake | `tests/` |
 

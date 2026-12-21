@@ -1,7 +1,7 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "jsPlugins": [
-    "./toolcrib/eslint-rules/index.js"
+    "./src/toolcrib/eslint-rules/index.js"
   ],
   "rules": {
     "toolcrib/no-unexplained-zindex": "error",
@@ -14,7 +14,7 @@
   "overrides": [
     {
       "files": [
-        "toolcrib/**"
+        "src/toolcrib/**"
       ],
       "rules": {
         "toolcrib/no-unexplained-zindex": "off",
