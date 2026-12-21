@@ -102,6 +102,8 @@ const TEST_PARTS: F[] = [
   part("sh", "  shape:\n    points:\n      - [0, 0]\n      - [4 * u, 0]\n      - [4 * u, 2 * u]\n      - [0, 2 * u]\n  ports:\n    corner: { at: [4 * u, 2 * u], dir: 45, width: u }\n    base: { at: [0, 0], dir: 0, width: u }\n"),
   // A vertical flat stem whose width is the token `stem`, to show per-master numbers.
   part("stm", "  params:\n    weight: { type: length, default: stem }\n  line: { from: [weight / 2, 0], to: [weight / 2, 4 * u], width: weight, cut: flat }\n"),
+  // Arbiter addition: two knots 1e-4 apart (more than 1e-9, so legal to pin both).
+  part("nr", "  curve:\n    tension: 0.5\n    knots:\n      - { name: a, at: [0, 0], dir: 0, width: u }\n      - { name: b, at: [u / 100000, 0], dir: 0, width: u }\n"),
   // The probe (see the header).
   part("probe", "  params:\n    px: { type: length, default: 0 }\n    py: { type: length, default: 0 }\n    pd: { type: ratio, default: 0 }\n    pw: { type: length, default: 0 }\n  curve:\n    tension: 0.5\n    knots:\n      - { name: v, at: [px, py], dir: pd, width: pw }\n      - { name: o, at: [pd * u, 0], dir: 0, width: 0 }\n"),
 ];
@@ -635,6 +637,14 @@ test("M2b contract 3.6: two targets less than 1e-9 apart, or two own ports less 
   const e2 = fails(f2);
   assert.ok(e2.some((e) => { const m = core.format(e); return m.includes("bad2") && m.includes("start") && m.includes("foot"); }), `names the instance and both ports:\n${show(e2)}`);
   for (const e of e2) assert.equal(e.text, sliceOf(f2, e), "text is the exact source slice");
+});
+
+test("M2b contract 3.6 (arbiter addition): own ports 1e-4 apart are legal; only less than 1e-9 is an error", () => {
+  // a (0,0) and b (0.0001,0) pinned to t.start (20,10) and t.end (80,90): scale 100 / 0.0001 = 1e6, no error.
+  const sk = ok(zp([T, "{ id: n, part: nr, attach: { a: t.start, b: t.end } }"]));
+  const n = stroke(sk, "n");
+  close(n.knots[0]!.at[0], 20, "a lands on the first target");
+  close(n.knots[1]!.at[0], 80, "b lands on the second target");
 });
 
 test("M2b contract 3.6: two attaches on a ring or on a shape are an error naming the instance (reported by place, or already by bind)", () => {
