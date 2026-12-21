@@ -42,16 +42,16 @@ Started 2026-12-20 from SPEC.md, AGENTS.md and the contracts of issues #11 and #
 | M06 | `useGlyph`, `parts` | Swapping a part or drawing a glyph with another's structure follows the merge rules | SPEC §3, §11.6 | example | |
 | M07 | `resolve` | All problems are reported, not just the first | AGENTS rule 7; SPEC §10 | example | |
 
-## Bind and diagnostics (issue #11, tests committed, implementation pending)
+## Bind and diagnostics (`bind.ts`, `bound.ts`, `project.ts`; issue #11)
 
 | ID | Object | Law | Source outside the code | Coverage | Backlog |
 |---|---|---|---|---|---|
-| B01 (L1) | `Diagnostic` | The text at `[line:col, endLine:endCol)` of the source file contains the reported value text; lines and columns are 1-based, columns UTF-16, end exclusive | Definition of a span; issue #11 | none until #11 merges (tests written as property) | #11 |
-| B02 (L2) | `merge` `resolve` `explain` `resolveGlyph` | None accepts anything that did not come from `bind` | Owner ruling "everything should bind before it can be run" | none until #11 merges | #11 |
-| B03 (L3) | `bind` | Any input `resolve` rejects for a name, reference, port or unit reason is already rejected by `bind` (limited until M2 types `at`, `with`, `anchors`, `advance`) | Owner ruling; issue #11 | none until #11 merges | #11, #14 |
-| B04 (L4) | diagnostics | Sorted by file, line, column, message, de-duplicated; same input gives byte-identical output | SPEC §11.3; AGENTS rule 8 | none until #11 merges | #11 |
-| B05 | `bind` | An undeclared param in a flavor rule is an error | Owner decision, issue #11 | none until #11 merges | #11 |
-| B06 | `bind` | `join: smooth` requires `dir` on both ports | Owner ruling on tangency | none until #11 merges | #11, #14 |
+| B01 (L1) | `Diagnostic` | The text at `[line:col, endLine:endCol)` of the source file contains the reported value text; lines and columns are 1-based, columns UTF-16, end exclusive | Definition of a span; issue #11 | law (`spans.test.ts`: 6 scalar styles x 3 error kinds x 4 encodings against an independent oracle) | |
+| B02 (L2) | `merge` `resolve` `explain` `resolveGlyph` | None accepts anything that did not come from `bind` | Owner ruling "everything should bind before it can be run" | law (`bind.test.ts`: forged, copied, proxied and cloned values all throw; `bound.types.test.ts`: a Project is a compile-time error) | |
+| B03 (L3) | `bind` | Any input `resolve` rejects for a name, reference, port or unit reason is already rejected by `bind` (limited until M2 types `at`, `with`, `anchors`, `advance`) | Owner ruling; issue #11 | law, limited (`bind.test.ts`: 63 mutations of the sample, each caught at bind) | #14 |
+| B04 (L4) | diagnostics | Sorted by file, line, column, message, de-duplicated; same input gives byte-identical output | SPEC §11.3; AGENTS rule 8 | law (`bind.test.ts`: sorted lists on several inputs, byte-identical twice) | |
+| B05 | `bind` | An undeclared param in a flavor rule is an error | Owner decision, issue #11 | example (`bind.test.ts`) | |
+| B06 | `bind` | `join: smooth` requires `dir` on both ports | Owner ruling on tangency | example (`bind.test.ts`) | #14 |
 
 ## Place and expand (SPEC §5 and §6; nothing implemented yet, M2)
 

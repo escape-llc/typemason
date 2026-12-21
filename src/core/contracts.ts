@@ -17,8 +17,14 @@ export interface Merged {
   filters: { name: string; use: string; with: Record<string, Expr> }[];
 }
 export interface Expr { node: Node; source: Source }
-/** Where a value came from. `below` is the value this layer sat on (and replaced, unless `usesPrev`). Powers `explain`. */
-export interface Source { file: string; path: string; text: string; usesPrev?: boolean; below?: Source }
+/** A place in a source file. Lines and columns start at 1, the end is exclusive, columns count UTF-16 units after any BOM. */
+export interface Span { file: string; line: number; col: number; endLine: number; endCol: number }
+/**
+ * Where a value came from: the span of the value in its file, the document (`Kind/name`), the path inside it
+ * (`spec.tokens.stem`) and the exact source text. `below` is the value this layer sat on (and replaced, unless
+ * `usesPrev`). Powers `explain`.
+ */
+export interface Source { span: Span; doc: string; path: string; text: string; usesPrev?: boolean; below?: Source }
 
 /** 2. place: numbers in font units, in glyph coordinates. */
 export interface Skeleton {
@@ -55,8 +61,12 @@ export interface Built {
   masters: { name: string; location: Record<string, number>; glyphs: Spaced[] }[];
 }
 
+/** One problem, located. `text` is the exact source slice of the value at `path` in `doc`. */
 export interface Diagnostic {
   severity: "error" | "warning";
-  at: Source | { glyph: string; master?: string; id?: string };
+  span: Span;
+  doc: string;
+  path: string;
+  text: string;
   message: string;
 }
