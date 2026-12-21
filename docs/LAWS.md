@@ -75,6 +75,7 @@ Started 2026-12-20 from SPEC.md, AGENTS.md and the contracts of issues #11 and #
 | P16 | space | An `advance` leaves the outline and anchors where they are | SPEC §8; issue #48 | `space.test.ts` | |
 | P17 | space | Rounding happens once, half up, from unrounded values (the advance from the unrounded sum); -0 is written as 0 | SPEC §8; issue #48 | `space.test.ts` | |
 | P18 | space | Structure (contour ids, point counts, segment types) is untouched | SPEC §8; AGENTS rule 5; issue #48 | `space.test.ts` | |
+| P19 | expand | A `trim` moves each side point of an end along its own rail to the target's named side rail (`t = cross(B - P, v) / cross(u, v)`); point count, segment types and order do not change; unusable trims (unknown or self target, curves, parallel, out of range, inverted, twice) are errors naming glyph, instance, end and master, all reported | SPEC §6 Trim; issue #56 | `trim.test.ts` | #56 |
 
 ## Export (`build.ts`, `export.ts`; SPEC §9; issue #55)
 

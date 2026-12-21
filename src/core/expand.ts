@@ -56,7 +56,73 @@ function flatten(p: Point, k: Stroke["knots"][number]): Point {
   return [p[0] + t * Math.cos(k.dir * DEG), k.at[1]];
 }
 
-function openStroke(s: Stroke, glyph: string, errors: Diagnostic[]): Contour | undefined {
+/** The two side points (right, left) of an end that a trim has moved. */
+type Moved = { right: Point; left: Point };
+type Trimmed = { start?: Moved; end?: Moved };
+
+const RANGE_TOL = 1e-6;
+const isLine = (i: Stroke | Shape): i is Stroke => i.kind === "stroke" && i.geometry === "line" && !i.closed && i.knots.length === 2;
+
+/**
+ * Trims (SPEC section 6): each side point of the end knot moves along its own rail (the line through it parallel to the
+ * stroke's travel) to where that rail meets the named side rail of the target. Rails come from the placed knots, never
+ * from moved points, so the order of instances and of trims does not matter. Every problem is reported.
+ */
+function applyTrims(sk: Skeleton, errors: Diagnostic[]): Map<string, Trimmed> {
+  const result = new Map<string, Trimmed>();
+  const byId = new Map<string, Stroke | Shape>();
+  for (const it of sk.items) byId.set(it.id, it);
+  for (const item of sk.items) {
+    if (!item.trim?.length) continue;
+    const seen = new Set<string>();
+    for (const t of item.trim) {
+      const head = `glyph ${sk.glyph}, instance ${item.id}, trim of the ${t.end} end to ${t.to}.${t.side}, master ${sk.master}`;
+      const fail = (why: string) => errors.push({ severity: "error", ...where(item, sk.glyph), message: `${head}: ${why}` });
+      if (!isLine(item)) { fail(`only a straight (line) stroke can be trimmed; curves, rings and shapes are stage 2`); continue; }
+      if (seen.has(t.end)) { fail(`the ${t.end} end is trimmed twice. Expected one trim per end`); continue; }
+      seen.add(t.end);
+      const target = byId.get(t.to);
+      if (!target) { fail(`there is no instance "${t.to}" in this glyph`); continue; }
+      if (target === item) { fail(`a stroke cannot be trimmed to itself`); continue; }
+      if (!isLine(target)) { fail(`the target ${t.to} is not a straight (line) stroke; curves are stage 2`); continue; }
+      const u = unit(item.knots[0]!.dir), v = unit(target.knots[0]!.dir);
+      const den = cross(u, v);
+      if (Math.abs(den) < PARALLEL) { fail(`the ${t.to}.${t.side} rail is parallel to this stroke, so they never meet`); continue; }
+      const sign = t.side === "left" ? 1 : -1;
+      const B1 = side(target.knots[0]!, sign), B2 = side(target.knots[1]!, sign);
+      const len = (B2[0] - B1[0]) * v[0] + (B2[1] - B1[1]) * v[1];
+      const k = t.end === "start" ? item.knots[0]! : item.knots[1]!;
+      const K0 = item.knots[0]!;
+      const along = (p: Point) => (p[0] - K0.at[0]) * u[0] + (p[1] - K0.at[1]) * u[1];
+      const L = along(item.knots[1]!.at);
+      const hit = (sgn: 1 | -1): Point => {
+        const P = side(k, sgn);
+        return add(P, mul(u, cross(sub(B1, P), v) / den));
+      };
+      const right = hit(-1), left = hit(1);
+      let ok = true;
+      for (const [name, p] of [["right", right], ["left", left]] as const) {
+        const s = (p[0] - B1[0]) * v[0] + (p[1] - B1[1]) * v[1];
+        if (s < -RANGE_TOL || s > len + RANGE_TOL) {
+          fail(`the ${name} side of the end meets the ${t.to}.${t.side} rail at (${p[0]}, ${p[1]}), outside that rail's own length. Expected a hit between its two ends`);
+          ok = false;
+        }
+        const a = along(p);
+        if (t.end === "start" ? a >= L : a <= 0) {
+          fail(`the ${name} side of the end would land at (${p[0]}, ${p[1]}), at or beyond the stroke's other end, so the stroke would invert or vanish`);
+          ok = false;
+        }
+      }
+      if (!ok) continue;
+      const entry = result.get(item.id) ?? {};
+      entry[t.end] = { right, left };
+      result.set(item.id, entry);
+    }
+  }
+  return result;
+}
+
+function openStroke(s: Stroke, glyph: string, errors: Diagnostic[], trimmed: Trimmed = {}): Contour | undefined {
   const ks = s.knots;
   const n = ks.length;
   if (n < 2) {
@@ -66,6 +132,7 @@ function openStroke(s: Stroke, glyph: string, errors: Diagnostic[]): Contour | u
   let bad = false;
   if (s.cut === "flat") {
     for (const [label, k] of [["start", ks[0]!], ["end", ks[n - 1]!]] as const) {
+      if (trimmed[label]) continue;   // a trim replaces the cut of its end
       if (Math.abs(Math.sin(k.dir * DEG)) < HORIZONTAL) {
         bad = true;
         errors.push({
@@ -79,6 +146,8 @@ function openStroke(s: Stroke, glyph: string, errors: Diagnostic[]): Contour | u
   const flat = s.cut === "flat";
   const R = ks.map((k, i) => (flat && (i === 0 || i === n - 1) ? flatten(side(k, -1), k) : side(k, -1)));
   const L = ks.map((k, i) => (flat && (i === 0 || i === n - 1) ? flatten(side(k, 1), k) : side(k, 1)));
+  if (trimmed.start) { R[0] = trimmed.start.right; L[0] = trimmed.start.left; }
+  if (trimmed.end) { R[n - 1] = trimmed.end.right; L[n - 1] = trimmed.end.left; }
   const segs: Segment[] = [];
   const isCurve = s.geometry === "curve";
   const seg = (P: Point, Q: Point, tP: Point, tQ: Point): Segment =>
@@ -140,6 +209,7 @@ function shapeContour(s: Shape, glyph: string, errors: Diagnostic[]): Contour | 
 export function expand(skeleton: Skeleton): { outline?: Outline; diagnostics: Diagnostic[] } {
   const diagnostics: Diagnostic[] = [];
   const contours: Contour[] = [];
+  const trims = applyTrims(skeleton, diagnostics);
   for (const item of skeleton.items) {
     if (item.kind === "shape") {
       const c = shapeContour(item, skeleton.glyph, diagnostics);
@@ -148,7 +218,7 @@ export function expand(skeleton: Skeleton): { outline?: Outline; diagnostics: Di
       const cs = ring(item, skeleton.glyph, diagnostics);
       if (cs) contours.push(...cs);
     } else {
-      const c = openStroke(item, skeleton.glyph, diagnostics);
+      const c = openStroke(item, skeleton.glyph, diagnostics, trims.get(item.id));
       if (c) contours.push(c);
     }
   }

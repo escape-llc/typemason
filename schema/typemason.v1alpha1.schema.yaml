@@ -216,6 +216,19 @@ definitions:
               enum: [ butt, smooth ]
               default: butt
             flip: { enum: [ horizontal, vertical, both ] }
+            trim:
+              description: "Re-cut an end of a straight stroke along a side rail of another straight stroke (SPEC section 6)."
+              type: array
+              items:
+                type: object
+                required: [ end, to ]
+                additionalProperties: false
+                properties:
+                  end: { enum: [ start, end ] }
+                  to:
+                    description: "instance.left or instance.right: a side of the target, left and right of its travel."
+                    type: string
+                    pattern: ^[a-z_][a-z0-9_]*\.(left|right)$
           not: { required: [ at, attach ] }
       anchors:
         type: object

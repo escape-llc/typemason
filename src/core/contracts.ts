@@ -41,9 +41,12 @@ export interface Stroke {
   tension: number;
   cut: "square" | "flat";
   source?: Source;          // the `use[i]` entry that made it, for error messages
+  trim?: Trim[];            // from the glyph's `trim` list, applied in expand (SPEC section 6)
 }
+/** Re-cut one end of a line stroke along a side rail of the line stroke `to`. */
+export interface Trim { end: "start" | "end"; to: string; side: "left" | "right" }
 export interface Knot { name?: string; at: Point; dir: number; width: number }
-export interface Shape { kind: "shape"; id: string; points: Point[]; source?: Source }
+export interface Shape { kind: "shape"; id: string; points: Point[]; source?: Source; trim?: Trim[] }
 
 /** 3. expand: closed cubic contours. Outer runs counterclockwise, counters clockwise. */
 export interface Outline { glyph: string; master: string; contours: Contour[] }
