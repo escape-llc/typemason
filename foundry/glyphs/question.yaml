@@ -7,18 +7,21 @@ spec:
   params:
     width: 0.8 * x_height
     wt: 0.9 * stem
-    r: (width - wt) / 2
-    cx: r + wt / 2
-    cy: cap_height + overshoot - wt / 2 - r
+    ry: (0.8 * x_height - wt) / 2
+    rx: (width - wt) / 2
+    squash: rx / ry
+    cx: rx + wt / 2
+    cy: cap_height + overshoot - wt / 2 - ry
     size: 1.3 * stem
-  # A bowl-like arc over the top, then a neck that drops to the centre line above the dot.
+  # A bowl-like arc over the top, then a neck that drops to the centre line above the dot. The bowl keeps its height and
+  # narrows with the width. It is drawn from the neck round to the top, so its free end can taper.
   use:
-    - { id: top, part: arc, with: { radius: r, start: 170, sweep: 0 - 215, weight: wt }, at: [cx, cy] }
+    - { id: top, part: arc, with: { radius: ry, start: 0 - 45, sweep: 215, weight: wt, tail: 0.5 * wt, squash: squash }, at: [cx, cy] }
     - id: neck
       part: spline
       with:
         knots:
-          - { name: from_arc, at: [cx + r * cos(45), cy - r * sin(45)], dir: 225, width: wt }
+          - { name: from_arc, at: [cx + rx * cos(45), cy - ry * sin(45)], dir: "180 + atan2(ry, rx)", width: wt }
           - { name: down, at: [cx, 0.3 * cap_height], dir: 270, width: wt }
     - { id: dot, part: tittle, with: { size: size }, at: [cx - size / 2, 0] }
   spacing: { left: open, right: open }

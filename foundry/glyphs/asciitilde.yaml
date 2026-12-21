@@ -1,12 +1,19 @@
 # yaml-language-server: $schema=../schema/typemason.v1alpha1.schema.yaml
 apiVersion: typemason/v1alpha1
 kind: Glyph
-metadata: { name: asciitilde, labels: { case: punct, form: bar } }
+metadata: { name: asciitilde, labels: { case: punct, form: mixed } }
 spec:
   unicodes: [U+007E]
-  params: { r: 0.26 * x_height, wt: 0.9 * stem, c1x: 0.866 * r + wt / 2, c1y: 0.5 * x_height - 0.5 * r }
-  # Two arcs of the same circle size that meet where their tangents agree (at 30 degrees off horizontal).
+  params:
+    r: 0.26 * x_height
+    wt: 0.9 * stem
+    width: 3.464 * r + wt
+    squash: (width - wt) / (3.464 * r)
+    c1x: 0.866 * squash * r + wt / 2
+    c1y: 0.5 * x_height - 0.5 * r
+  # Two arcs of the same size that meet where their tangents agree (at 30 degrees off horizontal), squashed to the
+  # master's width. Each free end narrows; the crest is drawn from the join out so its end is the narrow one.
   use:
-    - { id: crest, part: arc, with: { radius: r, start: 150, sweep: 0 - 120, weight: wt }, at: [c1x, c1y] }
-    - { id: trough, part: arc, with: { radius: r, start: 210, sweep: 120, weight: wt }, at: [c1x + 1.732 * r, c1y + r] }
+    - { id: crest, part: arc, with: { radius: r, start: 30, sweep: 120, weight: wt, tail: 0.55 * wt, squash: squash }, at: [c1x, c1y] }
+    - { id: trough, part: arc, with: { radius: r, start: 210, sweep: 120, weight: wt, tail: 0.55 * wt, squash: squash }, at: [c1x + 1.732 * squash * r, c1y + r] }
   spacing: { left: open, right: open }
