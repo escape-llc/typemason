@@ -5,6 +5,16 @@ metadata: { name: c, labels: { case: lower, form: round } }
 spec:
   unicodes: [U+0063]
   params: { width: 0.92 * x_height }
+  # Like the cup, but the top ends in a short terminal that turns down (a mirror of the lower one)
+  # instead of a long flat slab.
   use:
-    - { id: body, part: cup, with: { width: width }, at: [0, 0 - overshoot] }
+    - id: body
+      part: spline
+      with:
+        knots:
+          - { name: head, at: [0.9 * width, 0.74 * x_height], dir: 118, width: hairline }
+          - { name: crown, at: [0.52 * width, x_height + overshoot - hairline / 2], dir: 180, width: hairline }
+          - { name: side, at: [stem / 2, 0.5 * x_height], dir: 270, width: stem }
+          - { name: base, at: [0.46 * width, hairline / 2 - overshoot], dir: 0, width: hairline }
+          - { name: lower, at: [width, 0.34 * x_height], dir: 58, width: join_thin * hairline }
   spacing: { left: round, right: open }

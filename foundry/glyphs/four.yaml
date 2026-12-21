@@ -4,9 +4,19 @@ kind: Glyph
 metadata: { name: four, labels: { case: digit, form: straight } }
 spec:
   unicodes: [U+0034]
-  params: { width: 1.1 * x_height, foot: 0.65 * stem, bar_y: 0.3 * cap_height, post: 0.66 * width }
+  # The diagonal's flat top is stem / sin(angle) wide. `run` is solved so its right corner lands
+  # exactly on the stem's right edge: the top is one flat line with no spur.
+  params:
+    width: 1.1 * x_height
+    foot: 0.65 * stem
+    bar_y: 0.3 * cap_height
+    post: 0.66 * width
+    rise: cap_height - bar_y
+    span: post + stem - foot
+    k: stem / (2 * rise)
+    run: (span - k * hypot(span, rise * sqrt(1 - k * k))) / (1 - k * k)
   use:
     - { id: post, part: stem, with: { height: cap_height }, at: [post, 0] }
     - { id: bar, part: crossbar, with: { length: width }, at: [0, bar_y] }
-    - { id: slant, part: diagonal, with: { run: post + stem / 2 - foot, rise: cap_height - bar_y }, at: [foot, bar_y] }
+    - { id: slant, part: diagonal, with: { run: run, rise: rise }, at: [foot, bar_y] }
   spacing: { left: open, right: straight }

@@ -4,8 +4,16 @@ kind: Glyph
 metadata: { name: seven, labels: { case: digit, form: straight } }
 spec:
   unicodes: [U+0037]
-  params: { width: 1.0 * x_height, foot: 0.12 * width + stem / 2, head: 0.6 * stem }
+  # The diagonal stops just inside the bar's underside. `run` is solved so its outer top corner
+  # sits on the bar's right end, so the outer edge runs on from the bar's lower right corner.
+  params:
+    width: 1.0 * x_height
+    foot: 0.12 * width + stem / 2
+    rise: cap_height - hairline + hairline / 40
+    span: width - foot
+    k: stem / (2 * rise)
+    run: (span - k * hypot(span, rise * sqrt(1 - k * k))) / (1 - k * k)
   use:
     - { id: top, part: crossbar, with: { length: width }, at: [0, cap_height - hairline / 2] }
-    - { id: slant, part: diagonal, with: { run: width - head - foot, rise: cap_height }, at: [foot, 0] }
+    - { id: slant, part: diagonal, with: { run: run, rise: rise }, at: [foot, 0] }
   spacing: { left: straight, right: open }
