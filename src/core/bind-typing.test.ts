@@ -144,7 +144,7 @@ const PART_MUTS: PartMut[] = [
   { part: "shoulder", used: true, file: "parts/parts.yaml", from: "dir: 58, width: branch }", to: "dir: weight, width: branch }", path: "spec.curve.knots[0].dir", slice: "weight" },
   { part: "cup", used: true, file: "parts/parts.yaml", from: "{ name: upper, at: [width, height - cap / 2]", to: "{ name: upper, at: [width, join_thin]", path: "spec.curve.knots[0].at[1]", slice: "join_thin" },
   { part: "spline", used: true, file: "parts/parts.yaml", from: "curve: { knots: knots, tension: round_tension }", to: "curve: { knots: knots, tension: -0.2 }", path: "spec.curve.tension", slice: "-0.2" },
-  { part: "terminal", used: false, file: "parts/parts.yaml", from: "[reach - shear * weight, weight / 2]", to: "[reach - shear, weight / 2]", path: "spec.shape.points[1][0]", slice: "reach - shear" },
+  { part: "terminal", used: false, file: "parts/parts.yaml", from: "[reach - shear * weight, weight / 2]", to: "[reach - shear, weight / 2]", path: "spec.shape.points[2][0]", slice: "reach - shear" },
   { part: "serif", used: false, file: "parts/ends.yaml", from: "- [seat / 2 + reach, thickness - taper]", to: "- [seat / 2 + reach, thickness - 0.1]", path: "spec.shape.points[2][1]", slice: "thickness - 0.1" },
   { part: "finial", used: false, file: "parts/ends.yaml", from: "dir: turn, width: taper * weight }", to: "dir: turn, width: taper }", path: "spec.curve.knots[1].width", slice: "taper" },
   { part: "ear", used: false, file: "parts/ends.yaml", from: "{ name: root, at: [0, 0], dir: 90, width: weight }", to: "{ name: root, at: [0, 0], dir: reach, width: weight }", path: "spec.curve.knots[0].dir", slice: "reach" },
