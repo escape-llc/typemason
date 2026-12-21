@@ -1,0 +1,18 @@
+# Must-fail cases for the optional Font metadata fields (issue #41). Driven by src/core/font-metadata.test.ts
+# (not by invalid.yaml's consumers, which pin its length).
+# Each case edits fonts/first-slice.yaml: `replace` (a line of the valid file) becomes `by`. Loading, binding and exporting
+# must report an error that names the file, the document `Font/first-slice` and every string in `names`
+# (the field name for an empty string; the offending value for vendorId).
+- { replace: "  upm: 1000", by: "  vendorId: \"ABC\"\n  upm: 1000", names: [vendorId, ABC] }
+- { replace: "  upm: 1000", by: "  vendorId: \"ABCDE\"\n  upm: 1000", names: [vendorId, ABCDE] }
+- { replace: "  upm: 1000", by: "  vendorId: \"TM\\u00c4N\"\n  upm: 1000", names: [vendorId] }
+- { replace: "  upm: 1000", by: "  vendorId: \"\"\n  upm: 1000", names: [vendorId] }
+- { replace: "  upm: 1000", by: "  vendorId: \"TM\\u0001N\"\n  upm: 1000", names: [vendorId] }
+- { replace: "  upm: 1000", by: "  license: \"\"\n  upm: 1000", names: [license] }
+- { replace: "  upm: 1000", by: "  copyright: \"\"\n  upm: 1000", names: [copyright] }
+- { replace: "  upm: 1000", by: "  trademark: \"\"\n  upm: 1000", names: [trademark] }
+- { replace: "  upm: 1000", by: "  description: \"\"\n  upm: 1000", names: [description] }
+- { replace: "  upm: 1000", by: "  designer: \"\"\n  upm: 1000", names: [designer] }
+- { replace: "  upm: 1000", by: "  designerUrl: \"\"\n  upm: 1000", names: [designerUrl] }
+- { replace: "  upm: 1000", by: "  manufacturer: \"\"\n  upm: 1000", names: [manufacturer] }
+- { replace: "  upm: 1000", by: "  licenseUrl: \"\"\n  upm: 1000", names: [licenseUrl] }
