@@ -154,6 +154,19 @@ where `abs(sin dir)` < 1e-3 is an error. Outer contours run counterclockwise and
 including after a flip. Errors name the item's `source` (doc, path, span, text); with none they use
 `Skeleton/<glyph>` and the item id.
 
+**Trim.** A Glyph `use` entry may carry `trim`, a list of `{ end: start|end, to: <instance>.<left|right> }`. It re-cuts one end of a
+straight stroke along a side of another straight stroke, so a diagonal can meet a bar (a T-join) or two bars can meet in a clean
+corner (two trims, one each way). Left and right are of the target's direction of travel (right is `dir - 90`). Each of the end's two
+side points keeps its own rail (the line through it along the stroke's travel `u`) and slides along it to where it meets the
+target's side rail (the line through the target's knot 0 offset by half its width to that side, along its travel `v`): with `P` the
+side point and `B` the rail's point, the new point is `P + t*u` with `t = cross(B - P, v) / cross(u, v)`. The cap stays a straight
+line between the two new points, replaces the end's `cut`, and point count, segment types and order never change. Rails come from the
+placed knots, never from moved points, so the order of instances and of trims does not matter. Nothing is rounded here. Errors, each
+naming glyph, instance, end and master, all reported: an unknown target; the stroke itself as target; either stroke not a straight
+line (curves are stage 2); a parallel rail (`abs(cross(u, v))` < 1e-9); a hit outside the target's own rail segment (tolerance 1e-6),
+so an L corner needs bars that overhang it; a new point at or beyond the stroke's other end; the same end trimmed twice. A side other
+than `left` or `right` is a schema error. `apiVersion` stays `v1alpha1` (an optional key).
+
 **Proof.** `renderProof` (`src/core/proof.ts`, pure) draws one master as an SVG row of its glyphs, left to right with a 0.1 em gap
 between bounding boxes. Glyphs with no contours are skipped. Behind the outlines it draws, in a fixed order, overshoot bands
 (baseline and x-height), the guide lines baseline, x-height, cap height, ascender and descender (labelled at the left edge),

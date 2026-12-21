@@ -4,7 +4,7 @@
 // Order for one instance: evaluate, flip about the part's origin, rotate (and scale, for two attaches), translate.
 // Numbers are never rounded here except directions: every `dir` in the output is rounded to 9 decimals and reduced
 // to [0, 360). Pure: no Node or DOM APIs.
-import type { Diagnostic, Knot, Point, Shape, Skeleton, Source, Stroke } from "./contracts.ts";
+import type { Diagnostic, Knot, Point, Shape, Skeleton, Source, Stroke, Trim } from "./contracts.ts";
 import { type Bound, assertBound, findIn } from "./bound.ts";
 import { type Doc, ParseFailure, error, nowhere, src, toExpr } from "./project.ts";
 import { merge } from "./merge.ts";
@@ -123,7 +123,7 @@ export function place(bound: Bound, glyph: string, master: string): { skeleton?:
       if (!part) throw new ExprError(`${u.id}: no Part "${partName}"`);
       const geo = build(part, u, `${at}.with`, gdoc, glyphGet, values.tokens, upm);
       const done = transform(geo, u, at, gdoc, glyphGet, placed, failed);
-      items.push(emit(u.id, done, source));
+      items.push(emit(u.id, done, source, u.trim));
       const ports = new Map<string, Port>();
       for (const [n, p] of done.ports) ports.set(n, p);
       placed.set(u.id, ports);
@@ -323,10 +323,17 @@ function transform(geo: Geo, u: any, at: string, gdoc: Doc, glyphGet: Get, place
 
 }
 
-function emit(id: string, geo: Geo, source: Source): Stroke | Shape {
-  if (geo.kind === "shape") return { kind: "shape", id, points: geo.points, source };
+function emit(id: string, geo: Geo, source: Source, trims: unknown): Stroke | Shape {
+  // Targets and geometry are checked in expand, where every placed item and the master are known.
+  const trim = Array.isArray(trims) && trims.length
+    ? trims.map((t: any): Trim => {
+      const [to = "", side = ""] = String(t.to).split(".");
+      return { end: t.end, to, side: side as "left" | "right" };
+    })
+    : undefined;
+  if (geo.kind === "shape") return { kind: "shape", id, points: geo.points, source, ...(trim ? { trim } : {}) };
   return {
     kind: "stroke", id, closed: geo.closed, geometry: geo.kind === "line" ? "line" : "curve",
-    knots: geo.knots, tension: geo.tension, cut: geo.cut, source,
+    knots: geo.knots, tension: geo.tension, cut: geo.cut, source, ...(trim ? { trim } : {}),
   };
 }
