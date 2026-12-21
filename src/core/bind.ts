@@ -4,8 +4,12 @@
 // copy of everything the Font reaches, and the only thing merge, resolve and explain will accept.
 //
 // Bind covers names, references, ports, shadowing, cycles, `prev`, `useGlyph`, filters, axes, and the units of
-// tokens, params, sides and filter arguments. Units of `use[].with`, `at`, `anchors`, `advance`, Part geometry and
-// port fields need the part scope that M2 defines; bind grows to cover them then.
+// tokens, params, sides, filter arguments, `use[].with`, `at`, `anchors`, `advance`, port fields and Part geometry.
+// Two scopes are typed. Part scope: a Part's params (by declared type), then the merged tokens of each master; every
+// Part is typed whether or not a glyph uses it. Glyph scope: the glyph's params (any unit), then tokens, plus
+// `id.port.x|y|dir|width` of earlier instances. Typing never folds constants: it looks at units, never at values.
+// Only a bare literal is checked for its value (a negative tension, a ring with `side * 2 >= width`); every other
+// value check belongs to place.
 import type { Diagnostic, Expr, Source } from "./contracts.ts";
 import { type Bound, makeBound } from "./bound.ts";
 import { type Doc, type Project, ParseFailure, docId, duplicates, error, nowhere, src, tidy, toExpr, warning } from "./project.ts";
@@ -37,10 +41,10 @@ function walkExprs(v: unknown, path: string, cb: (v: string | number, path: stri
   else if (v && typeof v === "object") for (const [k, x] of Object.entries(v)) if (k !== "name" && k !== "cut") walkExprs(x, `${path}.${k}`, cb);
 }
 /** Every name in every expression under `v` must be known. */
-function checkNames(doc: Doc, v: unknown, path: string, known: (name: string) => boolean, hint: string, sink: Sink): void {
+function checkNames(doc: Doc, v: unknown, path: string, known: (name: string) => boolean, hint: string, sink: Sink, why?: (name: string) => string | undefined): void {
   walkExprs(v, path, (value, at) => {
     for (const r of refsIn(doc, value, at, sink))
-      if (!known(r)) sink.err(src(doc, at), `unknown name "${r}". Expected ${hint}`);
+      if (!known(r)) sink.err(src(doc, at), why?.(r) ?? `unknown name "${r}". Expected ${hint}`);
   });
 }
 const SHADOW = (n: string) => `param "${n}" hides the token of the same name. Expected a param name that no token uses (SPEC section 4)`;
@@ -98,7 +102,7 @@ class TableTyper {
 const lengthWanted = (what: string): Want => ({ unit: "length", message: `${what} must be a length, but this is a ratio` });
 const FILTER_HINT = "a token, a param of this glyph, or upm";
 
-function typeMerged(r: MergeResult, find: Find, sink: Sink): void {
+function typeMerged(r: MergeResult, find: Find, sink: Sink): { glyphScope: Resolver; tokenScope: Resolver } {
   const { chains, merged } = r;
   for (const [n, chain] of Object.entries(chains.params))
     if (Object.hasOwn(chains.tokens, n)) sink.err(chain[0]!.source, SHADOW(n));
@@ -123,20 +127,117 @@ function typeMerged(r: MergeResult, find: Find, sink: Sink): void {
       typeLayers(chain, S.resolve, want, sink);
     }
   }
+  return { glyphScope: S.resolve, tokenScope: T.resolve };
+}
+
+// ---------------------------------------------------------------- typing one expression in a document
+type WantUnit = "length" | "ratio";
+interface Typing { type: Typed; expr?: Expr }
+/** Type the expression at `path` and, if `want` is given, require that unit (a literal 0 fits either). Names that are unknown stay silent here: checkNames reports them. */
+function typeAt(doc: Doc, value: unknown, path: string, resolve: Resolver, want: WantUnit | undefined, what: string, sink: Sink): Typing {
+  let expr: Expr;
+  try { expr = toExpr(value, doc, path); }
+  catch (x) { if (x instanceof ParseFailure) return { type: "bad" }; throw x; }
+  const fail = (message: string) => sink.err(expr.source, message);
+  let type = typeNode(expr.node, (n) => resolve(n, fail), fail);
+  if (want && type !== "bad" && !accepts(want, type)) {
+    fail(`${what} must be a ${want}, but this is a ${type}`);
+    type = "bad";
+  }
+  return { type, expr };
+}
+/** The number a bare literal stands for. `-0.2` may be read as a literal or as a negated one; both count. */
+const literalOf = (e: Expr | undefined): number | undefined =>
+  e?.node.type === "num" ? e.node.value : e?.node.type === "neg" && e.node.arg.type === "num" ? -e.node.arg.value : undefined;
+
+/** A pair `[x, y]` of lengths. */
+function typePair(doc: Doc, v: unknown, path: string, resolve: Resolver, what: string, sink: Sink): void {
+  if (Array.isArray(v)) v.forEach((c, i) => typeAt(doc, c, `${path}[${i}]`, resolve, "length", `${what}${i === 0 ? " x" : " y"}`, sink));
+}
+/** A list of knots `{ at: [x, y], dir, width }`: at is a pair of lengths, dir a ratio (an angle), width a length. */
+function typeKnots(doc: Doc, v: unknown, path: string, resolve: Resolver, what: string, sink: Sink): void {
+  if (!Array.isArray(v)) return;
+  v.forEach((k: any, i) => {
+    typePair(doc, k?.at, `${path}[${i}].at`, resolve, `${what} knot at`, sink);
+    if (k?.dir !== undefined) typeAt(doc, k.dir, `${path}[${i}].dir`, resolve, "ratio", `${what} knot dir`, sink);
+    if (k?.width !== undefined) typeAt(doc, k.width, `${path}[${i}].width`, resolve, "length", `${what} knot width`, sink);
+  });
+}
+/** A tension is a ratio. A bare negative literal is wrong at once; one that depends on a name is place's to judge. */
+function typeTension(doc: Doc, v: unknown, path: string, resolve: Resolver, sink: Sink): void {
+  if (v === undefined) return;
+  const { expr } = typeAt(doc, v, path, resolve, "ratio", "tension", sink);
+  const n = literalOf(expr);
+  if (expr && n !== undefined && n < 0) sink.err(expr.source, `tension must not be below 0, got ${n}. Expected 0 or more (0.55 when omitted)`);
 }
 
 // ---------------------------------------------------------------- Parts and Filters
-/** A part's ports and whether each has a direction: the declared ones, plus start, end and named knots. */
-function portsOf(part: Doc, args: any): Map<string, boolean> {
-  const s = part.spec, out = new Map<string, boolean>();
-  if (s.line) { out.set("start", true); out.set("end", true); }
+/** What a port gives: x and y always; dir and width only if the port has them. */
+interface PortInfo { dir: boolean; width: boolean }
+const BOTH: PortInfo = { dir: true, width: true };
+/**
+ * A part's ports: the automatic ones (a line has start and end; a curve has start, end and one per named knot; a ring
+ * and a shape have none), all with dir and width. A declared port replaces an automatic one of the same name entirely:
+ * it has a dir or a width only if it declares one (SPEC section 5).
+ */
+function portsOf(part: Doc, args: any): Map<string, PortInfo> {
+  const s = part.spec, out = new Map<string, PortInfo>();
+  if (s.line) { out.set("start", BOTH); out.set("end", BOTH); }
   if (s.curve) {
-    out.set("start", true); out.set("end", true);
+    out.set("start", BOTH); out.set("end", BOTH);
     const knots = typeof s.curve.knots === "string" ? args?.[s.curve.knots] : s.curve.knots;
-    for (const k of Array.isArray(knots) ? knots : []) if (k?.name) out.set(k.name, true);
+    for (const k of Array.isArray(knots) ? knots : []) if (k?.name) out.set(k.name, BOTH);
   }
-  for (const [n, p] of Object.entries<any>(s.ports ?? {})) out.set(n, p.dir !== undefined);   // declared ports win
+  for (const [n, p] of Object.entries<any>(s.ports ?? {})) out.set(n, { dir: p.dir !== undefined, width: p.width !== undefined });
   return out;
+}
+
+const WANT_BY_TYPE = (t: string): WantUnit => (t === "length" ? "length" : "ratio");   // an angle is a ratio
+
+/**
+ * Type a Part in Part scope: its params by declared type, then the tokens of one master (`tokens`).
+ * Unknown names are checkPart's to report, so they stay silent here.
+ */
+function typePart(p: Doc, tokens: Resolver, sink: Sink): void {
+  const s = p.spec, params: Record<string, any> = s.params ?? {};
+  const resolve: Resolver = (name, fail) => {
+    if (Object.hasOwn(params, name)) {
+      if (params[name].type === "knots") { fail(`param "${name}" is a list of knots and cannot be used in an expression`); return "bad"; }
+      return WANT_BY_TYPE(params[name].type);
+    }
+    return tokens(name, () => {});
+  };
+  const at = (v: unknown, path: string, want: WantUnit | undefined, what: string) => typeAt(p, v, path, resolve, want, what, sink);
+  const pair = (v: unknown, path: string, what: string) => typePair(p, v, path, resolve, what, sink);
+  for (const [k, v] of Object.entries<any>(params)) if (v.default !== undefined && v.type !== "knots")
+    at(v.default, `spec.params.${k}.default`, WANT_BY_TYPE(v.type), `param "${k}" default`);
+  if (s.line) {
+    pair(s.line.from, "spec.line.from", "line from");
+    pair(s.line.to, "spec.line.to", "line to");
+    if (s.line.width !== undefined) at(s.line.width, "spec.line.width", "length", "line width");
+  }
+  if (s.curve) {
+    typeTension(p, s.curve.tension, "spec.curve.tension", resolve, sink);
+    if (typeof s.curve.knots !== "string") typeKnots(p, s.curve.knots, "spec.curve.knots", resolve, "curve", sink);
+  }
+  if (s.ring) {
+    const r = s.ring;
+    const typed: Record<string, Typing> = {};
+    for (const k of ["width", "height", "side", "cap"]) if (r[k] !== undefined) typed[k] = at(r[k], `spec.ring.${k}`, "length", `ring ${k}`);
+    typeTension(p, r.tension, "spec.ring.tension", resolve, sink);
+    // Only bare literals are compared here; anything that depends on a name is place's to judge.
+    for (const [inner, outer] of [["side", "width"], ["cap", "height"]] as const) {
+      const a = literalOf(typed[inner]?.expr), b = literalOf(typed[outer]?.expr);
+      if (a !== undefined && b !== undefined && a * 2 >= b)
+        sink.err(typed[inner]!.expr!.source, `ring ${inner} * 2 must be less than ring ${outer}, or the counter vanishes (got ${inner} ${a}, ${outer} ${b})`);
+    }
+  }
+  if (Array.isArray(s.shape?.points)) s.shape.points.forEach((pt: unknown, i: number) => pair(pt, `spec.shape.points[${i}]`, "shape point"));
+  for (const [n, port] of Object.entries<any>(s.ports ?? {})) {
+    pair(port.at, `spec.ports.${n}.at`, `port ${n} at`);
+    if (port.dir !== undefined) at(port.dir, `spec.ports.${n}.dir`, "ratio", `port ${n} dir`);
+    if (port.width !== undefined) at(port.width, `spec.ports.${n}.width`, "length", `port ${n} width`);
+  }
 }
 
 function checkPart(p: Doc, tokens: Set<string>, sink: Sink): void {
@@ -160,12 +261,36 @@ function checkFilter(f: Doc, tokens: Set<string>, sink: Sink): void {
  * References and names in a Glyph's structure. `partOf` says which Part each role is drawn with (a Flavor may swap it);
  * `names` are the tokens and params in scope; `sides` are the spacing classes some layer defines.
  */
-function checkGlyph(find: Find, g: Doc, partOf: (role: string) => string, names: Set<string>, sides: Set<string>, sink: Sink): void {
+function checkGlyph(find: Find, g: Doc, partOf: (role: string) => string, names: Set<string>, sides: Set<string>, sink: Sink, scope?: Resolver): void {
   const s = g.spec;
-  const ports = new Map<string, Map<string, boolean> | undefined>();   // undefined: the Part is missing, say no more
-  const visible = new Set<string>();
+  const ports = new Map<string, Map<string, PortInfo> | undefined>();   // undefined: the Part is missing, say no more
+  const partNames = new Map<string, string>();
+  const laterIds = new Set<string>(((s.use ?? []) as any[]).map((u) => u.id));
+  const visible = new Map<string, Typed>();   // `id.port.field` of earlier instances, with its unit
   const known = (r: string) => names.has(r) || visible.has(r);
   const hint = "a token, a param of this glyph, upm, or the x, y, dir or width of a port of an earlier instance";
+  const FIELDS = ["x", "y", "dir", "width"];
+  /** Say exactly what is wrong with a port reference `id.port.field`, when its instance is known. */
+  const why = (r: string): string | undefined => {
+    const [id = "", port = "", field = "", ...more] = r.split(".");
+    if (!field || more.length || !laterIds.has(id)) return undefined;
+    if (!ports.has(id)) return `"${id}" must be defined earlier than this use. Expected ${hint}`;
+    const own = ports.get(id);
+    if (!own) return undefined;
+    const label = `${id} (${partNames.get(id)})`;
+    const info = own.get(port);
+    if (!info) return `${label} has no port "${port}". Expected one of: ${quote([...own.keys()])}`;
+    if (!FIELDS.includes(field)) return `"${field}" is not a field of port "${port}" of ${id}. Expected one of: ${FIELDS.join(", ")}`;
+    return `port "${port}" of ${label} has no ${field}. Expected a port that declares ${field}`;
+  };
+  /** Glyph scope: the glyph's params (any unit), then tokens, then the fields of earlier instances' ports. Unknown names are reported by checkNames. */
+  const resolve: Resolver = (name, _fail) => {
+    const seen = visible.get(name);
+    if (seen) return seen;
+    return scope && names.has(name) ? scope(name, () => {}) : "bad";
+  };
+  const typeLength = (v: unknown, path: string, what: string) => { if (scope) typeAt(g, v, path, resolve, "length", what, sink); };
+  const typePairAt = (v: unknown, path: string, what: string) => { if (scope) typePair(g, v, path, resolve, what, sink); };
   for (const [i, u] of (s.use ?? []).entries()) {
     const at = `spec.use[${i}]`;
     const partName = partOf(u.part);
@@ -175,16 +300,22 @@ function checkGlyph(find: Find, g: Doc, partOf: (role: string) => string, names:
     if (!part) {
       sink.err(src(g, `${at}.part`), `refers to missing Part/${partName}`);
       if (!ports.has(u.id)) ports.set(u.id, undefined);
-      checkNames(g, u.with, `${at}.with`, known, hint, sink);
-      checkNames(g, u.at, `${at}.at`, known, hint, sink);
+      checkNames(g, u.with, `${at}.with`, known, hint, sink, why);
+      checkNames(g, u.at, `${at}.at`, known, hint, sink, why);
+      typePairAt(u.at, `${at}.at`, "at");
       continue;
     }
+    partNames.set(u.id, partName);
     const own = portsOf(part, u.with);
     for (const k of Object.keys(u.with ?? {})) if (!part.spec.params?.[k]) sink.err(src(g, `${at}.with.${k}`), `${label} has no param "${k}". Expected one of: ${quote(keys(part.spec.params))}`);
     for (const [k, p] of Object.entries<any>(part.spec.params ?? {})) {
       const given = u.with?.[k];
       if (given === undefined && p.default === undefined) sink.err(src(g, at), `${label} needs "${k}"`);
       if (given !== undefined && Array.isArray(given) !== (p.type === "knots")) sink.err(src(g, `${at}.with.${k}`), `${u.id}.${k}: expected ${p.type}`);
+      else if (given !== undefined && scope) {   // typed against the Part's declared param type
+        if (p.type === "knots") typeKnots(g, given, `${at}.with.${k}`, resolve, `${u.id}.${k}`, sink);
+        else typeAt(g, given, `${at}.with.${k}`, resolve, WANT_BY_TYPE(p.type), `${u.id}.${k} (${p.type} param of ${partName})`, sink);
+      }
     }
     const attach = Object.entries<string>(u.attach ?? {});
     for (const [mine, target] of attach) {
@@ -195,18 +326,29 @@ function checkGlyph(find: Find, g: Doc, partOf: (role: string) => string, names:
       else if (ports.get(id) && !ports.get(id)!.has(port)) sink.err(where, `"${id}" has no port "${port}". Expected one of: ${quote([...ports.get(id)!.keys()])}`);
     }
     if (attach.length === 2 && !(part.spec.line || part.spec.curve)) sink.err(src(g, `${at}.attach`), `${label}: only lines and curves can attach at two ends`);
-    if (u.join === "smooth" && attach.length === 1) {
-      const [mine, target] = attach[0]!, [id = "", port = ""] = target.split(".");
-      if (own.has(mine) && own.get(mine) === false) sink.err(src(g, `${at}.join`), `a smooth join needs dir on both ports, but port "${mine}" of ${partName} has no dir`);
-      if (ports.get(id)?.get(port) === false) sink.err(src(g, `${at}.join`), `a smooth join needs dir on both ports, but port "${port}" of ${id} has no dir`);
+    if (u.join === "smooth") {   // SPEC section 5: smooth rotates to match, so there must be exactly one pair of ports with a dir each
+      if (attach.length !== 1) sink.err(src(g, `${at}.join`), `${u.id}: join smooth needs exactly one attach, but this has ${attach.length}`);
+      else {
+        const [mine, target] = attach[0]!, [id = "", port = ""] = target.split(".");
+        if (own.get(mine)?.dir === false) sink.err(src(g, `${at}.join`), `a smooth join needs dir on both ports, but port "${mine}" of ${partName} has no dir`);
+        if (ports.get(id)?.get(port)?.dir === false) sink.err(src(g, `${at}.join`), `a smooth join needs dir on both ports, but port "${port}" of ${id} has no dir`);
+      }
     }
-    checkNames(g, u.with, `${at}.with`, known, hint, sink);
-    checkNames(g, u.at, `${at}.at`, known, hint, sink);
+    checkNames(g, u.with, `${at}.with`, known, hint, sink, why);
+    checkNames(g, u.at, `${at}.at`, known, hint, sink, why);
+    typePairAt(u.at, `${at}.at`, "at");
     if (!ports.has(u.id)) ports.set(u.id, own);
-    for (const p of own.keys()) for (const f of ["x", "y", "dir", "width"]) visible.add(`${u.id}.${p}.${f}`);
+    for (const [p, info] of own) {
+      visible.set(`${u.id}.${p}.x`, "length");
+      visible.set(`${u.id}.${p}.y`, "length");
+      if (info.dir) visible.set(`${u.id}.${p}.dir`, "ratio");
+      if (info.width) visible.set(`${u.id}.${p}.width`, "length");
+    }
   }
-  checkNames(g, s.anchors, "spec.anchors", known, hint, sink);
-  checkNames(g, s.advance, "spec.advance", known, hint, sink);
+  checkNames(g, s.anchors, "spec.anchors", known, hint, sink, why);
+  checkNames(g, s.advance, "spec.advance", known, hint, sink, why);
+  for (const [k, v] of Object.entries<any>(s.anchors ?? {})) typePairAt(v, `spec.anchors.${k}`, `anchor ${k}`);
+  if (s.advance !== undefined) typeLength(s.advance, "spec.advance", "advance");
   for (const [k, side] of Object.entries<string>(s.spacing ?? {}))
     if (!sides.has(side)) sink.err(src(g, `spec.spacing.${k}`), `no flavor defines the side "${side}". Expected one of: ${quote([...sides])}`);
 }
@@ -344,6 +486,8 @@ function bindFont(project: Project, font: Doc, sink: Sink): Reach {
   const reach = reachOf(find, font);
   for (const f of reach.flavors) checkFlavor(find, f, sink);
   const visited = new Set<Doc>();
+  const typed = new Set<Doc>();                      // Parts typed in the scope of a glyph that uses them
+  const tokenScopes = new Map<string, Resolver>();   // one token scope per master, for the Parts no glyph uses
   const fontGlyphs = s.glyphs.map((n: string) => find("Glyph", n)).filter((g: Doc | undefined): g is Doc => !!g);
 
   for (const master of s.masters) for (const g of fontGlyphs) {
@@ -351,16 +495,17 @@ function bindFont(project: Project, font: Doc, sink: Sink): Reach {
     const r = mergeCore(find, font, g.metadata.name, master.name, out);
     out.forEach((d) => sink.add(d));
     if (!r) continue;
-    typeMerged(r, find, sink);
+    const scopes = typeMerged(r, find, sink);
+    if (!tokenScopes.has(master.name)) tokenScopes.set(master.name, scopes.tokenScope);
     const m = r.merged, tokens = new Set(keys(m.tokens));
     for (const t of LENGTH_TOKENS) if (!tokens.has(t) && !(t in m.params))
       sink.err(src(font, "spec.layers"), `layers never define the token "${t}". Expected a token with this name in a Flavor of the Font's layers`);
     const partOf = (role: string) => m.parts[role] ?? role;
-    checkGlyph(find, r.structure, partOf, new Set(["upm", ...tokens, ...keys(m.params)]), new Set(keys(m.sides)), sink);
+    checkGlyph(find, r.structure, partOf, new Set(["upm", ...tokens, ...keys(m.params)]), new Set(keys(m.sides)), sink, scopes.glyphScope);
     visited.add(r.structure);
     for (const u of r.structure.spec.use ?? []) {
       const p = find("Part", partOf(u.part));
-      if (p) { checkPart(p, tokens, sink); visited.add(p); }
+      if (p) { checkPart(p, tokens, sink); typePart(p, scopes.tokenScope, sink); visited.add(p); typed.add(p); }
     }
     for (const f of m.filters) { const d = find("Filter", f.use); if (d) { checkFilter(d, tokens, sink); visited.add(d); } }
   }
@@ -369,6 +514,10 @@ function bindFont(project: Project, font: Doc, sink: Sink): Reach {
     if (!fontGlyphs.some((g: Doc) => matches(r.selector, g)))
       sink.err(src(f, `spec.rules[${i}].selector`), `rules[${i}] matches no glyphs in Font/${font.metadata.name}. Expected a selector that picks at least one of its Glyphs`);
   });
+
+  // Every Part of the project is typed, used or not, against each master's tokens (SPEC section 2).
+  for (const p of project.docs) if (p.kind === "Part" && project.index.get(docId(p)) === p && !typed.has(p))
+    for (const tokenScope of tokenScopes.values()) typePart(p, tokenScope, sink);
 
   const left = [...reach.glyphs, ...reach.parts, ...reach.filters].filter((d) => !visited.has(d));
   checkLoose(find, left, reach.flavors, fontGlyphs, sink);
