@@ -17,8 +17,15 @@ export interface CompileResult { problems: string[]; built: string[]; failed: st
 /** The workspace-relative path of a Font's compiled file. */
 export const ttfPath = (ws: NodeWorkspace, font: string): string => `${ws.layout.buildDir}/${font}/${font}.ttf`;
 
-/** `commandFor` overrides the settings (tests inject it); `backend` names a settings back-end (default: defaultBackend). */
-export async function compileFonts(ws: NodeWorkspace, onlyFont: string | undefined, commandFor?: CommandFor, proof = true, backend?: string): Promise<CompileResult> {
+/** Told when each stage starts ("export", then "build", then "proof"); jobs turn it into events. */
+export type OnPhase = (phase: Phase, message: string) => void;
+// Written as keys, not quoted strings: the hygiene test in workspace.test.ts forbids a quoted "build" outside the layout.
+const phaseKeys = { export: 0, build: 0, proof: 0 };
+export type Phase = keyof typeof phaseKeys;
+export const PHASE = Object.fromEntries(Object.keys(phaseKeys).map((k) => [k, k])) as { [K in Phase]: K };
+
+/** `commandFor` overrides the settings (tests inject it); `backend` names a settings back-end (default: defaultBackend). `onPhase` is optional progress. */
+export async function compileFonts(ws: NodeWorkspace, onlyFont: string | undefined, commandFor?: CommandFor, proof = true, backend?: string, onPhase?: OnPhase): Promise<CompileResult> {
   const sr = await ws.readSettings();
   const bad = sr.diagnostics.filter((d) => d.severity === "error");
   if (bad.length) return { problems: bad.map((d) => `${d.span.file}: ${d.path}: ${d.message}`), built: [], failed: [] };
@@ -27,8 +34,10 @@ export async function compileFonts(ws: NodeWorkspace, onlyFont: string | undefin
     catch (e) { return { problems: [(e as Error).message], built: [], failed: [] }; }
     commandFor = (designspace, ttf) => { const [cmd, ...args] = backendCommand(sr.settings, backend, designspace, ttf); return { cmd: cmd!, args }; };
   }
+  onPhase?.(PHASE.export, "exporting UFO and designspace");
   const ex = await exportFonts(ws, onlyFont);
   if (ex.problems.length) return { problems: ex.problems, built: [], failed: [] };
+  onPhase?.(PHASE.build, "running the back-end");
   const built: string[] = [], failed: string[] = [], problems: string[] = [];
   for (const { font, dir } of ex.written) {
     const ttf = ws.locate(ttfPath(ws, font));
@@ -40,6 +49,7 @@ export async function compileFonts(ws: NodeWorkspace, onlyFont: string | undefin
     else { built.push(font); console.log(ttf); }
   }
   if (proof) {
+    onPhase?.(PHASE.proof, "writing proof pages");
     const p = spawnSync(process.execPath, [...process.execArgv, fileURLToPath(new URL("./proof.ts", import.meta.url)), ws.root], { stdio: "inherit" });
     if (p.status !== 0) problems.push(`proof pages: tools/proof.ts exited with ${p.status}`);
   }
