@@ -152,7 +152,7 @@ export function exportFont(bound: Bound, built: Built): { files: OutFile[]; diag
     `<?xml version="1.0" encoding="UTF-8"?>\n<designspace format="4.1">\n${I1}<axes>\n` +
     axes.map((a) => `${I1.repeat(2)}<axis tag="${escAttr(a.tag)}" name="${escAttr(a.name)}" minimum="${num(a.min)}" default="${num(a.default)}" maximum="${num(a.max)}"/>\n`).join("") +
     `${I1}</axes>\n${I1}<sources>\n` +
-    masters.map((m) => `${I1.repeat(2)}<source filename="ufo/${escAttr(m.name)}.ufo" familyName="${family}" styleName="${escAttr(m.name)}" familyname="${family}" stylename="${escAttr(m.name)}">\n${loc(m.location, I1.repeat(3))}${I1.repeat(2)}</source>\n`).join("") +
+    masters.map((m) => `${I1.repeat(2)}<source filename="ufo/${escAttr(m.name)}.ufo" familyname="${family}" stylename="${escAttr(m.name)}">\n${loc(m.location, I1.repeat(3))}${I1.repeat(2)}</source>\n`).join("") +
     `${I1}</sources>\n${I1}<instances>\n` +
     ((spec.instances ?? []) as { name: string; location: Record<string, number> }[])
       .map((i) => `${I1.repeat(2)}<instance name="${escAttr(i.name)}" familyname="${family}" stylename="${escAttr(i.name)}">\n${loc(i.location, I1.repeat(3))}${I1.repeat(2)}</instance>\n`).join("") +

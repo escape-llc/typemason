@@ -643,11 +643,11 @@ test("E-ds 6: one <axis> per Font axis with tag, name, minimum, default, maximum
   assert.equal(Number(a.default), 400);
   assert.equal(Number(a.maximum), 700);
 });
-test("E-ds 6: one <source> per master, in master order, with filename ufo/<master>.ufo, familyName, styleName and a location by axis name", () => {
+test("E-ds 6: one <source> per master, in master order, with filename ufo/<master>.ufo, familyname, stylename and a location by axis name", () => {
   const d = designspace(TINY_EXPORT);
   assert.deepEqual(d.sources.map((s) => s.attrs.filename), ["ufo/regular.ufo", "ufo/bold.ufo"]);
-  assert.deepEqual(d.sources.map((s) => s.attrs.familyName), ["Tiny Family", "Tiny Family"]);
-  assert.deepEqual(d.sources.map((s) => s.attrs.styleName), ["regular", "bold"]);
+  assert.deepEqual(d.sources.map((s) => s.attrs.familyname), ["Tiny Family", "Tiny Family"]);
+  assert.deepEqual(d.sources.map((s) => s.attrs.stylename), ["regular", "bold"]);
   assert.deepEqual(d.sources.map(loc), [{ Weight: 400 }, { Weight: 700 }]);
   const files = new Set(TINY_EXPORT.files.map((f) => f.path));
   for (const s of d.sources) assert.ok(files.has(`${s.attrs.filename}/metainfo.plist`), `${s.attrs.filename} is a UFO in the output`);
@@ -655,19 +655,19 @@ test("E-ds 6: one <source> per master, in master order, with filename ufo/<maste
 test("E-ds 6: one <instance> per Font instance with its location", () => {
   const d = designspace(TINY_EXPORT);
   assert.equal(d.instances.length, 2);
-  assert.deepEqual(d.instances.map((i) => i.attrs.styleName ?? i.attrs.name), ["Regular", "Bold"]);
+  assert.deepEqual(d.instances.map((i) => i.attrs.stylename ?? i.attrs.name), ["Regular", "Bold"]);
   assert.deepEqual(d.instances.map(loc), [{ Weight: 400 }, { Weight: 700 }]);
 });
 test("E-ds 6: the default master's location equals the axis defaults (the default master `regular` is a source at the default)", () => {
   const d = designspace(TINY_EXPORT);
   const defaults = Object.fromEntries(d.axes.map((a) => [a.attrs.name!, Number(a.attrs.default)]));
   const atDefault = d.sources.filter((s) => JSON.stringify(loc(s)) === JSON.stringify(defaults));
-  assert.deepEqual(atDefault.map((s) => s.attrs.styleName), ["regular"]);
+  assert.deepEqual(atDefault.map((s) => s.attrs.stylename), ["regular"]);
 });
 test("E-ds 6: names with & < > \" are escaped in attributes and read back unchanged", () => {
   const w = tiny({ family: 'Tom & <Jerry> "Co"' });
   const e = exported(w.bound, core.buildFont(w.bound).built!);
-  assert.equal(designspace(e).sources[0]!.attrs.familyName, 'Tom & <Jerry> "Co"');
+  assert.equal(designspace(e).sources[0]!.attrs.familyname, 'Tom & <Jerry> "Co"');
   assert.ok(!e.get("tiny.designspace").includes("<Jerry>"));
 });
 
