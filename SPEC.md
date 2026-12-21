@@ -115,8 +115,18 @@ about the part's origin, rotate, translate.
 - A port's `dir` is the heading of the stroke at that port, the same as a knot's `dir`.
 - Lines become two-knot strokes, and rings become closed four-knot strokes (top, left, bottom, right,
   travelling counterclockwise). After this stage only strokes and shapes exist.
+- `flip` is about the part's origin: `horizontal` x to -x and `dir` to 180 - dir, `vertical` y to -y and `dir` to -dir,
+  `both` both (`dir` + 180). A single-axis flip reverses a closed stroke's knots (the first stays first) and adds 180 to
+  every `dir`, and reverses a shape's points (the first stays first), so closed strokes and shapes always run
+  counterclockwise. Open strokes keep their knot order. Declared ports of rings and shapes follow only the `dir`
+  formula. Every `dir` in the output (knots and ports) is rounded to 9 decimals and reduced to [0, 360).
+- Two `attach`es are the similarity that carries own port 1 to target 1 and own port 2 to target 2. It is an error if
+  the two own ports, or the two targets, are less than 1e-9 apart. Every `dir` is rotated by the transform's angle, not recomputed.
+- `place` evaluates in `use` order, so `at`, `with` and later instances see the port values (`x y dir width`, glyph
+  coordinates) of earlier ones. It uses exact `Math` trig and rounds nothing but directions. A problem is reported at the
+  glyph's `use` entry (`Glyph/<name>`, path `spec.use[i]`), naming the instance and the Part; all problems are reported.
 - Every stroke records its `geometry`, `line` or `curve` (rings are `curve`), taken from the Part's kind. It alone
-  decides the segment type in `expand`. A stroke and a shape may carry the `source` of the `use` entry that made it.
+  decides the segment type in `expand`. A stroke and a shape carry the `source` of the `use` entry that made them (`place` always sets it; hand-built Skeletons may omit it).
 
 ## 6. Expand
 

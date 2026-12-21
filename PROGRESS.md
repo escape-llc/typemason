@@ -43,6 +43,10 @@ Scope note: the owner asked for no UI and no packaging work, so M5 (Bun packagin
 - New `src/core/expand.ts`: `expand(skeleton) -> { outline?, diagnostics }`. Open strokes (2n segments, square or flat cut), rings (outer ccw, counter cw), shapes; handle rule per SPEC section 6; all errors reported with doc, path and span. `Stroke` gained `geometry: "line" | "curve"` (segment type follows it, not tension) and `source?`; `Shape` gained `source?`. Laws P05-P10 and P12 are covered by `src/core/expand.test.ts` (55 tests, written first by an independent author); P11 and P13 wait for `place` (M2b).
 - Part fixes: `terminal` and `spur` point lists reversed to counterclockwise; `crossbar.start` dir 180 to 0 (a port `dir` is the stroke's heading); `arm.rise` has no default. Serif, tittle, ear, finial and link ports were checked against the same rule and need no change. SPEC sections 2, 5, 6, 13 and `docs/LAWS.md` (P09-P13) updated.
 
+### M2b: place (issue #32, done)
+- New `src/core/place.ts`: `place(bound, glyph, master) -> { skeleton?, diagnostics }`. Merges and resolves the glyph, then evaluates and places each `use` instance in order (flip, rotate or similarity, translate), records every instance's ports for later `at`, `with` and `attach`, and emits strokes (lines, curves, closed four-knot rings) and shapes, each with its `source`. Directions are rounded to 9 decimals and reduced to [0, 360); nothing else is rounded. All problems are reported at the glyph's `use` entry. Throws `NotBoundError` for a non-Bound.
+- Tests: `src/core/place.test.ts` (39 tests, written first by an independent author). Laws P01-P04, P11 and P13 are covered. SPEC section 5 gained the flip, two-attach and error-location rules. No schema change.
+
 ### Notes
 - Contract change: `Source` gained `usesPrev`, and `below` now always points at the layer underneath (used by `explain`). No schema change.
 
