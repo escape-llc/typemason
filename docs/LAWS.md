@@ -53,23 +53,23 @@ Started 2026-12-20 from SPEC.md, AGENTS.md and the contracts of issues #11 and #
 | B05 | `bind` | An undeclared param in a flavor rule is an error | Owner decision, issue #11 | example (`bind.test.ts`) | |
 | B06 | `bind` | `join: smooth` requires exactly one attach, and `dir` on both ports (a declared port that replaces an automatic one has a `dir` only if it declares it) | Owner ruling on tangency; contract #14 sections 2 and 3.2 | example (`bind.test.ts`, `bind-typing.test.ts`: zero, two and one attach, own and target port without `dir`, controls) | #14, #31 |
 
-## Place and expand (SPEC §5 and §6; expand done in M2c, place still to do)
+## Place and expand (SPEC §5 and §6; place done in M2b, expand in M2c)
 
 | ID | Object | Law | Source outside the code | Coverage | Backlog |
 |---|---|---|---|---|---|
-| P01 | place | Order for one instance is flip, rotate, translate | SPEC §5 | none | #14 |
-| P02 | place | One `attach` makes the two ports meet; with `join: smooth` the part is first rotated so the port directions agree | SPEC §5 | none | #14 |
-| P03 | place | Two `attach`es apply a similarity transform: both ends land on their targets, interior knots follow it, widths do not change | SPEC §5 | none | #14 |
-| P04 | place | A two-ended attach does not constrain end tangents | Owner ruling (tangency) | none | #14 |
+| P01 | place | Order for one instance is flip, rotate, translate | SPEC §5 | `place.test.ts` | #14 |
+| P02 | place | One `attach` makes the two ports meet; with `join: smooth` the part is first rotated so the port directions agree | SPEC §5 | `place.test.ts` | #14 |
+| P03 | place | Two `attach`es apply a similarity transform: both ends land on their targets, interior knots follow it, widths do not change | SPEC §5 | `place.test.ts` | #14 |
+| P04 | place | A two-ended attach does not constrain end tangents | Owner ruling (tangency) | `place.test.ts` | #14 |
 | P05 | expand | Each knot gives one point per side at half its width along the normal | SPEC §6 | `expand.test.ts` | |
 | P06 | expand | Handles are `tension` × the distance to the tangents' meeting point (at most d) when they meet ahead of both points (t > 0 and s > 0), else d ÷ 3 | SPEC §6 | `expand.test.ts` | |
 | P07 | expand | Nothing is subdivided to fit a curve better | SPEC §6; AGENTS rule 5 | `expand.test.ts` | |
 | P08 | expand | Outer contours run counterclockwise and counters clockwise, also after a flip | SPEC §6 | `expand.test.ts` | |
 | P09 | expand | A flat cut makes the end edge horizontal while the sides keep their direction; a horizontal end (`abs(sin dir)` < 1e-3) is an error, never a fallback | SPEC §6; owner decision 2 (#14) | `expand.test.ts` | |
 | P10 | expand | Segment type is structural: it follows the stroke's `geometry` (`line` or `curve`, rings are curves), never tension or widths; shapes and caps are lines | SPEC §6; owner decision 3 (#14), #33 ruling | `expand.test.ts` | |
-| P11 | place | Widths never scale under a similarity | SPEC §5 | none | #14 |
+| P11 | place | Widths never scale under a similarity | SPEC §5 | `place.test.ts` | #14 |
 | P12 | expand | A ring gives its outer contour counterclockwise, then its counter clockwise, and a flipped ring still does | SPEC §6 | `expand.test.ts` | |
-| P13 | place | A port's `dir` follows flip and rotation, declared ports included | SPEC §5 | none | #14 |
+| P13 | place | A port's `dir` follows flip and rotation, declared ports included | SPEC §5 | `place.test.ts` | #14 |
 
 ## Fonts as a whole
 
