@@ -75,8 +75,8 @@ Started 2026-12-20 from SPEC.md, AGENTS.md and the contracts of issues #11 and #
 
 | ID | Object | Law | Source outside the code | Coverage | Backlog |
 |---|---|---|---|---|---|
-| F01 | every glyph | All masters give the same contours, points and segment types in the same order | AGENTS rule 5; SPEC §11 | none | #14 |
-| F02 | pipeline | The same input gives byte-identical output | AGENTS rule 8 | none | #14 |
+| F01 | every glyph | All masters give the same contours, points and segment types in the same order | AGENTS rule 5; SPEC §11 | `src/core/proof.test.ts` (10 glyphs x 4 masters, plus a negative control) | |
+| F02 | pipeline | The same input gives byte-identical output | AGENTS rule 8 | `src/core/proof.test.ts` (renderProof, load to render), `tools/proof.test.ts` (files) | |
 | F03 | sources | Nothing absolute in sources except `upm` | AGENTS rule 6 | none (the checker does not look for raw coordinates) | |
 | F04 | `Part` descriptors | Every document validates against the schema and every name, port and function it uses exists | `schema/`; `tools/check.ts` | law (`npm run check` over every real document; `tools/check.test.ts` cases) | |
 | F05 | proof | A rendered proof exists and has been looked at after any geometry change | AGENTS rule 10 | none (a human step) | |
