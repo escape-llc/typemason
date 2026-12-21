@@ -194,6 +194,12 @@ Randomness depends only on `seed`, glyph name and point index, never on the mast
 - Overlaps stay in variable fonts and are merged in static ones.
 - Vertical metrics come from the `ascender`, `descender` and `line_gap` tokens.
 - `kind: Font` supplies names, version, vendor, axes and instances.
+- `buildFont(bound)` runs place, expand and space for every glyph of the Font in every master; `exportFont(bound, built)` turns the result into text files, paths relative to `<build>/<font>/`. Any error: no `built`, and `files` is empty.
+- File set, per master `ufo/<master>.ufo/`: `metainfo.plist` (creator, formatVersion 3), `fontinfo.plist`, `layercontents.plist`, `lib.plist` (`public.glyphOrder` = the Font's glyph order), `glyphs/contents.plist`, one `glyphs/<file>.glif` per glyph. Nothing else. Plus `<font>.designspace`. Files are sorted by path.
+- Text: plists indent with a tab, glifs and the designspace with two spaces; `\n` line ends, one trailing newline, no BOM; plist keys sorted.
+- Glifs (format 2): `advance`, `unicode` (uppercase hex, at least four digits), `anchor` (sorted by name), `outline`, in that order. A glyph with no contours writes no `outline`. One run of points per segment in model order: line is `line`; curve is `offcurve`, `offcurve`, `curve`; the last point is the contour start and is not written twice. Off-curve points carry `type="offcurve"`; no `smooth`. File names follow the UFO 3 rules; two names giving the same file (ignoring case) are an error on `Font/<name>`, `spec.glyphs[n]` of the later glyph.
+- `fontinfo.plist` holds exactly: `familyName`, `styleName` (the master name), `unitsPerEm`, `ascender`, `descender`, `xHeight`, `capHeight`, `openTypeHheaLineGap` (from the master's tokens, half up, integers), `openTypeOS2VendorID` (when the Font has `vendorId`), `versionMajor`, `versionMinor` (`"1.234"` is 1 and 234; the minor has three digits, else an error at `spec.version`).
+- Designspace: format 4.1, sections `axes`, `sources`, `instances`. `<dimension name>` is the axis name. The default master is not marked; it is the source whose location equals the axis defaults. Instances carry `name` and a style name. fontTools reads the lowercase attributes `familyname` and `stylename` (without them the variable build fails for instances), so instances write only those and sources write both spellings (`familyName`/`styleName` and `familyname`/`stylename`).
 
 ## 10. Errors and warnings
 
