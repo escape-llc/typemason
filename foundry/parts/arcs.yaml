@@ -13,7 +13,9 @@ spec:
     sweep:  { type: angle }
     weight: { type: length, default: stem }
   curve:
-    tension: round_tension
+    # Exact circle: a segment of angle a has handles 4/3*tan(a/4)*radius, and the tangent corner is radius*tan(a/2) away,
+    # so tension = 4/3 * tan(a/4) / tan(a/2) with a = sweep / 4 (written with sin and cos).
+    tension: 4 / 3 * sin(sweep / 16) * cos(sweep / 8) / (cos(sweep / 16) * sin(sweep / 8))
     knots:
       - { name: k0, at: [radius * (cos(start) + 0 * sqrt(360 - abs(sweep))), radius * sin(start)], dir: start + 90 * sweep / abs(sweep), width: weight }
       - { name: k1, at: [radius * cos(start + sweep / 4), radius * sin(start + sweep / 4)], dir: start + sweep / 4 + 90 * sweep / abs(sweep), width: weight }
