@@ -33,8 +33,15 @@ shadowing, cycles, `prev` with nothing below, selectors, rule params the glyph d
 params, axes, instances and `defaultMaster`, and the units of tokens, params, sides and filter arguments.
 Units are typed for each glyph and master separately, one layer at a time from the lowest, with `prev` carrying
 the type below; a problem is reported once, at the lowest layer where it appears. Units of `use[].with`, `at`,
-`anchors`, `advance`, Part geometry and port fields are checked in the part scope (M2a); values are evaluated
-later, inside `place`, because they need port values from earlier instances. A problem in another Font does not block this one. `bindAll` binds every Font and also
+`anchors`, `advance`, Part geometry and port fields are typed too, in two scopes. Part scope: the Part's params
+(each with its declared type; an angle is a ratio), then the merged tokens of each master; every Part is typed
+whether or not a glyph uses it. Glyph scope: the glyph's params (any unit), then tokens, plus `id.port.x|y|dir|width`
+of earlier instances. A port reference must name an earlier instance, a port the Part has (for a swapped part, the
+port of the part finally drawn) and a field it gives: `.dir` and `.width` only on ports that declare them
+(automatic ports of lines and curves have both). `join: smooth` needs exactly one attach and `dir` on both ports.
+Typing never folds constants; only a bare literal is checked for its value (a negative `tension`, a ring whose
+literal `side * 2 >= width` or `cap * 2 >= height`). Every other value check, and evaluation itself, belongs to
+`place`, because it needs port values from earlier instances. A problem in another Font does not block this one. `bindAll` binds every Font and also
 checks the documents no Font reaches, for references and names.
 
 If there are no errors, bind returns a `Bound`: a deep-frozen copy of what the Font reaches, kept apart from the
