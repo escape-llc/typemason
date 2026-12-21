@@ -20,11 +20,27 @@ If the two disagree with the code, the code is wrong.
 
 ## 2. Pipeline
 
-    load → merge → evaluate → place → [skeleton filters] → expand
+    load → bind → merge → evaluate → place → [skeleton filters] → expand
          → [merge overlaps] → [outline filters] → space → export
 
 Types for each hand-off are in `src/core/contracts.ts`. Stages are pure. The unit of
 work is one glyph in one master, and that pair is also the cache key.
+
+**Bind** is the static pass after load. `bind(project, font)` checks one Font and every
+document it reaches, for everything that does not depend on a number's value: the schema, duplicate
+`kind` plus `name`, every reference (Part, Filter, Flavor, Glyph, `useGlyph`, part swaps, ports, `attach`),
+shadowing, cycles, `prev` with nothing below, selectors, rule params the glyph does not declare, filter
+params, axes, instances and `defaultMaster`, and the units of tokens, params, sides and filter arguments.
+Units are typed for each glyph and master separately, one layer at a time from the lowest, with `prev` carrying
+the type below; a problem is reported once, at the lowest layer where it appears. Units of `use[].with`, `at`,
+`anchors`, `advance`, Part geometry and port fields need the part scope that M2 defines, so bind covers their
+names only until then. A problem in another Font does not block this one. `bindAll` binds every Font and also
+checks the documents no Font reaches, for references and names.
+
+If there are no errors, bind returns a `Bound`: a deep-frozen copy of what the Font reaches, kept apart from the
+source project. `merge`, `resolve` and `explain` take a `Bound` and throw `NotBoundError` for anything else, so
+nothing runs on a project that has not been checked. Warnings alone still give a `Bound`. What is left for
+`resolve` depends on values: division by zero, `sqrt` of a negative number, `atan2(0, 0)`, a result that is not finite.
 
 ## 3. Merge
 
@@ -134,6 +150,19 @@ Randomness depends only on `seed`, glyph name and point index, never on the mast
 
 Every message names the file, the document and the value, and says what was expected. The
 agent reads these, so they are part of the interface. Report all problems, not just the first.
+
+Every diagnostic carries a span: file, line and column, with the end exclusive. Lines and columns start at 1,
+columns count UTF-16 units after any byte order mark, and a CRLF is one line break. A quoted value includes its
+quotes. The span covers the whole value, except a syntax error in a plain one-line scalar, which covers the
+offending character. A YAML syntax error uses the range the YAML parser gives. Each diagnostic also names the
+document (`Kind/name`), the path inside it (`spec.use[1].attach.base`) and the exact source text of the value
+(never a re-printed number). `format` writes one line:
+`file:line:col: error|warning: Kind/name path (value): reason. Expected: ...`, with line breaks in the value shown as `\n`.
+
+Diagnostics are sorted by file (forward slashes, compared by UTF-16 code unit), then numeric line, numeric column,
+then message. The same problem seen in several glyphs or masters is reported once. Same input, byte-identical output.
+
+A smooth join needs `dir` on both ports. Two-ended `attach` does not constrain the end tangents.
 
 Warnings: an expression that does not move linearly with weight, a counter or gap thinner than
 0.25 × stem, a named-glyph rule on more than a quarter of the font, and an unused Part or Flavor.

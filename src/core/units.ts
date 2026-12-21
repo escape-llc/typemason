@@ -74,5 +74,57 @@ export function evalTyped(n: Node, get: (path: string) => Value): Value {
   }
 }
 
+/** `bad` is a value that already has an error reported; it never causes a second one. */
+export type Typed = Unit | "bad";
+
+/**
+ * The same typing rules as `evalTyped`, with no numbers: used by bind. Units never depend on values (only a
+ * literal 0 is special), so this finds every unit error. Value-dependent errors (division by zero,
+ * `sqrt(-1)`, `atan2(0, 0)`) wait for resolve. Every problem is reported through `fail`; the result is then `bad`.
+ */
+export function typeNode(n: Node, get: (path: string) => Typed, fail: (message: string) => void): Typed {
+  const t = (x: Node) => typeNode(x, get, fail);
+  const bad = (message: string): Typed => { fail(message); return "bad"; };
+  switch (n.type) {
+    case "num": return n.value === 0 ? "zero" : "ratio";
+    case "ref": return get(n.path);
+    case "neg": return t(n.arg);
+    case "call": {
+      const a = n.args.map(t);
+      if (a.includes("bad")) return "bad";
+      const us = a as Unit[];
+      const one = (what: string, list: Unit[]): Typed => { try { return same(what, list); } catch (e) { return bad((e as Error).message); } };
+      switch (n.fn) {
+        case "min": return one("min()", us);
+        case "max": return one("max()", us);
+        case "abs": return us[0]!;
+        case "clamp": return one("clamp()", us);
+        case "lerp": return us[2] === "length" ? bad("lerp() needs a ratio as its third argument, got a length") : one("lerp()", [us[0]!, us[1]!]);
+        case "sin": case "cos": case "sqrt": return us[0] === "length" ? bad(`${n.fn}() expected ratio, got length`) : "ratio";
+        case "atan2": return one("atan2()", us) === "bad" ? "bad" : "ratio";
+        case "hypot": return one("hypot()", us);
+      }
+      return bad(`unknown function ${n.fn}`);
+    }
+    case "bin": {
+      const l = t(n.left), r = t(n.right);
+      if (l === "bad" || r === "bad") return "bad";
+      if (n.op === "+" || n.op === "-") {
+        const u = fits(l, r);
+        return u ?? bad(`cannot ${n.op === "+" ? "add" : "subtract"} a ${r} ${n.op === "+" ? "to" : "from"} a ${l}: both sides of "${n.op}" must be the same type (only a literal 0 mixes)`);
+      }
+      if (n.op === "*") {
+        if (l === "length" && r === "length") return bad("cannot multiply a length by a length");
+        return l === "length" || r === "length" ? "length" : l === "zero" ? r : l;
+      }
+      if (n.op === "/") {
+        if (r === "length") return l === "ratio" ? bad("cannot divide a ratio by a length") : "ratio";
+        return l;
+      }
+      return bad(`unknown operator ${n.op}`);
+    }
+  }
+}
+
 /** True if a value of unit `got` may be used where `want` is required. */
 export const accepts = (want: "length" | "ratio", got: Unit) => got === "zero" || got === want;

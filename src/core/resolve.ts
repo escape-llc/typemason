@@ -1,7 +1,10 @@
-// Evaluate (SPEC section 4): merged expressions in, typed numbers out. Reports every problem.
+// Evaluate (SPEC section 4): merged expressions in, typed numbers out.
+// Bind has already settled every name, reference and unit, so what is left here depends on values
+// (division by zero, sqrt of a negative, a result that is not finite). Reports every problem.
 import type { Node } from "./expr.ts";
 import type { Diagnostic, Expr, Merged } from "./contracts.ts";
-import { type Project, error } from "./project.ts";
+import { error, src } from "./project.ts";
+import { assertBound, findIn } from "./bound.ts";
 import { ExprError, type Value, accepts, evalTyped } from "./units.ts";
 
 export interface Resolved {
@@ -14,7 +17,7 @@ export interface Resolved {
 /** A failure already reported; callers that depend on it stay quiet. */
 class Reported extends Error {}
 
-const LENGTH_TOKENS = ["x_height", "cap_height", "ascender", "descender", "line_gap"];
+export const LENGTH_TOKENS = ["x_height", "cap_height", "ascender", "descender", "line_gap"];
 
 /** Evaluate one name in a table of expressions, following references in any order. */
 function solver(table: Record<string, Expr>, seed: Record<string, Value>, out: Diagnostic[]) {
@@ -45,12 +48,16 @@ function solver(table: Record<string, Expr>, seed: Record<string, Value>, out: D
   return { get, done };
 }
 
-export function resolve(project: Project, m: Merged, upm: number): { values?: Resolved; diagnostics: Diagnostic[] } {
+/** Evaluate a merged glyph. `bound` must come from bind. */
+export function resolve(bound: unknown, m: Merged, upm?: number): { values?: Resolved; diagnostics: Diagnostic[] } {
+  const b = assertBound(bound);
+  const find = findIn(b);
+  const unit = upm ?? b.upm;
   const out: Diagnostic[] = [];
   for (const [n, e] of Object.entries(m.params)) if (n in m.tokens)
     out.push(error(e.source, `param "${n}" hides the token of the same name. Expected a param name that no token uses (SPEC section 4)`));
   const scope: Record<string, Expr> = { ...m.tokens, ...m.params };       // params win, then tokens
-  const s = solver(scope, { upm: { v: upm, u: "length" } }, out);
+  const s = solver(scope, { upm: { v: unit, u: "length" } }, out);
   const run = (names: string[], f: (n: string, v: Value) => void) => {
     for (const n of names) { try { f(n, s.get(n)); } catch (x) { if (!(x instanceof Reported)) throw x; } }
   };
@@ -62,9 +69,10 @@ export function resolve(project: Project, m: Merged, upm: number): { values?: Re
     if (LENGTH_TOKENS.includes(n) && !accepts("length", v.u)) bad(m.tokens[n], `token "${n}" must be a length, but this is a ratio`);
   });
   run(Object.keys(m.params), (n, v) => { values.params[n] = v; });
-  for (const n of LENGTH_TOKENS) if (!(n in m.tokens)) out.push(error({ file: "", path: `Glyph/${m.glyph} master ${m.master}`, text: "" }, `no layer defines the token "${n}"`));
+  const font = find("Font", b.font);
+  for (const n of LENGTH_TOKENS) if (!(n in m.tokens) && font) out.push(error(src(font, "spec.layers"), `layers never define the token "${n}"`));
 
-  const sideScope = solver(m.tokens, { upm: { v: upm, u: "length" } }, out);
+  const sideScope = solver(m.tokens, { upm: { v: unit, u: "length" } }, out);
   for (const n of Object.keys(m.sides)) {
     // Sides see tokens only; a side may refer to other sides' tokens but not to glyph params.
     const e = m.sides[n]!;
@@ -78,7 +86,7 @@ export function resolve(project: Project, m: Merged, upm: number): { values?: Re
   }
 
   for (const f of m.filters) {
-    const def = project.index.get(`Filter/${f.use}`);
+    const def = find("Filter", f.use);
     values.filters[f.name] = {};
     for (const [k, e] of Object.entries(f.with)) {
       try {
