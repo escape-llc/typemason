@@ -6,6 +6,9 @@ All open work, decisions and next steps live in GitHub issues, not in this file:
 
 Scope note: the owner asked for no UI and no packaging work, so M5 (Bun packaging) and M6 (Tauri) are off the table for now. M2 to M4 and M7 are not.
 
+### Foundry folder (done)
+- The sample YAML moved under `foundry/` (`parts/ filters/ glyphs/ flavors/ fonts/`). `tools/foundry.ts` is the one place that reads a foundry; `tools/check.ts` and `tools/explain.ts` take the foundry folder, default `foundry`. SPEC section 1 describes it. Diagnostic paths are unchanged (`parts/stem.yaml`), since they are relative to the foundry.
+
 ### M0 (done)
 - Expression files moved to `src/core/`; `npm run typecheck` is clean under strict TypeScript.
 - The Peggy grammar test runs and passes.

@@ -33,8 +33,8 @@ function nonEmpty<T>(items: T[], what: string): T[] {
   return items;
 }
 const SAMPLE: F[] = ["parts", "filters", "glyphs", "flavors", "fonts"].flatMap((d) =>
-  nonEmpty(readdirSync(join(ROOT, d)).filter((f) => f.endsWith(".yaml")).sort(), `directory ${d}`)
-    .map((f) => ({ path: `${d}/${f}`, text: readFileSync(join(ROOT, d, f), "utf8") })));
+  nonEmpty(readdirSync(join(ROOT, "foundry", d)).filter((f) => f.endsWith(".yaml")).sort(), `directory ${d}`)
+    .map((f) => ({ path: `${d}/${f}`, text: readFileSync(join(ROOT, "foundry", d, f), "utf8") })));
 const edit = (files: F[], path: string, from: string, to: string): F[] => {
   assert.ok(files.some((f) => f.path === path), `stale edit: no file ${path}`);
   return files.map((f) => (f.path === path ? (assert.ok(f.text.includes(from), `stale edit: "${from}" not in ${path}`), { ...f, text: f.text.replace(from, to) }) : f));

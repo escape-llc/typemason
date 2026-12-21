@@ -16,6 +16,7 @@ If the two disagree with the code, the code is wrong.
 - A document is identified by `kind` plus `metadata.name`. Filenames carry no meaning.
 - Parse as YAML 1.2. Quote any expression containing a comma when it sits inside `[ ]` or `{ }`.
 - The compiler never writes to source documents.
+- **The foundry** is the user's workspace folder, one subfolder per kind: `parts/`, `filters/`, `glyphs/`, `flavors/`, `fonts/`. Every operation takes the foundry folder (default `foundry`) and finds everything from there; no tool takes a list of files. A document's path is reported relative to the foundry (`parts/stem.yaml`). A missing subfolder counts as empty. The repository's own sample is `foundry/`; `schema/`, `fixtures/` and `src/` belong to the compiler, not the foundry.
 - Reserved for later: `Kerning`, `Features`, `Proof`.
 
 ## 2. Pipeline

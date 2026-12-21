@@ -36,8 +36,8 @@ function forAll<T>(items: T[], what: string, fn: (x: T) => void): number {
 
 type F = { path: string; text: string };
 function readDir(d: string): F[] {
-  const names = readdirSync(join(ROOT, d)).filter((f) => f.endsWith(".yaml")).sort();
-  return nonEmpty(names, `directory ${d}`).map((f) => ({ path: `${d}/${f}`, text: readFileSync(join(ROOT, d, f), "utf8") }));
+  const names = readdirSync(join(ROOT, "foundry", d)).filter((f) => f.endsWith(".yaml")).sort();
+  return nonEmpty(names, `directory ${d}`).map((f) => ({ path: `${d}/${f}`, text: readFileSync(join(ROOT, "foundry", d, f), "utf8") }));
 }
 const SCHEMA = parse(readFileSync(join(ROOT, "schema/typemason.v1alpha1.schema.yaml"), "utf8"));
 const SAMPLE: F[] = ["parts", "filters", "glyphs", "flavors", "fonts"].flatMap(readDir);
