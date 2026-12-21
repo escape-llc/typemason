@@ -274,7 +274,7 @@ Warnings: an expression that does not move linearly with weight, a counter or ga
 
 ## 12. Build order
 
-Each milestone ends with `npm test` passing and a short note in `PROGRESS.md`.
+Each milestone ends with `npm test` passing.
 
 | # | Milestone | Done when |
 |---|---|---|

@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=../schema/typemason.v1alpha1.schema.yaml
-# Stroke ends and small marks. Unproven until M2 renders them (see PROGRESS).
+# Stroke ends and small marks. Unproven until M2 renders them.
 # Parts that end a stroke use the `terminal` frame: x runs out along the stroke, y across it.
 # Mirror one with `flip` in the glyph instead of writing a second part.
 apiVersion: typemason/v1alpha1

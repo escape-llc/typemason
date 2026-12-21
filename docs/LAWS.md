@@ -27,7 +27,7 @@ Started 2026-12-20 from SPEC.md, AGENTS.md and the contracts of issues #11 and #
 | E10 | `sqrt` | Ratio only; negative is an error | Definition; issue #12 | example | |
 | E11 | all functions | Results are rounded to 9 decimals so every JS engine gives the same value | Issue #12 ruling; AGENTS rule 8 | example | |
 | E12 | `nonlinear` | An expression that does not move linearly with a varying token is flagged; trig is always nonlinear | SPEC §10 warnings; issue #12 | example | |
-| E13 | grammar | `expr.parser.js` is exactly what `expr.peggy` generates | Generated-file rule (PROGRESS, M0) | law (stale-parser test) | |
+| E13 | grammar | `expr.parser.js` is exactly what `expr.peggy` generates | Generated-file rule (M0) | law (stale-parser test) | |
 | E14 | evaluator | Division by zero is an error, never Infinity | Arithmetic; AGENTS rule 7 | example | |
 
 ## Merge and resolve (`merge.ts`, `resolve.ts`)
