@@ -15,7 +15,7 @@ export { resolve, type Resolved } from "./resolve.ts";
 export { explain } from "./explain.ts";
 export { expand } from "./expand.ts";
 export { place } from "./place.ts";
-export { inspectGlyph, listCodepoints, type Inspected, type InspectedInstance, type CodepointEntry } from "./inspect.ts";
+export { inspectGlyph, inspectFont, listCodepoints, type FontInspected, type FontGlyphEntry, type FontMasterEntry, type FontSummary, type Inspected, type InspectedInstance, type CodepointEntry } from "./inspect.ts";
 export { space } from "./space.ts";
 export { buildFont } from "./build.ts";
 export { exportFont, type OutFile } from "./export.ts";
@@ -32,3 +32,4 @@ export function resolveGlyph(bound: Bound, glyph: string, master: string):
   return { merged: m.merged, values: r.values, diagnostics: [...m.diagnostics, ...r.diagnostics] };
 }
 export { parseSettings, defaultSettings, type Settings, type SettingsResult } from "./settings.ts";
+export { createJobRunner, type JobRequest, type JobEvent, type JobResult, type JobHandler, type JobContext, type JobRunner } from "./jobs.ts";

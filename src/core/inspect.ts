@@ -141,6 +141,57 @@ export function inspectGlyph(bound: Bound, glyph: string, master: string): Inspe
   return result;
 }
 
+export interface FontMasterEntry { master: string; status: "built" | "error"; diagnostics: Diagnostic[] }
+export interface FontGlyphEntry { glyph: string; unicodes: string[]; masters: FontMasterEntry[]; status: "built" | "error" }
+export interface FontSummary {
+  glyphs: number;
+  /** Glyphs with no error in any master. */
+  built: number;
+  /** Glyphs with an error in some master. */
+  error: number;
+  /** Error and warning diagnostics counted over every glyph and master entry (an error in four masters counts four). Font-level diagnostics are not included. */
+  errors: number;
+  warnings: number;
+}
+export interface FontInspected {
+  glyphs: FontGlyphEntry[];
+  summary: FontSummary;
+  /** Font-level diagnostics, not tied to a glyph. Today only an unknown Font name; each glyph's own diagnostics are in its master entries. */
+  diagnostics: Diagnostic[];
+}
+
+/**
+ * Every glyph the Font lists, in the Font's order, in every master (the Font's order): the diagnostics place, expand and space
+ * report for it (via inspectGlyph), a status per master ("error" when any diagnostic is an error) and per glyph (error in any
+ * master). Never throws on a glyph with errors; one bad glyph does not stop the others. Read-only.
+ */
+export function inspectFont(bound: Bound, fontName: string): FontInspected {
+  const b = assertBound(bound);
+  const font = b.docs[`Font/${fontName}`];
+  const diagnostics: Diagnostic[] = [];
+  if (!font) {
+    diagnostics.push({ severity: "error", message: `Font "${fontName}" is not in the workspace`, doc: `Font/${fontName}`, path: "", text: "", span: undefined } as unknown as Diagnostic);
+    return { glyphs: [], summary: { glyphs: 0, built: 0, error: 0, errors: 0, warnings: 0 }, diagnostics };
+  }
+  const names: string[] = font.spec.glyphs ?? [];
+  const masters: string[] = (font.spec.masters ?? []).map((m: { name: string }) => m.name);
+  const glyphs: FontGlyphEntry[] = [];
+  const summary: FontSummary = { glyphs: 0, built: 0, error: 0, errors: 0, warnings: 0 };
+  for (const g of names) {
+    const unicodes: string[] = b.docs[`Glyph/${g}`]?.spec.unicodes ?? [];
+    const entries: FontMasterEntry[] = masters.map((m) => {
+      const ds = inspectGlyph(b, g, m).diagnostics;
+      for (const d of ds) d.severity === "error" ? summary.errors++ : summary.warnings++;
+      return { master: m, status: ds.some((d) => d.severity === "error") ? "error" : "built", diagnostics: ds };
+    });
+    const status = entries.some((e) => e.status === "error") ? "error" : "built";
+    summary.glyphs++;
+    if (status === "error") summary.error++; else summary.built++;
+    glyphs.push({ glyph: g, unicodes: [...unicodes], masters: entries, status });
+  }
+  return { glyphs, summary, diagnostics };
+}
+
 export type CodepointClass = "letter-upper" | "letter-lower" | "digit" | "punctuation" | "symbol" | "mark" | "other";
 export interface CodepointEntry {
   codepoint: number;
