@@ -470,8 +470,8 @@ test("trim curve: an arc ending at 45 degrees trimmed to { x: 400 }: exact moved
 // Collinearity: a moved point is the old point plus a multiple of the end tangent, i.e. cross(new - old, u) = 0.
 function endPoints(o: Outline): { r: Pt; l: Pt; sr: Pt; sl: Pt } {
   const c = contour(o, "arc");
-  const n = c.segments.length / 2; // 2n segments
-  return { sr: c.start, r: c.segments[n - 1]!.to, l: c.segments[n]!.to, sl: c.segments[c.segments.length - 2]!.to };
+  // two-knot stroke: curve to R1, line to L1, curve to L0, line to R0
+  return { sr: c.start, r: c.segments[0]!.to, l: c.segments[1]!.to, sl: c.segments[c.segments.length - 2]!.to };
 }
 test("trim curve: each moved end point stays on the line through the old point along the end tangent (collinearity), oblique and axis-aligned", () => {
   for (const [part, uEnd, uStart, endTrim, startTrim] of [

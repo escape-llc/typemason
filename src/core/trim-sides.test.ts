@@ -305,11 +305,9 @@ test("trim sides errors: a stroke parallel to the flat line is an error naming t
   const errs = allErrors(zp(["{ id: e_par, part: ln, with: { dx: 6 * u, w: 2 * u }, at: [0, 40 * u], trim: [{ end: end, to: { y: 50 * u }, sides: left }] }"]), "regular");
   assert.ok(mentions(errs, "zp", "e_par", "end", "left", "regular"), errs.join("\n") || "(none)");
 });
-test("trim sides errors: curves with `sides` still say stage 2", () => {
+test("trim sides errors: a curve target with `sides` still says stage 3", () => {
   const a = allErrors(zp([CX, `{ id: e_ctarget, ${DG}, trim: [{ end: end, to: cvx.left, sides: left }] }`]), "regular");
-  assert.ok(mentions(a, "e_ctarget", "stage 2"), a.join("\n"));
-  const b = allErrors(zp([BAR, "{ id: e_cself, part: cv, at: [0, 0], trim: [{ end: end, to: bar.right, sides: right }] }"]), "regular");
-  assert.ok(mentions(b, "e_cself", "stage 2"), b.join("\n"));
+  assert.ok(mentions(a, "e_ctarget", "stage 3"), a.join("\n"));
 });
 test("trim sides errors: `sides` together with `reach` and a flat target is still an error mentioning reach (positive control: without reach it builds)", () => {
   const entry = (extra: string) => D800(`{ end: end, to: { y: 70 * u }, sides: left${extra} }`);
