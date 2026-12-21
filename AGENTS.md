@@ -40,6 +40,18 @@ Run both before saying any work is done. Never weaken or delete a test to make i
 9. **Schema changes** need a SPEC.md update, a fixture, and a note in PROGRESS.md. Don't bump `apiVersion` without asking.
 10. **Look at your work.** After geometry changes, render the proof and view the image before reporting.
 
+## Worktrees
+
+Never work in the owner's checkout: they may have any branch open, and switching branches under a running agent breaks it.
+Every change, and every agent (test author, implementer, reviewer), gets its own git worktree under `.worktree/`, which is
+git-ignored:
+
+    git fetch && git worktree add .worktree/<name> -b <branch> origin/main
+    cd .worktree/<name> && npm ci
+
+Give the agent that path as its working directory and tell it to stay inside it. When the PR merges, run
+`git worktree remove --force .worktree/<name>` and delete the branch.
+
 ## Progress
 
 Keep `PROGRESS.md` current with what is done. **Work still to do, open questions and decisions live in GitHub issues** (`gh issue list`), never in markdown files. Start each session by reading `PROGRESS.md` and the open issues.
@@ -62,7 +74,7 @@ Adapting it to this repo (the copy still names toolcrib things; this is the tran
 ## Standing policy: contributor workflow
 
 `contributing/WORKFLOW.md` (copied from toolcrib) is how every real change gets merged: one
-issue, one conversation, one PR; branch off an up-to-date `main`; verify locally; PR with
+issue, one conversation, one PR; branch off an up-to-date `main` in a worktree under `.worktree/` (see Worktrees); verify locally; PR with
 `## Summary` and `## Test plan`; wait for CI; squash-merge; sync `main`. Never commit real
 changes straight to `main`. Remote: `escape-llc/typemason`.
 
