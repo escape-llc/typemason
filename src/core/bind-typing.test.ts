@@ -159,7 +159,7 @@ const PART_MUTS: PartMut[] = [
   { part: "bowl", used: false, file: "parts/strokes.yaml", from: "{ name: shoulder,    at: [0.6 * width,", to: "{ name: shoulder,    at: [0.6,", path: "spec.curve.knots[1].at[0]", slice: "0.6" },
   { part: "link", used: false, file: "parts/strokes.yaml", from: "{ name: end, at: [run, 0 - drop], dir: 180, width: weight }", to: "{ name: end, at: [run, 0 - drop / run], dir: 180, width: weight }", path: "spec.curve.knots[1].at[1]", slice: "0 - drop / run" },
   // arc and hook (#45): an angle (a ratio) where a length is needed, and a length where an angle is needed
-  { part: "arc", used: false, file: "parts/arcs.yaml", from: "dir: start + sweep + 90 * sweep / abs(sweep), width: weight }", to: "dir: start + sweep + 90 * sweep / abs(sweep), width: sweep }", path: "spec.curve.knots[4].width", slice: "sweep" },
+  { part: "arc", used: false, file: "parts/arcs.yaml", from: "width: weight + (tail - weight) * 4 / 4 }", to: "width: sweep }", path: "spec.curve.knots[4].width", slice: "sweep" },
   { part: "hook", used: false, file: "parts/arcs.yaml", from: "{ name: top,  at: [0, 0], dir: 270, width: weight }", to: "{ name: top,  at: [0, 0], dir: weight, width: weight }", path: "spec.curve.knots[0].dir", slice: "weight" },
   { part: "loop", used: false, file: "parts/strokes.yaml", from: "side: side, cap: cap, tension: round_tension }", to: "side: side, cap: hairline / stem, tension: round_tension }", path: "spec.ring.cap", slice: "hairline / stem" },
 ];
