@@ -1,0 +1,11 @@
+# Must-fail cases for the Glyph `use` key `trim` (issue #56, stage 1). Same shape as invalid.yaml:
+# each case edits one valid file; loading the workspace must fail with the given message.
+# Driven by src/core/trim.test.ts (not by invalid.yaml's consumers, which pin its length).
+# Every case edits the `right` instance of glyphs/v.yaml; the part-level errors (parallel, out of range, curves, ...) need
+# geometry and are tested in src/core/trim.test.ts.
+- { file: glyphs/v.yaml, replace: "with: { run: spread } }", by: "with: { run: spread }, trim: [{ end: end, to: left.right, bogus: 1 }] }", message: "must NOT have additional properties (bogus)" }
+- { file: glyphs/v.yaml, replace: "with: { run: spread } }", by: "with: { run: spread }, trim: [{ end: middle, to: left.right }] }", message: must be equal to one of the allowed values }
+- { file: glyphs/v.yaml, replace: "with: { run: spread } }", by: "with: { run: spread }, trim: [{ end: end }] }", message: "must have required property 'to'" }
+- { file: glyphs/v.yaml, replace: "with: { run: spread } }", by: "with: { run: spread }, trim: [{ to: left.right }] }", message: "must have required property 'end'" }
+- { file: glyphs/v.yaml, replace: "with: { run: spread } }", by: "with: { run: spread }, trim: { end: end, to: left.right } }", message: must be array }
+- { file: glyphs/v.yaml, replace: "with: { run: spread } }", by: "with: { run: spread }, trim: [{ end: end, to: 7 }] }", message: must be string }
