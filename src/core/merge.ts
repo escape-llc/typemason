@@ -142,7 +142,7 @@ function mergeFilter(find: Find, m: Merged, chains: Chains, f: Doc, x: any, i: n
 }
 
 /** Merge one glyph in one master of the Font a Bound was made for. */
-export function merge(bound: unknown, glyphName: string, masterName: string): { merged?: Merged; diagnostics: Diagnostic[] } {
+export function merge(bound: Bound, glyphName: string, masterName: string): { merged?: Merged; diagnostics: Diagnostic[] } {
   const b: Bound = assertBound(bound);
   const out: Diagnostic[] = [];
   const font = findIn(b)("Font", b.font);

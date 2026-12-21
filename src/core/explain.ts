@@ -1,11 +1,11 @@
 // `explain n width --master bold`: every layer that touched a value, lowest first.
 import type { Source } from "./contracts.ts";
 import { format } from "./project.ts";
-import { assertBound } from "./bound.ts";
+import { type Bound, assertBound } from "./bound.ts";
 import { merge } from "./merge.ts";
 import { refsOf, resolve } from "./resolve.ts";
 
-export function explain(bound: unknown, glyph: string, name: string, master: string): { text: string; ok: boolean } {
+export function explain(bound: Bound, glyph: string, name: string, master: string): { text: string; ok: boolean } {
   const b = assertBound(bound);
   const m = merge(b, glyph, master);
   if (!m.merged) return { ok: false, text: m.diagnostics.map(format).join("\n") };

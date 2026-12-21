@@ -9,12 +9,13 @@ export { load, format, type Project, type SourceFile, type Doc } from "./project
 export type { Diagnostic, Span, Source } from "./contracts.ts";
 export { bind, bindAll } from "./bind.ts";
 export { NotBoundError, type Bound } from "./bound.ts";
+import type { Bound } from "./bound.ts";
 export { merge } from "./merge.ts";
 export { resolve, type Resolved } from "./resolve.ts";
 export { explain } from "./explain.ts";
 
 /** Merge and evaluate one glyph in one master. */
-export function resolveGlyph(bound: unknown, glyph: string, master: string):
+export function resolveGlyph(bound: Bound, glyph: string, master: string):
   { merged?: Merged; values?: Resolved; diagnostics: Diagnostic[] } {
   const b = assertBound(bound);
   const m = merge(b, glyph, master);

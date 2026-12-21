@@ -193,6 +193,24 @@ test("L2: changing the source Project after bind cannot change what the Bound pr
   assert.equal(run(), before, "the Bound is a copy: it does not share structure with the Project");
 });
 
+// Added by the arbiter after a mutation survived: bind without a copy froze the caller's own Project.
+test("L2: bind leaves the caller's Project alone: it stays unfrozen and shares no object with the Bound", () => {
+  const { project, bound } = sampleBound();
+  const inBound = reachable(bound).seen;
+  const mine = new Set<unknown>();
+  const walk = (o: any) => {
+    if (o === null || typeof o !== "object" || mine.has(o)) return;
+    mine.add(o);
+    for (const k of Reflect.ownKeys(o)) walk(o[k]);
+  };
+  walk(project);
+  assert.ok(mine.size > 10, "the project had content");
+  const frozen = [...mine].filter((o) => Object.isFrozen(o));
+  assert.deepEqual(frozen.length, 0, "bind froze " + frozen.length + " objects of the caller's Project");
+  const shared = [...mine].filter((o) => inBound.has(o as object));
+  assert.deepEqual(shared.length, 0, "the Bound shares " + shared.length + " objects with the Project");
+});
+
 // ================================================================ L3 (limited): bind reports it, resolve is never reached
 interface Exp { file: string | RegExp; doc: string | RegExp; path?: string | RegExp; slice?: string; msg?: string | RegExp }
 interface Mut { name: string; edits?: [string, string, string][]; flavor?: { name: string; yaml: string }; layers?: string; extraFiles?: F[]; expect: Exp[] }
@@ -511,7 +529,7 @@ test("owner decision: warnings alone still give a Bound; the unused Part and Fla
     assert.equal(d.span.file, file);
     assert.ok(sliceOf(files, d).includes(word), `the span of the ${doc} warning covers its name: ${JSON.stringify(sliceOf(files, d))}`);
   }
-  for (const used of ["Part/stem", "Part/ring", "Part/shoulder", "Part/crossbar", "Part/spline", "Part/bowl", "Part/diagonal", "Flavor/base", "Flavor/grotesque", "Flavor/bold", "Flavor/condensed", "Flavor/bold-condensed"])
+  for (const used of ["Part/stem", "Part/ring", "Part/shoulder", "Part/crossbar", "Part/spline", "Part/cup", "Part/diagonal", "Flavor/base", "Flavor/grotesque", "Flavor/bold", "Flavor/condensed", "Flavor/bold-condensed"])
     assert.ok(!docs.includes(used), `${used} is used and must not be warned about`);
 });
 test("owner decision: a Part used only as a swap target counts as used", () => {

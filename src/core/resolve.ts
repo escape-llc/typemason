@@ -4,7 +4,7 @@
 import type { Node } from "./expr.ts";
 import type { Diagnostic, Expr, Merged } from "./contracts.ts";
 import { error, src } from "./project.ts";
-import { assertBound, findIn } from "./bound.ts";
+import { type Bound, assertBound, findIn } from "./bound.ts";
 import { ExprError, type Value, accepts, evalTyped } from "./units.ts";
 
 export interface Resolved {
@@ -49,7 +49,7 @@ function solver(table: Record<string, Expr>, seed: Record<string, Value>, out: D
 }
 
 /** Evaluate a merged glyph. `bound` must come from bind. */
-export function resolve(bound: unknown, m: Merged, upm?: number): { values?: Resolved; diagnostics: Diagnostic[] } {
+export function resolve(bound: Bound, m: Merged, upm?: number): { values?: Resolved; diagnostics: Diagnostic[] } {
   const b = assertBound(bound);
   const find = findIn(b);
   const unit = upm ?? b.upm;
