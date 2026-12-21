@@ -7,7 +7,7 @@
 // document's metadata.name), plus <build>/<font-name>/index.html (all masters stacked) and <build>/index.html (the fonts).
 // `--font <name>` renders one Font. An explicit outdir (relative to the root) is for one Font (the named one, else the first),
 // writes no index pages and gets <master>.svg directly inside it. Exit code 0 on success; 1 with located diagnostics and nothing written.
-import { bindAll, expand, format, load, place, renderProof, resolveGlyph, space, type Diagnostic, type ProofGlyph } from "../src/core/index.ts";
+import { bindAll, buildFont, format, load, renderProof, resolveGlyph, type Diagnostic, type ProofGlyph } from "../src/core/index.ts";
 import { NodeWorkspace, readDocumentsOrExit, readSchema } from "./node-workspace.ts";
 
 const args = process.argv.slice(2);
@@ -44,19 +44,11 @@ if (problems.length === 0) {
     const fontDoc = b.docs[`Font/${font}`]!;
     const dir = explicitOut ? args[1]!.replace(/[\\/]+$/, "") : ws.layout.proofDir(font);
     const stack: string[] = [];
+    const bf = buildFont(b);
+    for (const d of bf.diagnostics) if (d.severity === "error") problems.push(format(d));
     for (const m of fontDoc.spec.masters as { name: string }[]) {
       const where = `${fontDoc.file}: font ${font}, master ${m.name}`;
-      const glyphs: ProofGlyph[] = [];
-      for (const g of fontDoc.spec.glyphs as string[]) {
-        const p = place(b, g, m.name);
-        const e = p.skeleton ? expand(p.skeleton) : undefined;
-        for (const d of [...p.diagnostics, ...(e?.diagnostics ?? [])]) if (d.severity === "error") problems.push(format(d));
-        if (!e?.outline) continue;
-        const sp = space(b, e.outline);
-        for (const d of sp.diagnostics) if (d.severity === "error") problems.push(format(d));
-        if (!sp.spaced) continue;
-        glyphs.push({ name: g, advance: sp.spaced.advance, outline: sp.spaced });
-      }
+      const glyphs: ProofGlyph[] = (bf.built?.masters.find((x) => x.name === m.name)?.glyphs ?? []).map((s) => ({ name: s.glyph, advance: s.advance, outline: s }));
       const first = fontDoc.spec.glyphs[0] as string;
       const r = resolveGlyph(b, first, m.name);
       for (const d of r.diagnostics) if (d.severity === "error") problems.push(format(d));

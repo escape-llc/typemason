@@ -16,6 +16,8 @@ export { explain } from "./explain.ts";
 export { expand } from "./expand.ts";
 export { place } from "./place.ts";
 export { space } from "./space.ts";
+export { buildFont } from "./build.ts";
+export { exportFont, type OutFile } from "./export.ts";
 export { renderProof, type ProofInput, type ProofGlyph, type ProofGuides } from "./proof.ts";
 
 /** Merge and evaluate one glyph in one master. */

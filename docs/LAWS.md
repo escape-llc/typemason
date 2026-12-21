@@ -76,6 +76,16 @@ Started 2026-12-20 from SPEC.md, AGENTS.md and the contracts of issues #11 and #
 | P17 | space | Rounding happens once, half up, from unrounded values (the advance from the unrounded sum); -0 is written as 0 | SPEC §8; issue #48 | `space.test.ts` | |
 | P18 | space | Structure (contour ids, point counts, segment types) is untouched | SPEC §8; AGENTS rule 5; issue #48 | `space.test.ts` | |
 
+## Export (`build.ts`, `export.ts`; SPEC §9; issue #55)
+
+| ID | Object | Law | Source outside the code | Coverage | Backlog |
+|---|---|---|---|---|---|
+| E01 | export | Segment types map exactly: line gives one `line` point; curve gives `offcurve`, `offcurve`, `curve`; the last on-curve point is the contour start and is written once; no `smooth` | UFO 3 glif format 2; issue #55 item 5 and ruling 3, 4 | `export.test.ts` (E-glif 5) | |
+| E02 | export | Contour order and point order are exactly the model's; overlapping contours stay separate | AGENTS rule 5; SPEC §9; issue #55 item 7 | `export.test.ts` (E-glif 5, E-overlap 7) | |
+| E03 | export | Glif file names follow UFO 3 `userNameToFileName` (`A` to `A_.glif`, `.notdef` to `_notdef.glif`, `con` to `_con.glif`); names that collide (ignoring case) are an error on the Font naming both | UFO 3 specification; issue #55 ruling 6, 12 | `export.test.ts` (E-name 5, E-err 8) | |
+| E04 | export | The same input gives byte-identical files: sorted paths, sorted plist keys, fixed indentation, `\n`, one trailing newline, no BOM | AGENTS rule 8; issue #55 item 2 and ruling 1, 2 | `export.test.ts` (E-out 2) | |
+| E05 | export | Every master of a Font has the same contours, point types and glif files in the same order | AGENTS rule 5; F01 | `export.test.ts` (the sample foundry test) | |
+
 ## Fonts as a whole
 
 | ID | Object | Law | Source outside the code | Coverage | Backlog |
