@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=../schema/typemason.v1alpha1.schema.yaml
+apiVersion: typemason/v1alpha1
+kind: Glyph
+metadata: { name: six, labels: { case: digit, form: round } }
+spec:
+  unicodes: [U+0036]
+  params: { width: 1.0 * x_height, bowl_h: 0.62 * cap_height }
+  use:
+    - { id: ring, part: ring, with: { width: width, height: bowl_h }, at: [0, 0 - overshoot] }
+    - id: stroke
+      part: spline
+      with:
+        knots:
+          - { name: from_ring, at: [stem / 2, 0.3 * cap_height], dir: 90, width: stem }
+          - { name: rise, at: [0.17 * width + stem / 2, 0.76 * cap_height], dir: 65, width: 0.85 * stem }
+          - { name: crown, at: [0.58 * width, cap_height + overshoot - hairline / 2], dir: 0, width: hairline }
+          - { name: tip, at: [0.92 * width, 0.9 * cap_height], dir: 300, width: hairline }
+  spacing: { left: round, right: round }

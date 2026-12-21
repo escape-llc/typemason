@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=../schema/typemason.v1alpha1.schema.yaml
+apiVersion: typemason/v1alpha1
+kind: Glyph
+metadata: { name: U, labels: { case: upper, form: arched } }
+spec:
+  unicodes: [U+0055]
+  params: { width: 1.14 * x_height }
+  use:
+    - id: bowl
+      part: spline
+      with:
+        knots:
+          - { name: top_left, at: [stem / 2, cap_height], dir: 270, width: stem }
+          - { name: left, at: [stem / 2, 0.34 * cap_height], dir: 270, width: stem }
+          - { name: base, at: [0.5 * width, hairline / 2 - overshoot], dir: 0, width: hairline }
+          - { name: right, at: [width - stem / 2, 0.34 * cap_height], dir: 90, width: stem }
+          - { name: top_right, at: [width - stem / 2, cap_height], dir: 90, width: stem }
+  spacing: { left: straight, right: straight }

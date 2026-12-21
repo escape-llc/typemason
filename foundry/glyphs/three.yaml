@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=../schema/typemason.v1alpha1.schema.yaml
+apiVersion: typemason/v1alpha1
+kind: Glyph
+metadata: { name: three, labels: { case: digit, form: bar } }
+spec:
+  unicodes: [U+0033]
+  params:
+    wt: 0.9 * stem
+    span: (cap_height + 2 * overshoot - wt) / 2
+    r2: 0.55 * span
+    r1: span - r2
+    cx: 0.866 * r2 + wt / 2 + 0.03 * x_height
+    cy1: cap_height + overshoot - wt / 2 - r1
+    cy2: wt / 2 - overshoot + r2
+  # Two bowls, the upper smaller than the lower, meeting at a point on the left of the middle.
+  use:
+    - { id: upper, part: arc, with: { radius: r1, start: 150, sweep: 0 - 240, weight: wt }, at: [cx, cy1] }
+    - { id: lower, part: arc, with: { radius: r2, start: 90, sweep: 0 - 240, weight: wt }, at: [cx, cy2] }
+  spacing: { left: open, right: round }

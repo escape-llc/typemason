@@ -95,3 +95,6 @@ Scope note: the owner asked for no UI and no packaging work, so M5 (Bun packagin
 - `src/core/settings.ts`: zod schema, `Settings`, `defaultSettings`, `parseSettings(text, path)` (strict, all problems reported, dotted paths). `Layout.settingsFile` and `Workspace.readSettings()` on `MemoryWorkspace` and `NodeWorkspace`. `tools/settings-backend.ts`: `backendCommand(...)` builds the fontc or fontmake argv. New dependency: `zod`. SPEC section 14 has the rules. The compile tool that uses it is separate.
 ### Parts arc and hook (issue #45, done)
 - oundry/parts/arcs.yaml: rc (circular arc, 5 knots, its own exact-circle tension from sweep; sweep 0 or beyond 360 is an error) and hook (stem turning into a curved foot). YAML only, no schema or engine change. Tests: src/core/arcs.test.ts.
+
+### Glyphs batch C (issue #45, done)
+- Font `arcs` (`foundry/fonts/arcs.yaml`): C G S U f t j J ? ( ) { } 2 3 5 6 9 & @ ~, built with the `arc` and `hook` Parts, splines and rings. F01 test: `src/core/arcs-font.test.ts`. Weak spots in bold-condensed: 2, 5, & and @ have small kinks or tight counters; 3 and the braces and parentheses do not condense (fixed-radius arcs). No schema or Part change.
