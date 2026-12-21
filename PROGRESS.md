@@ -62,6 +62,10 @@ Scope note: the owner asked for no UI and no packaging work, so M5 (Bun packagin
 - Fill is `nonzero`, not `evenodd`: with evenodd the crossing strokes of H and a showed white holes at their overlaps (seen in the rendered proof). Counters still show as holes because expand winds them opposite.
 - Tests: `src/core/proof.test.ts` (17) and `tools/proof.test.ts` (4), written first by an independent author. Laws F01 and F02 are covered. No schema change.
 
+### M3a: space (issue #48, done)
+- New `src/core/space.ts`: `space(bound, outline) -> { spaced?, diagnostics }`. Shifts the outline to its left sidebearing using the true curve extremes, sets the advance (or keeps an `advance` glyph where it is), rounds once half up, evaluates anchors. Tests: `src/core/space.test.ts` (25 tests, independent author). Laws P14-P18. Port-based anchors are an error for now (issue #52).
+- The proof (`tools/proof.ts`, `renderProof`) now draws each glyph at its real advance (`ProofInput.gap`, 0 from the tool; omitted keeps the 0.1 em bounding-box layout).
+
 ### M2c: expand and Part fixes (issue #33, done)
 - New `src/core/expand.ts`: `expand(skeleton) -> { outline?, diagnostics }`. Open strokes (2n segments, square or flat cut), rings (outer ccw, counter cw), shapes; handle rule per SPEC section 6; all errors reported with doc, path and span. `Stroke` gained `geometry: "line" | "curve"` (segment type follows it, not tension) and `source?`; `Shape` gained `source?`. Laws P05-P10 and P12 are covered by `src/core/expand.test.ts` (55 tests, written first by an independent author); P11 and P13 wait for `place` (M2b).
 - Part fixes: `terminal` and `spur` point lists reversed to counterclockwise; `crossbar.start` dir 180 to 0 (a port `dir` is the stroke's heading); `arm.rise` has no default. Serif, tittle, ear, finial and link ports were checked against the same rule and need no change. SPEC sections 2, 5, 6, 13 and `docs/LAWS.md` (P09-P13) updated.

@@ -6,7 +6,9 @@ import type { Outline } from "./contracts.ts";
 
 export interface ProofGuides { xHeight: number; capHeight: number; ascender: number; descender: number; overshoot: number }
 export interface ProofGlyph { name: string; advance: number; outline: Outline }
-export interface ProofInput { master: string; upm: number; guides: ProofGuides; glyphs: ProofGlyph[] }
+export interface ProofInput { master: string; upm: number; guides: ProofGuides; glyphs: ProofGlyph[];
+  /** Space between one glyph's advance and the next origin. When given, glyphs sit at their advance (origin to origin = advance + gap). When absent, glyphs are laid out by bounding box, 0.1 em apart. */
+  gap?: number }
 
 /** Round to 3 decimals, never write -0. */
 const n = (x: number): string => { const r = Math.round(x * 1000) / 1000; return r === 0 ? "0" : String(r); };
@@ -19,17 +21,19 @@ const pointsOf = (o: Outline): (readonly [number, number])[] =>
 export function renderProof(input: ProofInput): string {
   const { master, upm, guides: g } = input;
   const drawn = input.glyphs.filter((x) => x.outline.contours.length > 0); // no contours: no path, no marks
-  const gap = 0.1 * upm, pad = 0.03 * upm, labelW = 0.3 * upm, font = 0.024 * upm, stroke = 0.002 * upm;
+  const byAdvance = input.gap !== undefined;
+  const gap = input.gap ?? 0.1 * upm, pad = 0.03 * upm, labelW = 0.3 * upm, font = 0.024 * upm, stroke = 0.002 * upm;
 
   // Horizontal layout: origins left to right so that bounding boxes are `gap` apart.
   const placed: { glyph: ProofGlyph; ox: number; minX: number; maxX: number }[] = [];
-  let right = 0, rowRight = pad + labelW;
+  let right = 0, nextOrigin = 0, rowRight = pad + labelW;
   let minY = Math.min(g.descender, -g.overshoot), maxY = Math.max(g.ascender, g.capHeight, g.xHeight + g.overshoot);
   drawn.forEach((glyph, i) => {
     const pts = pointsOf(glyph.outline);
     const minX = Math.min(...pts.map((p) => p[0])), maxX = Math.max(...pts.map((p) => p[0]));
     minY = Math.min(minY, ...pts.map((p) => p[1])); maxY = Math.max(maxY, ...pts.map((p) => p[1]));
-    const ox = i === 0 ? pad + labelW - Math.min(0, minX) : right + gap - minX;
+    const ox = i === 0 ? pad + labelW - Math.min(0, minX) : byAdvance ? nextOrigin : right + gap - minX;
+    nextOrigin = ox + glyph.advance + gap;
     placed.push({ glyph, ox, minX, maxX });
     right = ox + maxX;
     rowRight = Math.max(rowRight, ox + maxX, ox + glyph.advance);
