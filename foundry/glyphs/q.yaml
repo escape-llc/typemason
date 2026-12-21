@@ -1,0 +1,11 @@
+﻿# yaml-language-server: $schema=../schema/typemason.v1alpha1.schema.yaml
+apiVersion: typemason/v1alpha1
+kind: Glyph
+metadata: { name: q, labels: { case: lower, form: round } }
+spec:
+  unicodes: [U+0071]
+  params: { width: 1.0 * x_height }
+  use:
+    - { id: stem, part: descender, at: [width - stem, 0] }
+    - { id: bowl, part: ring, with: { width: width }, at: [0, 0 - overshoot] }
+  spacing: { left: round, right: straight }

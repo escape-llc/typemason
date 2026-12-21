@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=../schema/typemason.v1alpha1.schema.yaml
+apiVersion: typemason/v1alpha1
+kind: Glyph
+metadata: { name: r, labels: { case: lower, form: arched } }
+spec:
+  unicodes: [U+0072]
+  params: { width: 0.62 * x_height, branch: join_thin * hairline }
+  use:
+    - { id: stem, part: stem }
+    - id: arm
+      part: spline
+      with:
+        knots:
+          - { name: spring, at: [stem - 0.6 * branch, 0.66 * x_height], dir: 58, width: branch }
+          - { name: crown, at: [0.64 * width, x_height + overshoot - hairline / 2], dir: 0, width: hairline }
+          - { name: tip, at: [width - 0.1 * stem, 0.8 * x_height], dir: 300, width: hairline }
+  spacing: { left: straight, right: open }
