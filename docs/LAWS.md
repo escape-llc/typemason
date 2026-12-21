@@ -102,6 +102,13 @@ Started 2026-12-20 from SPEC.md, AGENTS.md and the contracts of issues #11 and #
 | F05 | proof | A rendered proof exists and has been looked at after any geometry change | AGENTS rule 10 | none (a human step) | |
 | F06 | `inspectGlyph` | An instance's `pointCount` and `segmentTypes` are the same in every master; inspecting never changes what `buildFont` produces | AGENTS rule 5; SPEC §8.1 | law (`inspect.test.ts`, all four masters; buildFont byte comparison) | |
 
+## Jobs (`src/core/jobs.ts`, `tools/jobs.ts`; SPEC §14.1; issue #84)
+
+| ID | Object | Law | Source outside the code | Coverage | Backlog |
+|---|---|---|---|---|---|
+| J01 | job runner | Every job ends with exactly one `JobResult`, last. Event `seq` runs 0,1,2,... and `progress` stays in [0,1] and never decreases. A throwing handler, an unknown kind or a duplicate live id gives `ok:false`, never a rejection. `cancel` of a live job gives `cancelled:true`, `ok:false`; of an unknown or finished id gives false | SPEC §14.1; issue #84 contract | `src/core/jobs.test.ts` | |
+| J02 | Node jobs | `check`, `export` and `compile` report phases in order (check, export, build, proof), outputs as sorted workspace-relative paths of files that exist, and every failure as a diagnostic; a broken foundry stops after check. Results are plain JSON | SPEC §14.1; issue #84 contract | `tools/jobs.test.ts` | |
+
 ## Narration only (not laws)
 
 Behaviour a test pins because the code does it today, with no source outside the code. These catch regressions but never set a Coverage entry.

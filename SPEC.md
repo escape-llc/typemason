@@ -351,6 +351,17 @@ Rules:
 - The user's fonts are plain YAML in a folder they own. The app never hides them in a database.
 - **If M4 shows fontc cannot build our output correctly:** keep fontmake. Run it as a bundled Python process (Electron `utilityProcess` supervising Python, talking JSON lines over stdin/stdout, logs on stderr) and reconsider Electron instead of Tauri.
 
+### 14.1 Jobs
+
+A job is one request that the app, the CLI or any other caller sends to the engine and watches until it ends. The contract is pure (`src/core/jobs.ts`) and plain JSON, so the transport (Tauri commands, JSON lines, a CLI) is chosen later (M5/M6).
+
+- `JobRequest { id, kind, args }`; `JobEvent { id, seq, phase, message, progress? }`; `JobResult { id, ok, cancelled?, outputs, diagnostics }`. A result is told apart from an event by having `ok` (it has no `seq`).
+- `createJobRunner(handlers)` gives `run(req)`, an async stream of events then exactly one result, which is always last, and `cancel(id)`.
+- Events of one job have `seq` 0, 1, 2, ... with no gaps. `progress` is in [0, 1] and never goes down within a job. `outputs` are workspace-relative paths, sorted.
+- `ok` is false when the handler throws (the message is in the result), when any diagnostic is an error, when the kind is unknown (a message event names the kind and the known kinds), and when the job was cancelled (`cancelled: true`). Warnings alone keep `ok` true. Nothing rejects: a handler that throws never escapes the runner.
+- `cancel(id)` aborts the handler's `AbortSignal` and returns true; for an id that is unknown or already finished it returns false. A second job with the id of a live job is rejected with an `ok: false` result and the first is unharmed. An id may be reused once its job has finished. Jobs with different ids run independently.
+- Node handlers (`tools/jobs.ts`, `nodeJobHandlers(root)`): `check` (validate the workspace); `export` (check, then UFO and designspace into the build folder); `compile` (check, export, build with the settings back-end, then proofs; phases `check`, `export`, `build`, `proof` in that order). `export` and `compile` take optional `font`; `compile` also `backend`. A broken foundry stops after the check phase. Problems become diagnostics, never exceptions. Cancel is looked at between phases; a back-end process already running is not interrupted.
+
 ## 15. Rendering in the app
 
 | View | Technology |
