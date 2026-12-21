@@ -154,6 +154,15 @@ where `abs(sin dir)` < 1e-3 is an error. Outer contours run counterclockwise and
 including after a flip. Errors name the item's `source` (doc, path, span, text); with none they use
 `Skeleton/<glyph>` and the item id.
 
+**Proof.** `renderProof` (`src/core/proof.ts`, pure) draws one master as an SVG row of its glyphs, left to right with a 0.1 em gap
+between bounding boxes. Glyphs with no contours are skipped. Behind the outlines it draws, in a fixed order, overshoot bands
+(baseline and x-height), the guide lines baseline, x-height, cap height, ascender and descender (labelled at the left edge),
+and each glyph's origin tick and advance line. Guide values come from that master's merged tokens, never constants.
+Until M3 spaces glyphs, the advance is the outline's rightmost x. Fill is `nonzero`, so counters (wound opposite to outers)
+are holes and overlapping strokes merge. Numbers are rounded to 3 decimals; output is byte-identical for the same input.
+`tools/proof.ts [foundry-dir] [outdir]` (`npm run proof`) writes `<master>.svg`; the default outdir is
+`build/<font-name>/proof/` (the Font's `metadata.name`), and an explicit outdir gets the files directly inside it.
+
 ## 7. Filters
 
 Run in list order within each stage. A skeleton filter sees centerlines, so stem weight

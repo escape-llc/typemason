@@ -15,6 +15,7 @@ export { resolve, type Resolved } from "./resolve.ts";
 export { explain } from "./explain.ts";
 export { expand } from "./expand.ts";
 export { place } from "./place.ts";
+export { renderProof, type ProofInput, type ProofGlyph, type ProofGuides } from "./proof.ts";
 
 /** Merge and evaluate one glyph in one master. */
 export function resolveGlyph(bound: Bound, glyph: string, master: string):
