@@ -4,19 +4,26 @@ kind: Glyph
 metadata: { name: four, labels: { case: digit, form: straight } }
 spec:
   unicodes: [U+0034]
-  # The diagonal's flat top is stem / sin(angle) wide. `run` is solved so its right corner lands
-  # exactly on the stem's right edge: the top is one flat line with no spur.
+  # The diagonal is solved from its outer edges: the left edge runs from the bar's top-left corner to the flat top, and the
+  # top's right corner sits on the stem's right edge. With D the stem's right edge and dy the height above the bar's top, the
+  # lean angle t satisfies D*sin(t) - dy*cos(t) = stem, so sin and cos are written out (no inverse trig), then run and foot
+  # follow. The diagonal's lower end is trimmed flush to the bar's top edge, so its left point is the bar's corner.
   params:
     width: 1.1 * x_height
-    foot: 0.65 * stem
     bar_y: 0.3 * cap_height
     post: 0.66 * width
     rise: cap_height - bar_y
-    span: post + stem - foot
-    k: stem / (2 * rise)
-    run: (span - k * hypot(span, rise * sqrt(1 - k * k))) / (1 - k * k)
+    dy: cap_height - bar_y - hairline / 2
+    edge: post + stem
+    big: hypot(edge, dy)
+    a: stem / big
+    b: sqrt(1 - a * a)
+    s: a * (edge / big) + (dy / big) * b
+    c: (edge / big) * b - a * (dy / big)
+    run: rise * c / s
+    foot: stem / (2 * s) - hairline * c / (2 * s)
   use:
     - { id: post, part: stem, with: { height: cap_height }, at: [post, 0] }
     - { id: bar, part: crossbar, with: { length: width }, at: [0, bar_y] }
-    - { id: slant, part: diagonal, with: { run: run, rise: rise }, at: [foot, bar_y] }
+    - { id: slant, part: diagonal, with: { run: run, rise: rise }, at: [foot, bar_y], trim: [{ end: start, to: bar.left, reach: line }] }
   spacing: { left: open, right: straight }
