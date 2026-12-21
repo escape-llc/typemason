@@ -15,6 +15,7 @@ export { resolve, type Resolved } from "./resolve.ts";
 export { explain } from "./explain.ts";
 export { expand } from "./expand.ts";
 export { place } from "./place.ts";
+export { inspectGlyph, listCodepoints, type Inspected, type InspectedInstance, type CodepointEntry } from "./inspect.ts";
 export { space } from "./space.ts";
 export { buildFont } from "./build.ts";
 export { exportFont, type OutFile } from "./export.ts";

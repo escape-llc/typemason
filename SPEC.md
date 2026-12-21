@@ -232,6 +232,17 @@ Randomness depends only on `seed`, glyph name and point index, never on the mast
 - The outline shifts by dx = left sidebearing - minX (true extreme of the curves); advance = left + width + right, rounded from the unrounded sum. An `advance` glyph has no `spacing`.
 - A negative sidebearing is an error on the glyph (one per side). An empty outline with no `advance` is an error. Anchors are token and param expressions; an anchor that refers to a port of another instance (`id.port.x`) is an error for now (issue #52).
 
+### 8.1 Inspect (editor data)
+
+Two read-only functions give an editor the numbers the build already computes. They change no output.
+
+- `inspectGlyph(bound, glyph, master)` returns `{ instances, trims, attaches, diagnostics, bbox, advance, lsb, rsb, anchors }`. It works on a glyph with errors: it returns the instances that could be placed and expanded, with the diagnostics, and then `advance`, `lsb`, `rsb` are 0 and `anchors` is empty.
+  - `instances[]` in `use` order: `id`, `part` (the part finally drawn, after swaps), `kind`, `closed`, `params` (the instance's `with` values as numbers in font units), `knots` (`name?`, `at`, `dir`, `width`, and for curve strokes `handleIn` / `handleOut`, the handle points of the centre line by the section 6 rule), `ports` (every port in glyph coordinates, `dir` in [0, 360)), `outline` (its own contours), `bbox` (true extremes), `pointCount` (a line segment is 1 point, a curve 3) and `segmentTypes` (one list per contour).
+  - `trims[]`: one per applied side: `instance`, `end`, `side`, `target` (instance id, or `flat x` / `flat y`), `railFrom`, `railTo` (two points on the target rail; for a flat target, the moved point and the point one unit along the line), `from` (side point before) and `to` (after).
+  - `attaches[]`: one per attach entry: `instance`, `ownPort`, `targetInstance`, `targetPort`, `join`, and `transform { dx, dy, angle, scale? }`. The transform maps the part's own origin to (dx, dy) and turns it by `angle` degrees; `scale` appears only when two ports are attached (a similarity).
+  - Coordinates, boxes and `anchors` are as placed, before spacing and rounding, so they overlay each other. `advance`, `lsb` and `rsb` come from the spaced (rounded) outline: `lsb` is its left extreme, `rsb` is `advance` minus its right extreme.
+- `listCodepoints(bound, fontName)` returns one entry per codepoint the Font's glyphs list, in ascending order: `{ codepoint, char, class, glyph, status }`. `class` comes from the Unicode general category (`letter-upper`, `letter-lower`, `digit`, `punctuation`, `symbol`, `mark`, else `other`). `status` is `built`, `error` (the glyph has an error in some master) or `missing`; a `missing` entry (`glyph: ""`) is added for each printable ASCII codepoint U+0020 to U+007E that no glyph claims.
+
 ## 9. Export
 
 - UFO per master plus a designspace file. fontmake builds static fonts and the variable font.

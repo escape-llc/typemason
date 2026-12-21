@@ -37,6 +37,21 @@ interface Geo {
   tension: number;
   cut: "square" | "flat";
   ports: Map<string, Port>;
+  /** The instance's `with` values (numbers, font units), for inspection only. */
+  params?: Record<string, number>;
+  /** How the instance was attached, for inspection only. */
+  attaches?: AttachInfo[];
+}
+/** One attach entry as placed: the similarity p' = T + m * (p - P0) maps the part origin to (dx, dy). */
+export interface AttachInfo {
+  ownPort: string; targetInstance: string; targetPort: string; join: "butt" | "smooth";
+  transform: { dx: number; dy: number; angle: number; scale?: number };
+}
+/** What place knows about one placed instance beyond the Skeleton: part drawn, resolved `with` values, ports, attaches. */
+export interface PlacedInfo {
+  id: string; part: string; params: Record<string, number>;
+  ports: { name: string; at: Point; dir?: number; width?: number }[];
+  attaches: AttachInfo[];
 }
 interface KnotValue { name?: string; at: Point; dir: number; width: number }
 
@@ -76,17 +91,28 @@ const mapPoint = (p: Point, P0: Point, m: Point, T: Point): Point => {
 };
 
 export function place(bound: Bound, glyph: string, master: string): { skeleton?: Skeleton; diagnostics: Diagnostic[] } {
+  const r = placeDetailed(bound, glyph, master);
+  if (r.diagnostics.some((d) => d.severity === "error")) return { diagnostics: r.diagnostics };
+  return { skeleton: r.skeleton!, diagnostics: r.diagnostics };
+}
+
+/**
+ * place, keeping what it can: the Skeleton of the instances that were placed (even when others failed) and the
+ * per-instance facts (`info`). Same evaluation as `place`; `place` is this with the partial result dropped on error.
+ */
+export function placeDetailed(bound: Bound, glyph: string, master: string): { skeleton?: Skeleton; info: PlacedInfo[]; diagnostics: Diagnostic[] } {
+  const info: PlacedInfo[] = [];
   const b = assertBound(bound);
   const find = findIn(b);
   const mg = merge(b, glyph, master);
-  if (!mg.merged) return { diagnostics: mg.diagnostics };
+  if (!mg.merged) return { info, diagnostics: mg.diagnostics };
   const merged = mg.merged;
   const rs = resolve(b, merged);
   const diagnostics: Diagnostic[] = [...mg.diagnostics, ...rs.diagnostics];
-  if (!rs.values) return { diagnostics };
+  if (!rs.values) return { info, diagnostics };
   const values = rs.values;
   const gdoc = find("Glyph", merged.structure);
-  if (!gdoc) return { diagnostics: [...diagnostics, nowhere(`Glyph/${merged.structure}`, "the Bound has no such Glyph")] };
+  if (!gdoc) return { info, diagnostics: [...diagnostics, nowhere(`Glyph/${merged.structure}`, "the Bound has no such Glyph")] };
 
   const upm: Value = { v: b.upm, u: "length" };
   const placed = new Map<string, Map<string, Port>>();
@@ -127,6 +153,11 @@ export function place(bound: Bound, glyph: string, master: string): { skeleton?:
       const ports = new Map<string, Port>();
       for (const [n, p] of done.ports) ports.set(n, p);
       placed.set(u.id, ports);
+      info.push({
+        id: u.id, part: partName, params: done.params ?? {},
+        ports: [...ports].map(([name, p]) => ({ name, at: p.at, ...(p.dir !== undefined ? { dir: p.dir } : {}), ...(p.width !== undefined ? { width: p.width } : {}) })),
+        attaches: done.attaches ?? [],
+      });
     } catch (x) {
       failed.add(u.id);
       if (x instanceof Reported) return;
@@ -135,8 +166,7 @@ export function place(bound: Bound, glyph: string, master: string): { skeleton?:
     }
   });
 
-  if (diagnostics.some((d) => d.severity === "error")) return { diagnostics };
-  return { skeleton: { glyph: merged.glyph, master: merged.master, items }, diagnostics };
+  return { skeleton: { glyph: merged.glyph, master: merged.master, items }, info, diagnostics };
 }
 
 /** Evaluate one instance's Part with the arguments given by the glyph. Part coordinates, no flip yet. */
@@ -161,6 +191,8 @@ function build(part: Doc, u: any, withPath: string, gdoc: Doc, glyphGet: Get, to
       given.set(k, r);
     }
   }
+  const params: Record<string, number> = {};
+  for (const [k, v] of given) params[k] = v.v;
   // Part scope: the part's params (given, or defaults in part scope), then tokens.
   const stack: string[] = [];
   const partGet: Get = (name) => {
@@ -192,7 +224,7 @@ function build(part: Doc, u: any, withPath: string, gdoc: Doc, glyphGet: Get, to
     return t;
   };
 
-  const geo: Geo = { kind: "line", closed: false, knots: [], points: [], tension: 0, cut: "square", ports: new Map() };
+  const geo: Geo = { kind: "line", closed: false, knots: [], points: [], tension: 0, cut: "square", ports: new Map(), params };
   if (s.line) {
     const from = pair(s.line.from, "spec.line.from"), to = pair(s.line.to, "spec.line.to");
     const width = num(s.line.width, "spec.line.width");
@@ -311,6 +343,14 @@ function transform(geo: Geo, u: any, at: string, gdoc: Doc, glyphGet: Get, place
     P0 = p1.at; T = t1.at;
   }
   const out: Geo = { ...geo, knots: [], points: [], ports: new Map() };
+  if (u.at === undefined && attach.length > 0) {
+    const [dx, dy] = mapPoint([0, 0], P0, m, T);
+    const tf = { dx, dy, angle: reduce(angle), ...(attach.length === 2 ? { scale: Math.hypot(m[0], m[1]) } : {}) };
+    out.attaches = attach.map(([mine, ref]) => {
+      const [targetInstance = "", targetPort = ""] = ref.split(".");
+      return { ownPort: mine, targetInstance, targetPort, join: u.join === "smooth" ? "smooth" : "butt", transform: tf };
+    });
+  }
   out.knots = knots.map((k) => ({ ...(k.name !== undefined ? { name: k.name } : {}), at: mapPoint(k.at, P0, m, T), dir: reduce(k.dir + angle), width: k.width }));
   out.points = points.map((p) => mapPoint(p, P0, m, T));
   for (const [n, p] of ports) {

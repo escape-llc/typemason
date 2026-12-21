@@ -20,7 +20,7 @@ const dist = (a: Point, b: Point): number => Math.hypot(b[0] - a[0], b[1] - a[1]
 const unit = (dir: number): Point => [Math.cos(dir * DEG), Math.sin(dir * DEG)];
 
 /** One curve segment P -> Q with unit tangents tP, tQ (along travel). SPEC 6 handle rule. */
-function curve(P: Point, Q: Point, tP: Point, tQ: Point, tension: number): Segment {
+export function curve(P: Point, Q: Point, tP: Point, tQ: Point, tension: number): Segment {
   const d = dist(P, Q);
   if (d === 0) return { type: "curve", c1: P, c2: Q, to: Q };
   let h1 = d / 3, h2 = d / 3;
@@ -60,6 +60,15 @@ function flatten(p: Point, k: Stroke["knots"][number]): Point {
 type Moved = { right?: Point; left?: Point };
 type Trimmed = { start?: Moved; end?: Moved };
 
+/**
+ * One applied trim side, for inspection: the side point before and after, and the target rail (two points on it; for a
+ * flat target, the moved point and the point one unit along the flat line from it).
+ */
+export interface TrimRecord {
+  instance: string; end: "start" | "end"; side: "left" | "right"; target: string;
+  railFrom: Point; railTo: Point; from: Point; to: Point;
+}
+
 const RANGE_TOL = 1e-6;
 const trimmable = (i: Stroke | Shape): i is Stroke => i.kind === "stroke" && !i.closed && i.knots.length >= 2;
 const isLine = (i: Stroke | Shape): i is Stroke => i.kind === "stroke" && i.geometry === "line" && !i.closed && i.knots.length === 2;
@@ -69,7 +78,7 @@ const isLine = (i: Stroke | Shape): i is Stroke => i.kind === "stroke" && i.geom
  * stroke's travel) to where that rail meets the named side rail of the target. Rails come from the placed knots, never
  * from moved points, so the order of instances and of trims does not matter. Every problem is reported.
  */
-function applyTrims(sk: Skeleton, errors: Diagnostic[]): Map<string, Trimmed> {
+function applyTrims(sk: Skeleton, errors: Diagnostic[], records: TrimRecord[] = []): Map<string, Trimmed> {
   const result = new Map<string, Trimmed>();
   const byId = new Map<string, Stroke | Shape>();
   for (const it of sk.items) byId.set(it.id, it);
@@ -103,6 +112,7 @@ function applyTrims(sk: Skeleton, errors: Diagnostic[]): Map<string, Trimmed> {
       let hit: (sgn: 1 | -1) => Point;
       let inRange = (_p: Point): boolean => true;
       let rangeWhy = "";
+      let rail: Point[] = [];
       if (t.flat) {
         const i = t.flat.axis === "x" ? 0 : 1;
         if (Math.abs(u[i]) < PARALLEL) { fail(`this stroke runs along the ${t.flat.axis} = ${t.flat.at} line, so they never meet`); continue; }
@@ -118,6 +128,7 @@ function applyTrims(sk: Skeleton, errors: Diagnostic[]): Map<string, Trimmed> {
         const sign = t.side === "left" ? 1 : -1;
         const B1 = side(target.knots[0]!, sign), B2 = side(target.knots[1]!, sign);
         const len = (B2[0] - B1[0]) * v[0] + (B2[1] - B1[1]) * v[1];
+        rail = [B1, B2];
         hit = (sgn) => { const P = side(k, sgn); return add(P, mul(u, cross(sub(B1, P), v) / den)); };
         if (t.reach !== "line") {
           inRange = (p) => { const s = (p[0] - B1[0]) * v[0] + (p[1] - B1[1]) * v[1]; return s >= -RANGE_TOL && s <= len + RANGE_TOL; };
@@ -140,6 +151,12 @@ function applyTrims(sk: Skeleton, errors: Diagnostic[]): Map<string, Trimmed> {
         }
       }
       if (!ok) continue;
+      for (const [name, p] of [["right", right], ["left", left]] as const) {
+        if (!named.includes(name)) continue;
+        const flatRail: Point[] = t.flat ? [p, t.flat.axis === "x" ? [p[0], p[1] + 1] : [p[0] + 1, p[1]]] : [];
+        const [railFrom, railTo] = t.flat ? flatRail : rail;
+        records.push({ instance: item.id, end: t.end, side: name, target: t.flat ? `flat ${t.flat.axis}` : t.to, railFrom: railFrom!, railTo: railTo!, from: side(k, name === "left" ? 1 : -1), to: p });
+      }
       const entry = result.get(item.id) ?? {};
       const moved: Moved = entry[t.end] ?? {};
       if (named.includes("right")) moved.right = right;
@@ -238,9 +255,17 @@ function shapeContour(s: Shape, glyph: string, errors: Diagnostic[]): Contour | 
 
 /** Expand every item of a skeleton. Any error gives no outline; all errors are reported. */
 export function expand(skeleton: Skeleton): { outline?: Outline; diagnostics: Diagnostic[] } {
+  const { contours, diagnostics } = expandDetailed(skeleton);
+  if (diagnostics.some((d) => d.severity === "error")) return { diagnostics };
+  return { outline: { glyph: skeleton.glyph, master: skeleton.master, contours }, diagnostics };
+}
+
+/** expand, keeping what it can: the contours of the items that expanded, even when others failed, and the applied trims. */
+export function expandDetailed(skeleton: Skeleton): { contours: Contour[]; trims: TrimRecord[]; diagnostics: Diagnostic[] } {
   const diagnostics: Diagnostic[] = [];
   const contours: Contour[] = [];
-  const trims = applyTrims(skeleton, diagnostics);
+  const records: TrimRecord[] = [];
+  const trims = applyTrims(skeleton, diagnostics, records);
   for (const item of skeleton.items) {
     if (item.kind === "shape") {
       const c = shapeContour(item, skeleton.glyph, diagnostics);
@@ -253,6 +278,5 @@ export function expand(skeleton: Skeleton): { outline?: Outline; diagnostics: Di
       if (c) contours.push(c);
     }
   }
-  if (diagnostics.some((d) => d.severity === "error")) return { diagnostics };
-  return { outline: { glyph: skeleton.glyph, master: skeleton.master, contours }, diagnostics };
+  return { contours, trims: records, diagnostics };
 }
