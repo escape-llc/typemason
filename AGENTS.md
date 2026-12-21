@@ -25,7 +25,7 @@ Run both before saying any work is done. Never weaken or delete a test to make i
 | `src/core/expr.*` | Peggy grammar and evaluator  |
 | `src/core/contracts.ts` | Types passed between pipeline stages |
 | `tools/check.ts` | Validator: schema plus cross-document checks |
-| `docs/` | Proof images from the throwaway prototype |
+| `docs/` | Proof images from the throwaway prototype; `LAWS.md`, the register of laws |
 
 ## Rules
 
@@ -53,8 +53,8 @@ hand arithmetic), and be written by someone who has not seen the implementation.
 never edits those tests. Disputes are settled on proof, never "the code does this".
 
 Adapting it to this repo (the copy still names toolcrib things; this is the translation):
-- No Stryker, Playwright or `LAWS.md` yet. The issue is a GitHub issue (the contract is written in its body),
-  and the laws register is SPEC.md section 11.
+- No Stryker or Playwright yet. The issue is a GitHub issue (the contract is written in its body),
+  and the laws register is `docs/LAWS.md` (SPEC.md section 11 is its source for done-means).
 - Roles are subagents (arbiter, test author, implementer). Use them for new work as the policy says.
 - Mutation proofs (step 5) apply: break the code, confirm the tests fail, restore.
 - Record what a step produced as a comment on the issue; `PROGRESS.md` gets only what is done.
