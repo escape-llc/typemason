@@ -16,7 +16,7 @@ If the two disagree with the code, the code is wrong.
 - A document is identified by `kind` plus `metadata.name`. Filenames carry no meaning.
 - Parse as YAML 1.2. Quote any expression containing a comma when it sits inside `[ ]` or `{ }`.
 - The compiler never writes to source documents.
-- **The foundry** is the user's workspace folder, one subfolder per kind: `parts/`, `filters/`, `glyphs/`, `flavors/`, `fonts/`. Every operation takes the foundry folder (default `foundry`) and finds everything from there; no tool takes a list of files. A document's path is reported relative to the foundry (`parts/stem.yaml`). A missing subfolder counts as empty. The repository's own sample is `foundry/`; `schema/`, `fixtures/` and `src/` belong to the compiler, not the foundry.
+- **The foundry** is the user's workspace folder, one subfolder per kind: `parts/`, `filters/`, `glyphs/`, `flavors/`, `fonts/`. Every operation takes the foundry folder (default `foundry`) and finds everything from there; no tool takes a list of files. A document's path is reported relative to the foundry (`parts/stem.yaml`). A missing subfolder counts as empty. The repository's own sample is `foundry/`; `schema/`, `fixtures/` and `src/` belong to the compiler, not the foundry. A foundry may hold several Fonts; they share its glyph documents (a Font lists the glyphs it includes).
 - Reserved for later: `Kerning`, `Features`, `Proof`.
 
 ## 2. Pipeline
@@ -160,8 +160,12 @@ between bounding boxes. Glyphs with no contours are skipped. Behind the outlines
 and each glyph's origin tick and advance line. Guide values come from that master's merged tokens, never constants.
 Until M3 spaces glyphs, the advance is the outline's rightmost x. Fill is `nonzero`, so counters (wound opposite to outers)
 are holes and overlapping strokes merge. Numbers are rounded to 3 decimals; output is byte-identical for the same input.
-`tools/proof.ts [foundry-dir] [outdir]` (`npm run proof`) writes `<master>.svg`; the default outdir is
-`build/<font-name>/proof/` (the Font's `metadata.name`), and an explicit outdir gets the files directly inside it.
+`tools/proof.ts [foundry-dir] [outdir] [--font <name>]` (`npm run proof`) renders every Font in the foundry (or the
+one named). The standard output is the stacked page: `build/index.html` links every font, and `build/<font-name>/index.html`
+(the Font's `metadata.name`) stacks every master's proof one under another, in master order, each under a heading with the
+master's name and axis location. The per-master SVGs, `build/<font-name>/proof/<master>.svg`, are its supporting files. The last
+line printed is the path of `build/index.html`. Pages are deterministic (no timestamps). An explicit outdir is for one Font (the
+named one, else the first), gets `<master>.svg` directly inside it and no pages.
 
 ## 7. Filters
 

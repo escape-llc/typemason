@@ -20,7 +20,7 @@ Run both before saying any work is done. Never weaken or delete a test to make i
 | Path | Contents |
 |---|---|
 | `schema/` | JSON Schema for all document kinds, written in YAML |
-| `foundry/` | The sample foundry (the user's workspace): `parts/ filters/ glyphs/ flavors/ fonts/`, sources for the first ten glyphs |
+| `foundry/` | The sample foundry (the user's workspace): `parts/ filters/ glyphs/ flavors/ fonts/`, sources for two Fonts, `first-slice` and `straight` |
 | `fixtures/` | Expected values and must-fail cases. The compiler's acceptance tests |
 | `src/core/expr.*` | Peggy grammar and evaluator  |
 | `src/core/contracts.ts` | Types passed between pipeline stages |
