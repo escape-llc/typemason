@@ -42,8 +42,7 @@ Run both before saying any work is done. Never weaken or delete a test to make i
 
 ## Progress
 
-Keep `PROGRESS.md` current: milestone, what works, what doesn't, open questions.
-Start each session by reading it.
+Keep `PROGRESS.md` current with what is done. **Work still to do, open questions and decisions live in GitHub issues** (`gh issue list`), never in markdown files. Start each session by reading `PROGRESS.md` and the open issues.
 
 ## Standing policy: test-first by independent authors
 
@@ -54,11 +53,11 @@ hand arithmetic), and be written by someone who has not seen the implementation.
 never edits those tests. Disputes are settled on proof, never "the code does this".
 
 Adapting it to this repo (the copy still names toolcrib things; this is the translation):
-- No GitHub issues, PRs, Stryker, Playwright or `LAWS.md` yet. The "issue" is the milestone entry in
-  `PROGRESS.md`, the contract is the relevant SPEC.md section, and the laws register is SPEC.md section 11.
+- No Stryker, Playwright or `LAWS.md` yet. The issue is a GitHub issue (the contract is written in its body),
+  and the laws register is SPEC.md section 11.
 - Roles are subagents (arbiter, test author, implementer). Use them for new work as the policy says.
 - Mutation proofs (step 5) apply: break the code, confirm the tests fail, restore.
-- Record what a step produced in `PROGRESS.md`.
+- Record what a step produced as a comment on the issue; `PROGRESS.md` gets only what is done.
 
 ## Standing policy: contributor workflow
 
