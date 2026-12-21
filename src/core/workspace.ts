@@ -3,17 +3,18 @@
 // The only place the names of the foundry and build folders are spelled is `defaultLayout` below.
 // Pure: strings in, data out. The Node implementation is `tools/node-workspace.ts`.
 import type { SourceFile } from "./project.ts";
+import { defaultSettings, parseSettings, type SettingsResult } from "./settings.ts";
 
 /** Where things live under the workspace root. Paths are relative to the root and use `/`. */
-export type Layout = { foundryDir: string; buildDir: string; proofDir(font: string): string };
+export type Layout = { foundryDir: string; buildDir: string; settingsFile: string; proofDir(font: string): string };
 
 /** The subfolders of the foundry, one per kind of document, in the order documents are read. */
 export const DOCUMENT_DIRS = ["parts", "filters", "glyphs", "flavors", "fonts"] as const;
 
 /** A layout from the folder names given; an omitted name takes the default. The proof folder is derived. */
-export function makeLayout(o: { foundryDir?: string; buildDir?: string }): Layout {
-  const foundryDir = o.foundryDir ?? "foundry", buildDir = o.buildDir ?? "build";
-  return { foundryDir, buildDir, proofDir: (font) => `${buildDir}/${font}/proof` };
+export function makeLayout(o: { foundryDir?: string; buildDir?: string; settingsFile?: string }): Layout {
+  const foundryDir = o.foundryDir ?? "foundry", buildDir = o.buildDir ?? "build", settingsFile = o.settingsFile ?? "typemason.settings.json";
+  return { foundryDir, buildDir, settingsFile, proofDir: (font) => `${buildDir}/${font}/proof` };
 }
 
 export const defaultLayout: Layout = makeLayout({});
@@ -22,6 +23,8 @@ export interface Workspace {
   readonly layout: Layout;
   /** Every YAML document of the foundry, sorted by folder (parts, filters, glyphs, flavors, fonts) then name. Paths are relative to the foundry. */
   readDocuments(): Promise<SourceFile[]>;
+  /** The settings file at `layout.settingsFile`. An absent file gives `defaultSettings` and no diagnostics; callers must check `diagnostics`. */
+  readSettings(): Promise<SettingsResult>;
   /** Write a file at a path relative to the workspace root, creating folders. A path leaving the root is an error. */
   write(path: string, data: string | Uint8Array): Promise<void>;
 }
@@ -55,6 +58,11 @@ export class MemoryWorkspace implements Workspace {
         .map((k) => k.slice(dirPrefix.length)).sort(byName)
         .map((f) => ({ path: `${d}/${f}`, text: this.files[`${dirPrefix}${f}`]! }));
     });
+  }
+
+  async readSettings(): Promise<SettingsResult> {
+    const text = this.files[this.layout.settingsFile];
+    return text === undefined ? { settings: structuredClone(defaultSettings), diagnostics: [] } : parseSettings(text, this.layout.settingsFile);
   }
 
   async write(path: string, data: string | Uint8Array): Promise<void> {

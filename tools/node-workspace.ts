@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { parse } from "yaml";
 import type { SourceFile } from "../src/core/index.ts";
+import { defaultSettings, parseSettings, type SettingsResult } from "../src/core/settings.ts";
 import { DOCUMENT_DIRS, assertInsideRoot, byName, defaultLayout, isDocumentName, type Layout, type Workspace } from "../src/core/workspace.ts";
 
 export class NodeWorkspace implements Workspace {
@@ -26,6 +27,16 @@ export class NodeWorkspace implements Workspace {
       for (const f of names) out.push({ path: `${d}/${f}`, text: await readFile(join(dir, f), "utf8") });
     }
     return out;
+  }
+
+  async readSettings(): Promise<SettingsResult> {
+    const rel = this.layout.settingsFile;
+    let text: string;
+    try { text = await readFile(this.locate(rel), "utf8"); } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === "ENOENT") return { settings: structuredClone(defaultSettings), diagnostics: [] };
+      throw e;
+    }
+    return parseSettings(text, rel);
   }
 
   async write(path: string, data: string | Uint8Array): Promise<void> {

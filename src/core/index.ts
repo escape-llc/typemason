@@ -29,3 +29,4 @@ export function resolveGlyph(bound: Bound, glyph: string, master: string):
   const r = resolve(b, m.merged);
   return { merged: m.merged, values: r.values, diagnostics: [...m.diagnostics, ...r.diagnostics] };
 }
+export { parseSettings, defaultSettings, type Settings, type SettingsResult } from "./settings.ts";
