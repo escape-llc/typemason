@@ -123,7 +123,7 @@ export function place(bound: Bound, glyph: string, master: string): { skeleton?:
       if (!part) throw new ExprError(`${u.id}: no Part "${partName}"`);
       const geo = build(part, u, `${at}.with`, gdoc, glyphGet, values.tokens, upm);
       const done = transform(geo, u, at, gdoc, glyphGet, placed, failed);
-      items.push(emit(u.id, done, source, u.trim));
+      items.push(emit(u.id, done, source, u.trim, gdoc, `${at}.trim`, glyphGet));
       const ports = new Map<string, Port>();
       for (const [n, p] of done.ports) ports.set(n, p);
       placed.set(u.id, ports);
@@ -323,12 +323,19 @@ function transform(geo: Geo, u: any, at: string, gdoc: Doc, glyphGet: Get, place
 
 }
 
-function emit(id: string, geo: Geo, source: Source, trims: unknown): Stroke | Shape {
+function emit(id: string, geo: Geo, source: Source, trims: unknown, gdoc: Doc, trimPath: string, get: Get): Stroke | Shape {
   // Targets and geometry are checked in expand, where every placed item and the master are known.
+  // A flat target (to: { x|y: length }) is evaluated here, in glyph scope, for this master.
   const trim = Array.isArray(trims) && trims.length
-    ? trims.map((t: any): Trim => {
+    ? trims.map((t: any, i: number): Trim => {
+      const reach = t.reach === "line" || t.reach === "segment" ? { reach: t.reach as "line" | "segment" } : {};
+      if (t.to !== null && typeof t.to === "object") {
+        const axis = "x" in t.to ? "x" : "y";
+        const at = evalAt(gdoc, t.to[axis], `${trimPath}[${i}].to.${axis}`, get);
+        return { end: t.end, to: "", side: "left", ...reach, flat: { axis, at } };
+      }
       const [to = "", side = ""] = String(t.to).split(".");
-      return { end: t.end, to, side: side as "left" | "right" };
+      return { end: t.end, to, side: side as "left" | "right", ...reach };
     })
     : undefined;
   if (geo.kind === "shape") return { kind: "shape", id, points: geo.points, source, ...(trim ? { trim } : {}) };

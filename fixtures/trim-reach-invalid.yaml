@@ -1,0 +1,17 @@
+# Must-fail cases for the trim keys added in stage 1b: `reach` and flat `x` / `y` targets (issue #56). Same shape as trim-invalid.yaml:
+# each case edits one valid file; loading the workspace must fail with the given message.
+# Driven by src/core/trim-reach.test.ts. Every case edits the `right` instance of glyphs/v.yaml.
+# Geometry errors (parallel flat line, inversion, reach with a flat target, ...) need a built glyph and are tested in the .test.ts file.
+# Messages are the schema validator's own: "must be equal to one of the allowed values" for an enum, "must NOT have additional
+# properties (key)" for a closed object; where the schema may phrase a combination error in more than one way (both x and y,
+# an empty or unknown-keyed `to` object) only the common prefix "must" is pinned, so these cases check that loading fails, not how.
+- { file: glyphs/v.yaml, replace: "with: { run: spread } }", by: "with: { run: spread }, trim: [{ end: end, to: left.right, reach: infinite }] }", message: must be equal to one of the allowed values }
+- { file: glyphs/v.yaml, replace: "with: { run: spread } }", by: "with: { run: spread }, trim: [{ end: end, to: left.right, reach: 1 }] }", message: must be equal to one of the allowed values }
+- { file: glyphs/v.yaml, replace: "with: { run: spread } }", by: "with: { run: spread }, trim: [{ end: end, to: left.right, reach: true }] }", message: must be equal to one of the allowed values }
+- { file: glyphs/v.yaml, replace: "with: { run: spread } }", by: "with: { run: spread }, trim: [{ end: end, to: { x: 10, y: 20 } }] }", message: must }
+- { file: glyphs/v.yaml, replace: "with: { run: spread } }", by: "with: { run: spread }, trim: [{ end: end, to: { z: 10 } }] }", message: must }
+- { file: glyphs/v.yaml, replace: "with: { run: spread } }", by: "with: { run: spread }, trim: [{ end: end, to: {} }] }", message: must }
+- { file: glyphs/v.yaml, replace: "with: { run: spread } }", by: "with: { run: spread }, trim: [{ end: end, to: { y: [1] } }] }", message: must }
+- { file: glyphs/v.yaml, replace: "with: { run: spread } }", by: "with: { run: spread }, trim: [{ end: end, to: left.right, y: 700 }] }", message: "must NOT have additional properties (y)" }
+- { file: glyphs/v.yaml, replace: "with: { run: spread } }", by: "with: { run: spread }, trim: [{ end: end, to: left.right, x: 700 }] }", message: "must NOT have additional properties (x)" }
+- { file: glyphs/v.yaml, replace: "with: { run: spread } }", by: "with: { run: spread }, trim: [{ end: end, y: 700 }] }", message: "must have required property 'to'" }
