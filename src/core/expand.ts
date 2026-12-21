@@ -56,8 +56,8 @@ function flatten(p: Point, k: Stroke["knots"][number]): Point {
   return [p[0] + t * Math.cos(k.dir * DEG), k.at[1]];
 }
 
-/** The two side points (right, left) of an end that a trim has moved. */
-type Moved = { right: Point; left: Point };
+/** The side points (right, left) of an end that trims have moved; a side no trim names is absent. */
+type Moved = { right?: Point; left?: Point };
 type Trimmed = { start?: Moved; end?: Moved };
 
 const RANGE_TOL = 1e-6;
@@ -74,14 +74,24 @@ function applyTrims(sk: Skeleton, errors: Diagnostic[]): Map<string, Trimmed> {
   for (const it of sk.items) byId.set(it.id, it);
   for (const item of sk.items) {
     if (!item.trim?.length) continue;
-    const seen = new Set<string>();
+    const seen = new Map<string, { sides: string; set: Set<"left" | "right"> }[]>();
     for (const t of item.trim) {
+      const sides = t.sides ?? "both";
+      const named: ("left" | "right")[] = sides === "both" ? ["left", "right"] : [sides];
       const goal = t.flat ? `the ${t.flat.axis} = ${t.flat.at} line` : `${t.to}.${t.side}`;
-      const head = `glyph ${sk.glyph}, instance ${item.id}, trim of the ${t.end} end to ${goal}, master ${sk.master}`;
+      const head = `glyph ${sk.glyph}, instance ${item.id}, trim of the ${t.end} end (sides: ${sides}) to ${goal}, master ${sk.master}`;
       const fail = (why: string) => errors.push({ severity: "error", ...where(item, sk.glyph), message: `${head}: ${why}` });
       if (!isLine(item)) { fail(`only a straight (line) stroke can be trimmed; curves, rings and shapes are stage 2`); continue; }
-      if (seen.has(t.end)) { fail(`the ${t.end} end is trimmed twice. Expected one trim per end`); continue; }
-      seen.add(t.end);
+      const earlier = seen.get(t.end) ?? [];
+      const clash = earlier.find((e) => named.some((n) => e.set.has(n)));
+      if (clash) {
+        const shared = named.filter((n) => clash.set.has(n));
+        const which = shared.length === 2 ? "both sides" : `the ${shared[0]} side`;
+        fail(`${which} of the ${t.end} end is trimmed twice (this entry: ${sides}; earlier entry: ${clash.sides}). Expected the sides of trims on one end not to overlap`);
+        continue;
+      }
+      earlier.push({ sides, set: new Set(named) });
+      seen.set(t.end, earlier);
       if (t.flat && t.reach !== undefined) { fail(`reach (${t.reach}) cannot be combined with a flat ${t.flat.axis} target, which is already an infinite line. Expected no reach key`); continue; }
       const u = unit(item.knots[0]!.dir);
       const k = t.end === "start" ? item.knots[0]! : item.knots[1]!;
@@ -115,6 +125,7 @@ function applyTrims(sk: Skeleton, errors: Diagnostic[]): Map<string, Trimmed> {
       const right = hit(-1), left = hit(1);
       let ok = true;
       for (const [name, p] of [["right", right], ["left", left]] as const) {
+        if (!named.includes(name)) continue;
         if (!inRange(p)) {
           fail(`the ${name} side of the end ${rangeWhy} (${p[0]}, ${p[1]}), outside that rail's own length. Expected a hit between its two ends`);
           ok = false;
@@ -127,7 +138,10 @@ function applyTrims(sk: Skeleton, errors: Diagnostic[]): Map<string, Trimmed> {
       }
       if (!ok) continue;
       const entry = result.get(item.id) ?? {};
-      entry[t.end] = { right, left };
+      const moved: Moved = entry[t.end] ?? {};
+      if (named.includes("right")) moved.right = right;
+      if (named.includes("left")) moved.left = left;
+      entry[t.end] = moved;
       result.set(item.id, entry);
     }
   }
@@ -144,7 +158,7 @@ function openStroke(s: Stroke, glyph: string, errors: Diagnostic[], trimmed: Tri
   let bad = false;
   if (s.cut === "flat") {
     for (const [label, k] of [["start", ks[0]!], ["end", ks[n - 1]!]] as const) {
-      if (trimmed[label]) continue;   // a trim replaces the cut of its end
+      if (trimmed[label]?.left && trimmed[label]?.right) continue;   // trims on both sides replace the cut of its end
       if (Math.abs(Math.sin(k.dir * DEG)) < HORIZONTAL) {
         bad = true;
         errors.push({
@@ -158,8 +172,10 @@ function openStroke(s: Stroke, glyph: string, errors: Diagnostic[], trimmed: Tri
   const flat = s.cut === "flat";
   const R = ks.map((k, i) => (flat && (i === 0 || i === n - 1) ? flatten(side(k, -1), k) : side(k, -1)));
   const L = ks.map((k, i) => (flat && (i === 0 || i === n - 1) ? flatten(side(k, 1), k) : side(k, 1)));
-  if (trimmed.start) { R[0] = trimmed.start.right; L[0] = trimmed.start.left; }
-  if (trimmed.end) { R[n - 1] = trimmed.end.right; L[n - 1] = trimmed.end.left; }
+  if (trimmed.start?.right) R[0] = trimmed.start.right;
+  if (trimmed.start?.left) L[0] = trimmed.start.left;
+  if (trimmed.end?.right) R[n - 1] = trimmed.end.right;
+  if (trimmed.end?.left) L[n - 1] = trimmed.end.left;
   const segs: Segment[] = [];
   const isCurve = s.geometry === "curve";
   const seg = (P: Point, Q: Point, tP: Point, tQ: Point): Segment =>

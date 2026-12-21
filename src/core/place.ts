@@ -328,7 +328,10 @@ function emit(id: string, geo: Geo, source: Source, trims: unknown, gdoc: Doc, t
   // A flat target (to: { x|y: length }) is evaluated here, in glyph scope, for this master.
   const trim = Array.isArray(trims) && trims.length
     ? trims.map((t: any, i: number): Trim => {
-      const reach = t.reach === "line" || t.reach === "segment" ? { reach: t.reach as "line" | "segment" } : {};
+      const reach = {
+        ...(t.reach === "line" || t.reach === "segment" ? { reach: t.reach as "line" | "segment" } : {}),
+        ...(t.sides === "both" || t.sides === "left" || t.sides === "right" ? { sides: t.sides as "both" | "left" | "right" } : {}),
+      };
       if (t.to !== null && typeof t.to === "object") {
         const axis = "x" in t.to ? "x" : "y";
         const at = evalAt(gdoc, t.to[axis], `${trimPath}[${i}].to.${axis}`, get);

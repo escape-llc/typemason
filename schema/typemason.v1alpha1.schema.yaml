@@ -225,6 +225,9 @@ definitions:
                 additionalProperties: false
                 properties:
                   end: { enum: [ start, end ] }
+                  sides:
+                    description: "both (default): both side points of the end move. left or right (of the stroke's own travel): only that side point moves. One end may carry a left and a right entry."
+                    enum: [ both, left, right ]
                   reach:
                     description: "segment (default): the hit must lie in the target's own rail segment. line: the target rail is an infinite line. Not allowed with a flat x or y target."
                     enum: [ segment, line ]

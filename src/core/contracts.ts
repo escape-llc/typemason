@@ -48,6 +48,7 @@ export interface Trim {
   end: "start" | "end";
   to: string;                          // target instance id; "" for a flat target
   side: "left" | "right";
+  sides?: "both" | "left" | "right";   // which side point of the end moves; undefined means both
   reach?: "segment" | "line";          // as written; undefined means the default (segment)
   flat?: { axis: "x" | "y"; at: number }; // a flat target: the line x = at or y = at, evaluated for this master
 }
