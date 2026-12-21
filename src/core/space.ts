@@ -15,7 +15,7 @@ import { ExprError, type Value, evalTyped } from "./units.ts";
 const round = (x: number): number => { const r = Math.floor(x + 0.5); return r === 0 ? 0 : r; };
 
 /** Values of t in (0, 1) where the x of the cubic a, b, c, d has zero slope. */
-function criticalTs(a: number, b: number, c: number, d: number): number[] {
+export function criticalTs(a: number, b: number, c: number, d: number): number[] {
   // x'(t) / 3 = A t^2 + B t + C
   const A = -a + 3 * b - 3 * c + d, B = 2 * (a - 2 * b + c), C = b - a;
   const ts: number[] = [];
@@ -50,15 +50,21 @@ function extent(o: Outline): { min: number; max: number } {
 }
 
 export function space(bound: Bound, outline: Outline): { spaced?: Spaced; diagnostics: Diagnostic[] } {
+  const r = spaceDetailed(bound, outline);
+  return { ...(r.spaced ? { spaced: r.spaced } : {}), diagnostics: r.diagnostics };
+}
+
+/** space, also giving the shift dx and the anchors before that shift and before rounding (for inspection only). */
+export function spaceDetailed(bound: Bound, outline: Outline): { spaced?: Spaced; dx: number; rawAnchors: Record<string, Point>; diagnostics: Diagnostic[] } {
   const b = assertBound(bound);
   const mg = merge(b, outline.glyph, outline.master);
-  if (!mg.merged) return { diagnostics: mg.diagnostics };
+  if (!mg.merged) return { dx: 0, rawAnchors: {}, diagnostics: mg.diagnostics };
   const rs = resolve(b, mg.merged);
   const diagnostics: Diagnostic[] = [...mg.diagnostics, ...rs.diagnostics];
-  if (!rs.values) return { diagnostics };
+  if (!rs.values) return { dx: 0, rawAnchors: {}, diagnostics };
   const values = rs.values;
   const gdoc = b.docs[`Glyph/${mg.merged.structure}`];
-  if (!gdoc) return { diagnostics: [...diagnostics, nowhere(`Glyph/${mg.merged.structure}`, "the Bound has no such Glyph")] };
+  if (!gdoc) return { dx: 0, rawAnchors: {}, diagnostics: [...diagnostics, nowhere(`Glyph/${mg.merged.structure}`, "the Bound has no such Glyph")] };
   const name = outline.glyph;
   const fail = (path: string, message: string) => diagnostics.push(error(src(gdoc, path), message));
 
@@ -116,7 +122,7 @@ export function space(bound: Bound, outline: Outline): { spaced?: Spaced; diagno
     }
   }
 
-  if (diagnostics.some((d) => d.severity === "error") || advance === undefined) return { diagnostics };
+  if (diagnostics.some((d) => d.severity === "error") || advance === undefined) return { dx, rawAnchors: anchors, diagnostics };
 
   const mv = (p: Point): Point => [round(p[0] + dx), round(p[1])];
   const contours = outline.contours.map((c) => ({
@@ -128,5 +134,5 @@ export function space(bound: Bound, outline: Outline): { spaced?: Spaced; diagno
   }));
   const out: Record<string, Point> = {};
   for (const [k, p] of Object.entries(anchors)) out[k] = mv(p);
-  return { spaced: { glyph: outline.glyph, master: outline.master, contours, advance: round(advance), anchors: out }, diagnostics };
+  return { dx, rawAnchors: anchors, spaced: { glyph: outline.glyph, master: outline.master, contours, advance: round(advance), anchors: out }, diagnostics };
 }

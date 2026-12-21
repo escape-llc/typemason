@@ -1,0 +1,193 @@
+// Inspect (SPEC section 8.1): the numbers an editor needs, read from the same stages the build runs.
+// inspectGlyph gives, for one glyph in one master, every instance's knots, handles, ports, resolved parameters, attach
+// transforms, trims, outline, box and point counts, plus the glyph's box, advance, sidebearings and anchors.
+// listCodepoints lists the codepoints a Font's glyphs claim, with a character class and a build status.
+// Nothing here changes what the build produces: it calls place and expand (in their detailed forms) and space.
+// Coordinates (instances, bbox, anchors) are glyph coordinates as placed, before spacing and rounding, so they overlay each other;
+// advance, lsb and rsb come from the spaced (rounded) outline.
+// Pure: no Node or DOM APIs.
+import type { Contour, Diagnostic, Outline, Point, Stroke } from "./contracts.ts";
+import { type Bound, assertBound } from "./bound.ts";
+import { type TrimRecord, curve, expandDetailed } from "./expand.ts";
+import { type AttachInfo, placeDetailed } from "./place.ts";
+import { criticalTs, spaceDetailed } from "./space.ts";
+
+const DEG = Math.PI / 180;
+
+export interface Box { minX: number; minY: number; maxX: number; maxY: number }
+export interface InspectedKnot { name?: string; at: Point; dir: number; width: number; handleIn?: Point; handleOut?: Point }
+export interface InspectedPort { name: string; at: Point; dir?: number; width?: number }
+export interface InspectedInstance {
+  id: string; part: string; kind: "stroke" | "shape"; closed: boolean;
+  params: Record<string, number>;
+  knots: InspectedKnot[];
+  ports: InspectedPort[];
+  outline: Contour[];
+  bbox: Box;
+  /** Points in the UFO sense: a line segment is 1, a curve segment 3 (the closing point is the contour start, not counted twice). */
+  pointCount: number;
+  /** One list per contour of the instance, one "line" or "curve" per segment. */
+  segmentTypes: ("line" | "curve")[][];
+}
+export type InspectedTrim = TrimRecord;
+export interface InspectedAttach extends AttachInfo { instance: string }
+export interface Inspected {
+  instances: InspectedInstance[];
+  trims: InspectedTrim[];
+  attaches: InspectedAttach[];
+  diagnostics: Diagnostic[];
+  bbox: Box;
+  advance: number;
+  lsb: number;
+  rsb: number;
+  anchors: Record<string, Point>;
+}
+
+const EMPTY: Box = { minX: 0, minY: 0, maxX: 0, maxY: 0 };
+
+/** The true box of some contours: end points and the interior extremes of every cubic, never control points. */
+function boxOf(contours: Contour[]): Box {
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  const take = (p: Point) => {
+    if (p[0] < minX) minX = p[0];
+    if (p[0] > maxX) maxX = p[0];
+    if (p[1] < minY) minY = p[1];
+    if (p[1] > maxY) maxY = p[1];
+  };
+  const at = (a: number, b: number, c: number, d: number, t: number) => { const m = 1 - t; return m * m * m * a + 3 * m * m * t * b + 3 * m * t * t * c + t * t * t * d; };
+  for (const c of contours) {
+    let p: Point = c.start;
+    take(p);
+    for (const s of c.segments) {
+      take(s.to);
+      if (s.type === "curve") {
+        const ts = [...criticalTs(p[0], s.c1[0], s.c2[0], s.to[0]), ...criticalTs(p[1], s.c1[1], s.c2[1], s.to[1])];
+        for (const t of ts) take([at(p[0], s.c1[0], s.c2[0], s.to[0], t), at(p[1], s.c1[1], s.c2[1], s.to[1], t)]);
+      }
+      p = s.to;
+    }
+  }
+  return minX === Infinity ? { ...EMPTY } : { minX, minY, maxX, maxY };
+}
+const union = (boxes: Box[]): Box => boxes.length === 0 ? { ...EMPTY } : {
+  minX: Math.min(...boxes.map((b) => b.minX)), minY: Math.min(...boxes.map((b) => b.minY)),
+  maxX: Math.max(...boxes.map((b) => b.maxX)), maxY: Math.max(...boxes.map((b) => b.maxY)),
+};
+
+/** Knots of a stroke with the handle points of the centre line: the curve rule of SPEC section 6 applied to the knots themselves. */
+function knotsWithHandles(s: Stroke): InspectedKnot[] {
+  const ks = s.knots;
+  const out: InspectedKnot[] = ks.map((k) => ({ ...(k.name !== undefined ? { name: k.name } : {}), at: k.at, dir: k.dir, width: k.width }));
+  if (s.geometry !== "curve") return out;
+  const unit = (d: number): Point => [Math.cos(d * DEG), Math.sin(d * DEG)];
+  const last = s.closed ? ks.length : ks.length - 1;
+  for (let i = 0; i < last; i++) {
+    const j = (i + 1) % ks.length;
+    const seg = curve(ks[i]!.at, ks[j]!.at, unit(ks[i]!.dir), unit(ks[j]!.dir), s.tension);
+    if (seg.type !== "curve") continue;
+    out[i]!.handleOut = seg.c1;
+    out[j]!.handleIn = seg.c2;
+  }
+  return out;
+}
+
+/**
+ * Everything an editor shows about one glyph in one master. Works when the glyph has errors: it returns what could be
+ * placed and expanded, with the diagnostics. Then advance, lsb, rsb and anchors are 0 and empty (space did not run).
+ */
+export function inspectGlyph(bound: Bound, glyph: string, master: string): Inspected {
+  const b = assertBound(bound);
+  const pl = placeDetailed(b, glyph, master);
+  const diagnostics: Diagnostic[] = [...pl.diagnostics];
+  const none: Inspected = { instances: [], trims: [], attaches: [], diagnostics, bbox: { ...EMPTY }, advance: 0, lsb: 0, rsb: 0, anchors: {} };
+  if (!pl.skeleton) return none;
+  const ex = expandDetailed(pl.skeleton);
+  diagnostics.push(...ex.diagnostics);
+
+  const instances: InspectedInstance[] = [];
+  const attaches: InspectedAttach[] = [];
+  for (const info of pl.info) {
+    const item = pl.skeleton.items.find((i) => i.id === info.id);
+    if (!item) continue;
+    const outline = ex.contours.filter((c) => c.id === info.id || c.id === `${info.id}.counter`);
+    const segmentTypes = outline.map((c) => c.segments.map((s) => s.type));
+    instances.push({
+      id: info.id, part: info.part, kind: item.kind, closed: item.kind === "shape" ? true : item.closed,
+      params: info.params,
+      knots: item.kind === "stroke" ? knotsWithHandles(item) : [],
+      ports: info.ports,
+      outline,
+      bbox: boxOf(outline),
+      pointCount: segmentTypes.reduce((n, ts) => n + ts.reduce((m, t) => m + (t === "curve" ? 3 : 1), 0), 0),
+      segmentTypes,
+    });
+    for (const a of info.attaches) attaches.push({ instance: info.id, ...a });
+  }
+  const bbox = union(instances.filter((i) => i.outline.length > 0).map((i) => i.bbox));
+  const result: Inspected = { instances, trims: ex.trims, attaches, diagnostics, bbox, advance: 0, lsb: 0, rsb: 0, anchors: {} };
+
+  if (diagnostics.some((d) => d.severity === "error")) return result;
+  const outline: Outline = { glyph: pl.skeleton.glyph, master: pl.skeleton.master, contours: ex.contours };
+  const sp = spaceDetailed(b, outline);
+  const seen = new Set(diagnostics.map((d) => JSON.stringify(d)));
+  for (const d of sp.diagnostics) if (!seen.has(JSON.stringify(d))) diagnostics.push(d);
+  if (sp.spaced) {
+    const spaced = boxOf(sp.spaced.contours);
+    result.advance = sp.spaced.advance;
+    result.lsb = spaced.minX;
+    result.rsb = sp.spaced.advance - spaced.maxX;
+    result.anchors = sp.rawAnchors;
+  }
+  return result;
+}
+
+export type CodepointClass = "letter-upper" | "letter-lower" | "digit" | "punctuation" | "symbol" | "mark" | "other";
+export interface CodepointEntry {
+  codepoint: number;
+  char: string;
+  class: CodepointClass;
+  /** The glyph that claims the codepoint; "" for a missing one. */
+  glyph: string;
+  status: "built" | "error" | "missing";
+}
+
+/** Character class from the Unicode general category, by property escapes (no tables here). */
+function classOf(ch: string): CodepointClass {
+  if (/^\p{Lu}$/u.test(ch)) return "letter-upper";
+  if (/^\p{Ll}$/u.test(ch)) return "letter-lower";
+  if (/^\p{Nd}$/u.test(ch)) return "digit";
+  if (/^\p{P}$/u.test(ch)) return "punctuation";
+  if (/^\p{S}$/u.test(ch)) return "symbol";
+  if (/^\p{M}$/u.test(ch)) return "mark";
+  return "other";
+}
+
+/**
+ * Every codepoint the Font's glyphs list, in ascending order, with its character, class, glyph and status
+ * ("error" when the glyph has an error in any master), plus a "missing" entry for each printable ASCII
+ * codepoint (U+0020 to U+007E) that no glyph claims.
+ */
+export function listCodepoints(bound: Bound, fontName: string): CodepointEntry[] {
+  const b = assertBound(bound);
+  const font = b.docs[`Font/${fontName}`];
+  const glyphs: string[] = font?.spec.glyphs ?? [];
+  const masters: string[] = (font?.spec.masters ?? []).map((m: { name: string }) => m.name);
+  const entries = new Map<number, CodepointEntry>();
+  for (const g of glyphs) {
+    const unicodes: string[] = b.docs[`Glyph/${g}`]?.spec.unicodes ?? [];
+    if (unicodes.length === 0) continue;
+    const bad = masters.some((m) => inspectGlyph(b, g, m).diagnostics.some((d) => d.severity === "error"));
+    for (const u of unicodes) {
+      const cp = parseInt(u.replace(/^U\+/i, ""), 16);
+      if (!Number.isFinite(cp) || entries.has(cp)) continue;
+      const char = String.fromCodePoint(cp);
+      entries.set(cp, { codepoint: cp, char, class: classOf(char), glyph: g, status: bad ? "error" : "built" });
+    }
+  }
+  for (let cp = 0x20; cp <= 0x7e; cp++) {
+    if (entries.has(cp)) continue;
+    const char = String.fromCodePoint(cp);
+    entries.set(cp, { codepoint: cp, char, class: classOf(char), glyph: "", status: "missing" });
+  }
+  return [...entries.values()].sort((p, q) => p.codepoint - q.codepoint);
+}
