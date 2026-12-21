@@ -258,6 +258,13 @@ test("inspectFont does not change buildFont: its result is byte-identical before
   const before = JSON.stringify(core.buildFont(B));
   inspectF(B, FONT);
   const after = JSON.stringify(core.buildFont(B));
-  assert.ok(before.includes("masters"), "buildFont built something");
+  // B holds bad glyphs, so buildFont gives only diagnostics (no built): the guard checks they are there.
+  assert.ok(before.includes("diagnostics") && !before.includes("\"masters\""), "buildFont reported the errors and built nothing");
   assert.equal(after, before);
+  // And on a clean Font, where buildFont does build.
+  const C = bound(SAMPLE);
+  const cb = JSON.stringify(core.buildFont(C));
+  inspectF(C, FONT);
+  assert.ok(cb.includes("masters"), "buildFont built something");
+  assert.equal(JSON.stringify(core.buildFont(C)), cb);
 });
