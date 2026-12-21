@@ -230,7 +230,9 @@ Randomness depends only on `seed`, glyph name and point index, never on the mast
 - `advance` replaces both, and leaves the outline where it is.
 - Coordinates and advance are rounded once, here, half up.
 - The outline shifts by dx = left sidebearing - minX (true extreme of the curves); advance = left + width + right, rounded from the unrounded sum. An `advance` glyph has no `spacing`.
-- A negative sidebearing is an error on the glyph (one per side). An empty outline with no `advance` is an error. Anchors are token and param expressions; an anchor that refers to a port of another instance (`id.port.x`) is an error for now (issue #52).
+- A negative sidebearing is an error on the glyph (one per side). An empty outline with no `advance` is an error. Anchors are expressions over tokens, params and ports (issue #52).
+- An anchor may use `id.port.x`, `.y`, `.dir` and `.width` of an instance defined earlier in `use`, exactly as `at` does. `place` carries the ports of every placed instance (glyph coordinates, after flip, `at` and `attach`; `dir` in [0, 360)) in the Skeleton, and `space` evaluates anchors with them. The value is in the placed frame; spacing then shifts it like any other anchor, and it is rounded once at the end. A glyph without port anchors exports the same bytes as before.
+- Where problems are reported (once, at the lowest layer): `bind` reports an unknown instance, an unknown port, and `.dir` or `.width` on a port that lacks it. Building reports an anchor that names an instance that failed to place: one error per anchor and master, naming the glyph, anchor and master, in addition to the place error. Neither stage stops at the first problem.
 
 ### 8.1 Inspect (editor data)
 

@@ -166,7 +166,13 @@ export function placeDetailed(bound: Bound, glyph: string, master: string): { sk
     }
   });
 
-  return { skeleton: { glyph: merged.glyph, master: merged.master, items }, info, diagnostics };
+  const portsOut: Skeleton["ports"] = {};
+  for (const [id, ps] of placed) {
+    const o: Skeleton["ports"][string] = {};
+    for (const [n, p] of ps) o[n] = { at: p.at, ...(p.dir !== undefined ? { dir: p.dir } : {}), ...(p.width !== undefined ? { width: p.width } : {}) };
+    portsOut[id] = o;
+  }
+  return { skeleton: { glyph: merged.glyph, master: merged.master, items, ports: portsOut, failed: [...failed] }, info, diagnostics };
 }
 
 /** Evaluate one instance's Part with the arguments given by the glyph. Part coordinates, no flip yet. */

@@ -3,8 +3,8 @@
 import type { Built, Diagnostic, Spaced } from "./contracts.ts";
 import { assertBound, type Bound } from "./bound.ts";
 import { expand } from "./expand.ts";
-import { place } from "./place.ts";
-import { space } from "./space.ts";
+import { placeDetailed } from "./place.ts";
+import { anchorDiagnostics, space } from "./space.ts";
 
 export function buildFont(bound: Bound): { built?: Built; diagnostics: Diagnostic[] } {
   const b = assertBound(bound);
@@ -14,12 +14,17 @@ export function buildFont(bound: Bound): { built?: Built; diagnostics: Diagnosti
   for (const m of font.spec.masters as { name: string; location: Record<string, number> }[]) {
     const glyphs: Spaced[] = [];
     for (const g of font.spec.glyphs as string[]) {
-      const p = place(b, g, m.name);
+      const p = placeDetailed(b, g, m.name);
       diagnostics.push(...p.diagnostics);
-      const e = p.skeleton ? expand(p.skeleton) : undefined;
-      if (e) diagnostics.push(...e.diagnostics);
-      if (!e?.outline) continue;
-      const s = space(b, e.outline);
+      if (p.diagnostics.some((d) => d.severity === "error")) {
+        // No outline, but a bad anchor is still its own problem (it names the anchor).
+        if (p.skeleton) diagnostics.push(...anchorDiagnostics(b, g, m.name, p.skeleton));
+        continue;
+      }
+      const e = expand(p.skeleton!);
+      diagnostics.push(...e.diagnostics);
+      if (!e.outline) continue;
+      const s = space(b, e.outline, p.skeleton);
       diagnostics.push(...s.diagnostics);
       if (s.spaced) glyphs.push(s.spaced);
     }

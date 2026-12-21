@@ -128,7 +128,7 @@ export function inspectGlyph(bound: Bound, glyph: string, master: string): Inspe
 
   if (diagnostics.some((d) => d.severity === "error")) return result;
   const outline: Outline = { glyph: pl.skeleton.glyph, master: pl.skeleton.master, contours: ex.contours };
-  const sp = spaceDetailed(b, outline);
+  const sp = spaceDetailed(b, outline, pl.skeleton);
   const seen = new Set(diagnostics.map((d) => JSON.stringify(d)));
   for (const d of sp.diagnostics) if (!seen.has(JSON.stringify(d))) diagnostics.push(d);
   if (sp.spaced) {
