@@ -678,7 +678,7 @@ test("P07 law: no subdivision, each side of an n-knot curve gives exactly n-1 cu
 const ROOT = resolvePath(dirname(fileURLToPath(import.meta.url)), "../..");
 type PartDoc = { kind: string; metadata: { name: string }; spec: any };
 function loadParts(file: string): Map<string, PartDoc> {
-  const text = readFileSync(join(ROOT, "parts", file), "utf8");
+  const text = readFileSync(join(ROOT, "foundry", "parts", file), "utf8");
   const m = new Map<string, PartDoc>();
   for (const d of parseAllDocuments(text)) {
     const j = d.toJS() as PartDoc | null;

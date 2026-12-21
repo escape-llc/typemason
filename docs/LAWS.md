@@ -86,5 +86,5 @@ Started 2026-12-20 from SPEC.md, AGENTS.md and the contracts of issues #11 and #
 Behaviour a test pins because the code does it today, with no source outside the code. These catch regressions but never set a Coverage entry.
 
 - The exact wording of most error messages. Only messages pinned by `fixtures/invalid.yaml` are contract.
-- The default values in `parts/*.yaml` (for example `serif.reach` of 0.9 × stem, `tail.sweep` of 0.3 × x_height). They are design choices awaiting a proof image in M2.
+- The default values in `foundry/parts/*.yaml` (for example `serif.reach` of 0.9 × stem, `tail.sweep` of 0.3 × x_height). They are design choices awaiting a proof image in M2.
 - The port names of the new Parts (`seat_left`, `top_join` and so on) until a glyph uses them.

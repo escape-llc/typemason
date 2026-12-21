@@ -1,20 +1,15 @@
 // Validates every document against the schema, then binds every Font and checks the documents no Font reaches:
 // references between documents, ports, parameters, units and names used in expressions. All the checks live in
 // src/core (load and bind); this file only reads the folder and prints what they report.
-// Usage: tsx tools/check.ts [dir]      Exit code: 0 with no errors (warnings are printed), 1 with any error.
-import { readdirSync, readFileSync } from "node:fs";
-import { join, relative, resolve } from "node:path";
+// Usage: tsx tools/check.ts [foundry-dir]  (default: foundry)      Exit code: 0 with no errors (warnings are printed), 1 with any error.
+import { readFileSync } from "node:fs";
 import { parse } from "yaml";
 import { bindAll, format, load } from "../src/core/index.ts";
+import { DEFAULT_FOUNDRY, readFoundry } from "./foundry.ts";
 
-const root = resolve(process.argv[2] ?? ".");
 const schema = parse(readFileSync(new URL("../schema/typemason.v1alpha1.schema.yaml", import.meta.url), "utf8"));
 
-const files = ["parts", "filters", "glyphs", "flavors", "fonts"].flatMap((d) => {
-  try { return readdirSync(join(root, d)).filter((f) => /\.ya?ml$/.test(f)).map((f) => join(root, d, f)); }
-  catch { return []; }
-});
-const loaded = load(files.map((path) => ({ path: relative(root, path), text: readFileSync(path, "utf8") })), schema);
+const loaded = load(readFoundry(process.argv[2] ?? DEFAULT_FOUNDRY), schema);
 const bound = bindAll(loaded.project);
 const seen = new Set<string>();
 const all = [...loaded.diagnostics, ...bound.diagnostics].filter((d) => { const k = format(d); return !seen.has(k) && !!seen.add(k); });

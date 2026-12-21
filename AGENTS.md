@@ -20,11 +20,12 @@ Run both before saying any work is done. Never weaken or delete a test to make i
 | Path | Contents |
 |---|---|
 | `schema/` | JSON Schema for all document kinds, written in YAML |
-| `parts/ filters/ glyphs/ flavors/ fonts/` | Sample sources for the first ten glyphs |
+| `foundry/` | The sample foundry (the user's workspace): `parts/ filters/ glyphs/ flavors/ fonts/`, sources for the first ten glyphs |
 | `fixtures/` | Expected values and must-fail cases. The compiler's acceptance tests |
 | `src/core/expr.*` | Peggy grammar and evaluator  |
 | `src/core/contracts.ts` | Types passed between pipeline stages |
-| `tools/check.ts` | Validator: schema plus cross-document checks |
+| `tools/check.ts` | Validator: schema plus cross-document checks. Takes a foundry folder (default `foundry`) |
+| `tools/foundry.ts` | `readFoundry(dir)`: how every tool finds the documents |
 | `docs/` | Proof images from the throwaway prototype; `LAWS.md`, the register of laws |
 
 ## Rules

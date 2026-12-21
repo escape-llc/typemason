@@ -16,7 +16,7 @@ const { format } = core;
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const schema = parse(readFileSync(join(root, "schema/typemason.v1alpha1.schema.yaml"), "utf8"));
 const sample = (): SourceFile[] => ["parts", "filters", "glyphs", "flavors", "fonts"].flatMap((d) =>
-  readdirSync(join(root, d)).filter((f) => f.endsWith(".yaml")).map((f) => ({ path: `${d}/${f}`, text: readFileSync(join(root, d, f), "utf8") })));
+  readdirSync(join(root, "foundry", d)).filter((f) => f.endsWith(".yaml")).map((f) => ({ path: `${d}/${f}`, text: readFileSync(join(root, "foundry", d, f), "utf8") })));
 const loaded = (files = sample()) => { const r = core.load(files, schema); assert.deepEqual(r.diagnostics, []); return r.project; };
 /** Bind the sample font; warnings (an unused Part or Flavor) are fine, errors are not. */
 const bound = (files = sample()) => {
@@ -34,8 +34,8 @@ const messages = (files: SourceFile[], glyph: string, master: string): string[] 
   if (!b.bound) return errors;
   return [...errors, ...core.resolveGlyph(b.bound, glyph, master).diagnostics.map(format)];
 };
-const FONT_GLYPHS: string[] = parse(readFileSync(join(root, "fonts/first-slice.yaml"), "utf8")).spec.glyphs;
-const FONT_MASTERS: string[] = parse(readFileSync(join(root, "fonts/first-slice.yaml"), "utf8")).spec.masters.map((m: any) => m.name);
+const FONT_GLYPHS: string[] = parse(readFileSync(join(root, "foundry/fonts/first-slice.yaml"), "utf8")).spec.glyphs;
+const FONT_MASTERS: string[] = parse(readFileSync(join(root, "foundry/fonts/first-slice.yaml"), "utf8")).spec.masters.map((m: any) => m.name);
 
 test("the generated parser matches expr.peggy", () =>
   assert.equal(readFileSync(join(root, "src/core/expr.parser.js"), "utf8"), generate(), "run: npx tsx tools/gen-grammar.ts"));
