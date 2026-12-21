@@ -7,7 +7,8 @@
 // document's metadata.name), plus <build>/<font-name>/index.html (all masters stacked) and <build>/index.html (the fonts).
 // `--font <name>` renders one Font. An explicit outdir (relative to the root) is for one Font (the named one, else the first),
 // writes no index pages and gets <master>.svg directly inside it. Exit code 0 on success; 1 with located diagnostics and nothing written.
-import { bindAll, buildFont, format, load, renderProof, resolveGlyph, type Diagnostic, type ProofGlyph } from "../src/core/index.ts";
+import { existsSync } from "node:fs";
+import { bindAll, buildFont, format, load, renderProof, renderSpecimen, resolveGlyph, type Diagnostic, type ProofGlyph } from "../src/core/index.ts";
 import { NodeWorkspace, readDocumentsOrExit, readSchema } from "./node-workspace.ts";
 
 const args = process.argv.slice(2);
@@ -37,7 +38,7 @@ if (onlyFont !== undefined) {
   fonts = fonts.filter((r) => r.font === onlyFont);
   if (fonts.length === 0) problems.push(`--font ${onlyFont}: no such Font in the foundry (have: ${bound.results.map((r) => r.font).join(", ")})`);
 } else if (explicitOut) fonts = fonts.slice(0, 1);
-const built: { font: string; family: string }[] = [];
+const built: { font: string; family: string; specimen: boolean }[] = [];
 if (problems.length === 0) {
   for (const { font, bound: b } of fonts) {
     if (!b) continue;
@@ -69,12 +70,18 @@ if (problems.length === 0) {
     }
     if (!explicitOut) {
       const family = String(fontDoc.spec.family ?? font);
-      built.push({ font, family });
-      pages.push({ path: `${ws.layout.buildDir}/${font}/index.html`, text: page(`${family} (${font})`, `<p><a href="../index.html">All fonts</a></p>\n${stack.join("\n")}`) });
+      const ttf = `${font}.ttf`;
+      const specimen = existsSync(ws.locate(`${ws.layout.buildDir}/${font}/${ttf}`));
+      built.push({ font, family, specimen });
+      const section = specimen ? renderSpecimen({
+        family, file: ttf, axes: fontDoc.spec.axes ?? [],
+        codepoints: (fontDoc.spec.glyphs as string[]).flatMap((g) => ((b.docs[`Glyph/${g}`]?.spec.unicodes as string[] | undefined) ?? []).map((u) => parseInt(u.replace(/^U\+/i, ""), 16))),
+      }) + "\n" : "";
+      pages.push({ path: `${ws.layout.buildDir}/${font}/index.html`, text: page(`${family} (${font})`, `<p><a href="../index.html">All fonts</a></p>\n${section}${stack.join("\n")}`) });
     }
   }
   if (!explicitOut && built.length) {
-    const items = built.map((f) => `<li><a href="${esc(f.font)}/index.html">${esc(f.family)}</a> <small>${esc(f.font)}</small></li>`).join("\n");
+    const items = built.map((f) => `<li><a href="${esc(f.font)}/index.html">${esc(f.family)}</a> <small>${esc(f.font)}</small>${f.specimen ? " <small>specimen</small>" : ""}</li>`).join("\n");
     pages.push({ path: `${ws.layout.buildDir}/index.html`, text: page("Typemason proofs", `<ul>\n${items}\n</ul>`) });
   }
 }
