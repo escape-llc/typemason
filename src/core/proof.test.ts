@@ -338,3 +338,13 @@ test("sample font proof: the O ring draws a hole and every drawn glyph appears o
   assert.equal(new Set(names).size, names.length, "no glyph twice");
   for (const g of ["H", "O", "a", "e", "n", "o", "s", "v"]) assert.ok(names.includes(g), `glyph ${g} is drawn`);
 });
+
+test("renderProof (arbiter addition, ruling 6 on #34): every number in the SVG has at most 3 decimals and no -0", () => {
+  const third: Outline = { glyph: "T", master: "m", contours: [poly("t", [[100 / 3, 0], [300 / 7, 0], [300 / 7, 500 / 3], [100 / 3, 500 / 3]])] };
+  const svg = renderProof({ ...HAND, glyphs: [{ name: "T", advance: 1000 / 3, outline: third }] });
+  const nums = svg.replace(/<text[^>]*>[^<]*<\/text>/g, "").match(/-?\d+\.\d+/g) ?? [];
+  assert.ok(nums.length > 10, "the svg has decimal numbers to check");
+  for (const s of nums) assert.ok(/^-?\d+(\.\d{1,3})?$/.test(s), `too many decimals: ${s}`);
+  assert.ok(nums.some((s) => /\.\d{3}$/.test(s)), "values are kept to 3 decimals, not fewer");
+  assert.ok(!/(^|[^\d.])-0(?![\d.])/.test(svg.replace(/<text[^>]*>[^<]*<\/text>/g, "")), "-0 is written as 0");
+});
