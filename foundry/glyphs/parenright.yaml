@@ -1,10 +1,11 @@
 # yaml-language-server: $schema=../schema/typemason.v1alpha1.schema.yaml
 apiVersion: typemason/v1alpha1
 kind: Glyph
-metadata: { name: parenright, labels: { case: punct, form: bar } }
+metadata: { name: parenright, labels: { case: punct, form: straight } }
 spec:
   unicodes: [U+0029]
-  params: { a: 38, top: ascender, bottom: descender, big: (top - bottom) / 2 / sin(a) }
+  # The height and the bend stay put; the arc is squashed so the glyph is `width` wide.
+  params: { a: 38, top: ascender, bottom: descender, big: (top - bottom) / 2 / sin(a), width: big * (1 - cos(a)) + 0.9 * stem, squash: (width - 0.9 * stem) / (big * (1 - cos(a))) }
   use:
-    - { id: arc, part: arc, with: { radius: big, start: 0 - a, sweep: 2 * a, weight: 0.9 * stem }, at: [0.6 * stem - big * cos(a), (top + bottom) / 2] }
+    - { id: arc, part: arc, with: { radius: big, start: 0 - a, sweep: 2 * a, weight: 0.9 * stem, squash: squash }, at: [0.6 * stem - squash * big * cos(a), (top + bottom) / 2] }
   spacing: { left: open, right: open }

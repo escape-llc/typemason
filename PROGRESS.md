@@ -104,6 +104,7 @@ Scope note: the owner asked for no UI and no packaging work, so M5 (Bun packagin
 
 ### Glyphs batch C (issue #45, done)
 - Font `arcs` (`foundry/fonts/arcs.yaml`): C G S U f t j J ? ( ) { } 2 3 5 6 9 & @ ~, built with the `arc` and `hook` Parts, splines and rings. F01 test: `src/core/arcs-font.test.ts`. Weak spots in bold-condensed: 2, 5, & and @ have small kinks or tight counters; 3 and the braces and parentheses do not condense (fixed-radius arcs). No schema or Part change.
+- Arc glyph polish (issue #64): `three`, `question`, `parenleft`, `parenright`, `braceleft`, `braceright` and `asciitilde` now take a `width` param (their `form` label changed to one the condensed flavor narrows: round, straight or mixed) and squash their arcs to it, so they narrow in condensed masters while keeping height. Tapered ends (`tail`): 3 cusps, question-mark top, tilde ends. Braces are squashed only (a tapered cusp looked lumpy in bold). YAML only.
 
 ### Font metadata (issue #41, done)
 - Optional Font fields `copyright`, `trademark`, `description`, `designer`, `designerUrl`, `manufacturer`, `license`, `licenseUrl` (and the existing `vendorId`) are written to every master's `fontinfo.plist`. Empty strings are schema errors (`minLength: 1`). SPEC sections 1 and 9, LAWS E15, tests `src/core/font-metadata.test.ts`, fixture `fixtures/font-metadata-invalid.yaml`. No `apiVersion` change.

@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=../schema/typemason.v1alpha1.schema.yaml
 apiVersion: typemason/v1alpha1
 kind: Glyph
-metadata: { name: three, labels: { case: digit, form: bar } }
+metadata: { name: three, labels: { case: digit, form: round } }
 spec:
   unicodes: [U+0033]
   params:
@@ -9,11 +9,14 @@ spec:
     span: (cap_height + 2 * overshoot - wt) / 2
     r2: 0.55 * span
     r1: span - r2
-    cx: 0.866 * r2 + wt / 2 + 0.03 * x_height
+    width: 1.866 * r2 + wt + 0.03 * x_height
+    squash: (width - wt - 0.03 * x_height) / (1.866 * r2)
+    cx: 0.866 * squash * r2 + wt / 2 + 0.03 * x_height
     cy1: cap_height + overshoot - wt / 2 - r1
     cy2: wt / 2 - overshoot + r2
-  # Two bowls, the upper smaller than the lower, meeting at a point on the left of the middle.
+  # Two bowls, the upper smaller than the lower, meeting at a point on the left of the middle. The bowls are squashed to
+  # the master's width; each narrows to a point where it meets the other.
   use:
-    - { id: upper, part: arc, with: { radius: r1, start: 150, sweep: 0 - 240, weight: wt }, at: [cx, cy1] }
-    - { id: lower, part: arc, with: { radius: r2, start: 90, sweep: 0 - 240, weight: wt }, at: [cx, cy2] }
+    - { id: upper, part: arc, with: { radius: r1, start: 150, sweep: 0 - 240, weight: wt, tail: 0.3 * wt, squash: squash }, at: [cx, cy1] }
+    - { id: lower, part: arc, with: { radius: r2, start: 210, sweep: 240, weight: wt, tail: 0.3 * wt, squash: squash }, at: [cx, cy2] }
   spacing: { left: open, right: round }

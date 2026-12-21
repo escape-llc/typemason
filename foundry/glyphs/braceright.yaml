@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=../schema/typemason.v1alpha1.schema.yaml
 apiVersion: typemason/v1alpha1
 kind: Glyph
-metadata: { name: braceright, labels: { case: punct, form: bar } }
+metadata: { name: braceright, labels: { case: punct, form: straight } }
 spec:
   unicodes: [U+007D]
   # braceleft mirrored: every part is flipped about its own origin and placed at width minus its x.
@@ -11,15 +11,17 @@ spec:
     top: ascender
     bottom: descender
     mid: (top + bottom) / 2
-    xs: rm + stem / 2
+    width: r + rm + stem
+    squash: (width - stem) / (r + rm)
+    xs: squash * rm + stem / 2
     cyt: top - r - stem / 2
     cyb: bottom + r + stem / 2
-    full: xs + r + stem / 2
+    full: width
   use:
-    - { id: hook_top, part: arc, with: { radius: r, start: 90, sweep: 90 }, flip: horizontal, at: [full - xs - r, cyt] }
+    - { id: hook_top, part: arc, with: { radius: r, start: 90, sweep: 90, squash: squash }, flip: horizontal, at: [full - xs - squash * r, cyt] }
     - { id: stem_top, part: stem, with: { height: cyt - mid - rm + 0.004 * x_height }, flip: horizontal, at: [full - xs + stem / 2, mid + rm - 0.002 * x_height] }
-    - { id: neck_top, part: arc, with: { radius: rm, start: 0, sweep: 0 - 90 }, flip: horizontal, at: [full - xs + rm, mid + rm] }
-    - { id: neck_bottom, part: arc, with: { radius: rm, start: 90, sweep: 0 - 90 }, flip: horizontal, at: [full - xs + rm, mid - rm] }
+    - { id: neck_top, part: arc, with: { radius: rm, start: 0, sweep: 0 - 90, squash: squash }, flip: horizontal, at: [full - xs + squash * rm, mid + rm] }
+    - { id: neck_bottom, part: arc, with: { radius: rm, start: 90, sweep: 0 - 90, squash: squash }, flip: horizontal, at: [full - xs + squash * rm, mid - rm] }
     - { id: stem_bottom, part: stem, with: { height: mid - rm - cyb + 0.004 * x_height }, flip: horizontal, at: [full - xs + stem / 2, cyb - 0.002 * x_height] }
-    - { id: hook_bottom, part: arc, with: { radius: r, start: 180, sweep: 90 }, flip: horizontal, at: [full - xs - r, cyb] }
+    - { id: hook_bottom, part: arc, with: { radius: r, start: 180, sweep: 90, squash: squash }, flip: horizontal, at: [full - xs - squash * r, cyb] }
   spacing: { left: open, right: open }
