@@ -1,0 +1,119 @@
+# yaml-language-server: $schema=../schema/typemason.v1alpha1.schema.yaml
+# Stroke ends and small marks. Unproven until M2 renders them (see PROGRESS).
+# Parts that end a stroke use the `terminal` frame: x runs out along the stroke, y across it.
+# Mirror one with `flip` in the glyph instead of writing a second part.
+apiVersion: typemason/v1alpha1
+kind: Part
+metadata: { name: serif }
+spec:
+  params:
+    reach:     { type: length, default: 0.9 * stem, description: How far it extends past each side of the stem }
+    thickness: { type: length, default: hairline, description: Slab height at the stem }
+    bracket:   { type: length, default: 0.5 * hairline, description: Chamfer where it meets the stem; 0 is unbracketed (coincident points) }
+    taper:     { type: length, default: 0, description: "How much thinner the tips are than the slab: 0 is a slab, more is a wedge" }
+    seat:      { type: length, default: stem, description: Width of the stem standing on it }
+  shape:
+    points:
+      - [0 - (seat / 2 + reach), 0]
+      - [seat / 2 + reach, 0]
+      - [seat / 2 + reach, thickness - taper]
+      - [seat / 2 + bracket, thickness]
+      - [seat / 2, thickness + bracket]
+      - [0 - seat / 2, thickness + bracket]
+      - [0 - (seat / 2 + bracket), thickness]
+      - [0 - (seat / 2 + reach), thickness - taper]
+  ports:
+    seat_left:  { at: [0 - seat / 2, thickness], dir: 90 }
+    seat_right: { at: [seat / 2, thickness], dir: 90 }
+    tip_left:   { at: [0 - (seat / 2 + reach), 0] }
+    tip_right:  { at: [seat / 2 + reach, 0] }
+---
+# Tapered, curved end. Root joins a stroke of the same weight; the tip is thinner and turns.
+apiVersion: typemason/v1alpha1
+kind: Part
+metadata: { name: finial }
+spec:
+  params:
+    weight: { type: length, default: hairline }
+    reach:  { type: length, default: 0.25 * x_height }
+    lift:   { type: length, default: 0.12 * x_height }
+    turn:   { type: angle, default: 40 }
+    taper:  { type: ratio, default: 0.6, description: Tip width as a share of the root width }
+  curve:
+    tension: round_tension
+    knots:
+      - { name: root, at: [0, 0], dir: 0, width: weight }
+      - { name: tip, at: [reach, lift], dir: turn, width: taper * weight }
+---
+# Small projection at the top right of g. Root sits on the stroke it leaves.
+apiVersion: typemason/v1alpha1
+kind: Part
+metadata: { name: ear }
+spec:
+  params:
+    reach:  { type: length, default: 0.3 * x_height }
+    rise:   { type: length, default: 0.14 * x_height }
+    weight: { type: length, default: hairline }
+  curve:
+    tension: round_tension
+    knots:
+      - { name: root, at: [0, 0], dir: 90, width: weight }
+      - { name: tip, at: [reach, rise], dir: 0, width: weight }
+---
+# Tiny pointed projection off a curve (the bottom of G). Root is on the curve.
+apiVersion: typemason/v1alpha1
+kind: Part
+metadata: { name: spur }
+spec:
+  params:
+    reach:  { type: length, default: 0.2 * x_height }
+    weight: { type: length, default: stem }
+    hook:   { type: length, default: 0, description: Sideways offset of the point }
+  shape:
+    points:
+      - [0, weight / 2]
+      - [reach, hook]
+      - [0, 0 - weight / 2]
+  ports:
+    root: { at: [0, 0], dir: 0, width: weight }
+---
+# Descending stroke (Q, j, y). Origin is where it leaves the glyph, heading down.
+# Positive `sweep` swings right; use `flip` to swing left.
+apiVersion: typemason/v1alpha1
+kind: Part
+metadata: { name: tail }
+spec:
+  params:
+    drop:   { type: length, default: 0 - descender }
+    sweep:  { type: length, default: 0.3 * x_height }
+    finish: { type: angle, default: 0, description: Direction at the free end }
+    weight: { type: length, default: hairline }
+  curve:
+    tension: round_tension
+    knots:
+      - { name: root, at: [0, 0], dir: 270, width: weight }
+      - { name: bend, at: [0.25 * sweep, 0 - 0.75 * drop], dir: 315, width: weight }
+      - { name: tip, at: [sweep, 0 - drop], dir: finish, width: weight }
+---
+# The dot over i and j: a square with its corners cut by `round` (0 square, 1 diamond).
+apiVersion: typemason/v1alpha1
+kind: Part
+metadata: { name: tittle }
+spec:
+  params:
+    size:  { type: length, default: 1.3 * stem }
+    round: { type: ratio, default: 0.3 }
+  shape:
+    points:
+      - [round * size / 2, 0]
+      - [size - round * size / 2, 0]
+      - [size, round * size / 2]
+      - [size, size - round * size / 2]
+      - [size - round * size / 2, size]
+      - [round * size / 2, size]
+      - [0, size - round * size / 2]
+      - [0, round * size / 2]
+  ports:
+    center: { at: [size / 2, size / 2] }
+    bottom: { at: [size / 2, 0], dir: 270 }
+    top:    { at: [size / 2, size], dir: 90 }

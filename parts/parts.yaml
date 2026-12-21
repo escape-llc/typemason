@@ -38,8 +38,10 @@ spec:
     weight: { type: length, default: stem }
   line: { from: [0, 0], to: [run, rise], width: weight, cut: flat }
   ports:
-    foot: { at: [0, 0], width: weight }
-    head: { at: [run, rise], width: weight }
+    foot:   { at: [0, 0], width: weight }
+    head:   { at: [run, rise], width: weight }
+    vertex: { at: [0, 0], width: weight, dir: "atan2(rise, run)" }       # bottom meeting point (V, W); assumes rise > 0
+    apex:   { at: [run, rise], width: weight, dir: "atan2(rise, run)" }  # top meeting point (A); assumes rise > 0
 ---
 apiVersion: typemason/v1alpha1
 kind: Part
@@ -77,10 +79,10 @@ spec:
   ports:
     base: { at: [0, 0] }
 ---
-# Open round, drawn with its opening on the right.
+# Open round (as in a, e), drawn with its opening on the right. A stem-attached closed bowl is `bowl`.
 apiVersion: typemason/v1alpha1
 kind: Part
-metadata: { name: bowl }
+metadata: { name: cup }
 spec:
   params:
     width:  { type: length }

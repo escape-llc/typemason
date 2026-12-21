@@ -24,6 +24,10 @@ Scope note: the owner asked for no UI and no packaging work, so M5 (Bun packagin
 ### Expression functions (issue #12, done)
 - Added `sin`, `cos`, `atan2`, `hypot`, `sqrt` (SPEC section 4). Tests in `src/core/trig.test.ts`, written first by an independent author; 4 mutation proofs all caught. An empty argument list now parses so `sin()` reports an arity error naming the function.
 
+### New Part descriptors (issue #13, done as descriptors)
+- Added `ascender`, `descender`, `arm`, `leg`, `spine`, closed `bowl`, `link`, `loop` (`parts/strokes.yaml`) and `serif`, `finial`, `ear`, `spur`, `tail`, `tittle` (`parts/ends.yaml`). The old open `bowl` is now `cup` (`glyphs/a.yaml` updated). `diagonal` gained `apex` and `vertex` ports.
+- Port directions on `arm` and `leg` use `atan2`. `npm run check` passes (22 Parts). **The shapes are unproven:** nothing renders until M2, so no proof image exists yet. Known limits: `shape` is straight-edged, so bracketed serifs and round tittles are chamfered polygons; `serif` with `bracket: 0` makes coincident points. SPEC section 13 no longer lists serifs as out of scope.
+
 ### Notes
 - Contract change: `Source` gained `usesPrev`, and `below` now always points at the layer underneath (used by `explain`). No schema change.
 

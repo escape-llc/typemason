@@ -14,5 +14,5 @@ spec:
           - { name: crown, at: [0.5 * width, x_height + overshoot - hairline / 2], dir: 0, width: hairline }
           - { name: turn, at: [width - stem / 2, 0.66 * x_height], dir: 270, width: stem }
           - { name: foot, at: [width - stem / 2, 0], dir: 270, width: stem }
-    - { id: bowl, part: bowl, with: { width: width - stem / 2, height: bowl_height }, at: [0, 0 - overshoot] }
+    - { id: bowl, part: cup, with: { width: width - stem / 2, height: bowl_height }, at: [0, 0 - overshoot] }
   spacing: { left: open, right: straight }

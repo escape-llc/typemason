@@ -166,7 +166,8 @@ Stop after M4 and report before starting M5.
 
 ## 13. Out of scope for the first version
 
-Kerning, OpenType features, accents, true italics, serifs, hinting and an editor.
+Kerning, OpenType features, accents, true italics, hinting and an editor.
+Serif, finial, ear, spur, tail and tittle Parts exist as descriptors, but drawing them is unproven until M2 renders them.
 Slanting moves a curve's extreme points, so slanted output is a draft until that is handled.
 
 ## 14. Architecture
