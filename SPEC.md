@@ -168,6 +168,16 @@ line (curves are stage 2); a parallel rail (`abs(cross(u, v))` < 1e-9); a hit ou
 so an L corner needs bars that overhang it; a new point at or beyond the stroke's other end; the same end trimmed twice. A side other
 than `left` or `right` is a schema error. `apiVersion` stays `v1alpha1` (an optional key).
 
+**Trim, stage 1b.** A trim entry may carry `reach: segment|line` (default `segment`, the behaviour above). With `reach: line` the
+target's rail is an infinite line, so the "hit outside the target's own rail segment" error is dropped for that entry; every other
+error stays (parallel, a new point at or beyond the stroke's other end, curves, the same end twice). Any other value is a schema
+error. `to` may also be an object `{ x: <length> }` or `{ y: <length> }`: the vertical or horizontal line at that glyph coordinate
+(for example `to: { y: cap_height }`), evaluated per master like any length. Each side point slides along its own rail to that line,
+`t = (c - P.y) / u.y` for a `y` line (`x` likewise), and the cap, structure and order rules are those above. A stroke parallel to the
+line (`abs(u.y)` < 1e-9 for a `y` line) is an error, as is the inversion; `reach` together with a flat target is an error (the line is
+already infinite), `x` and `y` both in one object is a schema error, and so is an `x` or `y` key beside a string `to`. Errors name
+glyph, instance, end and master, all reported. `apiVersion` stays `v1alpha1`.
+
 **Proof.** `renderProof` (`src/core/proof.ts`, pure) draws one master as an SVG row of its glyphs, left to right with a 0.1 em gap
 between bounding boxes. Glyphs with no contours are skipped. Behind the outlines it draws, in a fixed order, overshoot bands
 (baseline and x-height), the guide lines baseline, x-height, cap height, ascender and descender (labelled at the left edge),
