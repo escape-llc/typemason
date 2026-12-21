@@ -185,6 +185,8 @@ Randomness depends only on `seed`, glyph name and point index, never on the mast
 - Left sidebearing is from x = 0 to the outline's leftmost extent, not to its control points. Right is the mirror of that.
 - `advance` replaces both, and leaves the outline where it is.
 - Coordinates and advance are rounded once, here, half up.
+- The outline shifts by dx = left sidebearing - minX (true extreme of the curves); advance = left + width + right, rounded from the unrounded sum. An `advance` glyph has no `spacing`.
+- A negative sidebearing is an error on the glyph (one per side). An empty outline with no `advance` is an error. Anchors are token and param expressions; an anchor that refers to a port of another instance (`id.port.x`) is an error for now (issue #52).
 
 ## 9. Export
 

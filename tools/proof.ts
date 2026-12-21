@@ -7,7 +7,7 @@
 // document's metadata.name), plus <build>/<font-name>/index.html (all masters stacked) and <build>/index.html (the fonts).
 // `--font <name>` renders one Font. An explicit outdir (relative to the root) is for one Font (the named one, else the first),
 // writes no index pages and gets <master>.svg directly inside it. Exit code 0 on success; 1 with located diagnostics and nothing written.
-import { bindAll, expand, format, load, place, renderProof, resolveGlyph, type Diagnostic, type ProofGlyph } from "../src/core/index.ts";
+import { bindAll, expand, format, load, place, renderProof, resolveGlyph, space, type Diagnostic, type ProofGlyph } from "../src/core/index.ts";
 import { NodeWorkspace, readDocumentsOrExit, readSchema } from "./node-workspace.ts";
 
 const args = process.argv.slice(2);
@@ -52,8 +52,10 @@ if (problems.length === 0) {
         const e = p.skeleton ? expand(p.skeleton) : undefined;
         for (const d of [...p.diagnostics, ...(e?.diagnostics ?? [])]) if (d.severity === "error") problems.push(format(d));
         if (!e?.outline) continue;
-        const pts = e.outline.contours.flatMap((c) => [c.start, ...c.segments.map((s) => s.to)]);
-        glyphs.push({ name: g, advance: pts.length ? Math.max(...pts.map((q) => q[0])) : 0, outline: e.outline }); // advance is the rightmost x until M3 spacing
+        const sp = space(b, e.outline);
+        for (const d of sp.diagnostics) if (d.severity === "error") problems.push(format(d));
+        if (!sp.spaced) continue;
+        glyphs.push({ name: g, advance: sp.spaced.advance, outline: sp.spaced });
       }
       const first = fontDoc.spec.glyphs[0] as string;
       const r = resolveGlyph(b, first, m.name);
@@ -67,6 +69,7 @@ if (problems.length === 0) {
         master: m.name, upm: b.upm,
         guides: { xHeight: t.x_height!.v, capHeight: t.cap_height!.v, ascender: t.ascender!.v, descender: t.descender!.v, overshoot: t.overshoot!.v },
         glyphs,
+        gap: 0, // glyphs sit at their real advance
       });
       files.push({ path: `${dir}/${m.name}.svg`, svg });
       const loc = Object.entries((m as unknown as { location: Record<string, number> }).location).map(([k, v]) => `${k} ${v}`).join(", ");

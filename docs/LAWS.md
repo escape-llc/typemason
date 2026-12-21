@@ -70,6 +70,11 @@ Started 2026-12-20 from SPEC.md, AGENTS.md and the contracts of issues #11 and #
 | P11 | place | Widths never scale under a similarity | SPEC §5 | `place.test.ts` | #14 |
 | P12 | expand | A ring gives its outer contour counterclockwise, then its counter clockwise, and a flipped ring still does | SPEC §6 | `expand.test.ts` | |
 | P13 | place | A port's `dir` follows flip and rotation, declared ports included | SPEC §5 | `place.test.ts` | #14 |
+| P14 | space | The extent uses the true extremes of cubic segments (the derivative solved), never control points | SPEC §8; issue #48 | `space.test.ts` | |
+| P15 | space | The shift is dx = lsb - minX, applied to points, control points and anchors alike | SPEC §8; issue #48 | `space.test.ts` | |
+| P16 | space | An `advance` leaves the outline and anchors where they are | SPEC §8; issue #48 | `space.test.ts` | |
+| P17 | space | Rounding happens once, half up, from unrounded values (the advance from the unrounded sum); -0 is written as 0 | SPEC §8; issue #48 | `space.test.ts` | |
+| P18 | space | Structure (contour ids, point counts, segment types) is untouched | SPEC §8; AGENTS rule 5; issue #48 | `space.test.ts` | |
 
 ## Fonts as a whole
 
