@@ -225,10 +225,21 @@ definitions:
                 additionalProperties: false
                 properties:
                   end: { enum: [ start, end ] }
+                  reach:
+                    description: "segment (default): the hit must lie in the target's own rail segment. line: the target rail is an infinite line. Not allowed with a flat x or y target."
+                    enum: [ segment, line ]
                   to:
-                    description: "instance.left or instance.right: a side of the target, left and right of its travel."
-                    type: string
-                    pattern: ^[a-z_][a-z0-9_]*\.(left|right)$
+                    description: "instance.left or instance.right (a side of the target, left and right of its travel), or { x: length } or { y: length } (the vertical or horizontal line at that glyph coordinate)."
+                    oneOf:
+                      - type: string
+                        pattern: ^[a-z_][a-z0-9_]*\.(left|right)$
+                      - type: object
+                        additionalProperties: false
+                        minProperties: 1
+                        maxProperties: 1
+                        properties:
+                          x: { $ref: "#/definitions/expr" }
+                          y: { $ref: "#/definitions/expr" }
           not: { required: [ at, attach ] }
       anchors:
         type: object

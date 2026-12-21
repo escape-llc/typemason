@@ -76,35 +76,47 @@ function applyTrims(sk: Skeleton, errors: Diagnostic[]): Map<string, Trimmed> {
     if (!item.trim?.length) continue;
     const seen = new Set<string>();
     for (const t of item.trim) {
-      const head = `glyph ${sk.glyph}, instance ${item.id}, trim of the ${t.end} end to ${t.to}.${t.side}, master ${sk.master}`;
+      const goal = t.flat ? `the ${t.flat.axis} = ${t.flat.at} line` : `${t.to}.${t.side}`;
+      const head = `glyph ${sk.glyph}, instance ${item.id}, trim of the ${t.end} end to ${goal}, master ${sk.master}`;
       const fail = (why: string) => errors.push({ severity: "error", ...where(item, sk.glyph), message: `${head}: ${why}` });
       if (!isLine(item)) { fail(`only a straight (line) stroke can be trimmed; curves, rings and shapes are stage 2`); continue; }
       if (seen.has(t.end)) { fail(`the ${t.end} end is trimmed twice. Expected one trim per end`); continue; }
       seen.add(t.end);
-      const target = byId.get(t.to);
-      if (!target) { fail(`there is no instance "${t.to}" in this glyph`); continue; }
-      if (target === item) { fail(`a stroke cannot be trimmed to itself`); continue; }
-      if (!isLine(target)) { fail(`the target ${t.to} is not a straight (line) stroke; curves are stage 2`); continue; }
-      const u = unit(item.knots[0]!.dir), v = unit(target.knots[0]!.dir);
-      const den = cross(u, v);
-      if (Math.abs(den) < PARALLEL) { fail(`the ${t.to}.${t.side} rail is parallel to this stroke, so they never meet`); continue; }
-      const sign = t.side === "left" ? 1 : -1;
-      const B1 = side(target.knots[0]!, sign), B2 = side(target.knots[1]!, sign);
-      const len = (B2[0] - B1[0]) * v[0] + (B2[1] - B1[1]) * v[1];
+      if (t.flat && t.reach !== undefined) { fail(`reach (${t.reach}) cannot be combined with a flat ${t.flat.axis} target, which is already an infinite line. Expected no reach key`); continue; }
+      const u = unit(item.knots[0]!.dir);
       const k = t.end === "start" ? item.knots[0]! : item.knots[1]!;
       const K0 = item.knots[0]!;
       const along = (p: Point) => (p[0] - K0.at[0]) * u[0] + (p[1] - K0.at[1]) * u[1];
       const L = along(item.knots[1]!.at);
-      const hit = (sgn: 1 | -1): Point => {
-        const P = side(k, sgn);
-        return add(P, mul(u, cross(sub(B1, P), v) / den));
-      };
+      let hit: (sgn: 1 | -1) => Point;
+      let inRange = (_p: Point): boolean => true;
+      let rangeWhy = "";
+      if (t.flat) {
+        const i = t.flat.axis === "x" ? 0 : 1;
+        if (Math.abs(u[i]) < PARALLEL) { fail(`this stroke runs along the ${t.flat.axis} = ${t.flat.at} line, so they never meet`); continue; }
+        hit = (sgn) => { const P = side(k, sgn); return add(P, mul(u, (t.flat!.at - P[i]) / u[i])); };
+      } else {
+        const target = byId.get(t.to);
+        if (!target) { fail(`there is no instance "${t.to}" in this glyph`); continue; }
+        if (target === item) { fail(`a stroke cannot be trimmed to itself`); continue; }
+        if (!isLine(target)) { fail(`the target ${t.to} is not a straight (line) stroke; curves are stage 2`); continue; }
+        const v = unit(target.knots[0]!.dir);
+        const den = cross(u, v);
+        if (Math.abs(den) < PARALLEL) { fail(`the ${t.to}.${t.side} rail is parallel to this stroke, so they never meet`); continue; }
+        const sign = t.side === "left" ? 1 : -1;
+        const B1 = side(target.knots[0]!, sign), B2 = side(target.knots[1]!, sign);
+        const len = (B2[0] - B1[0]) * v[0] + (B2[1] - B1[1]) * v[1];
+        hit = (sgn) => { const P = side(k, sgn); return add(P, mul(u, cross(sub(B1, P), v) / den)); };
+        if (t.reach !== "line") {
+          inRange = (p) => { const s = (p[0] - B1[0]) * v[0] + (p[1] - B1[1]) * v[1]; return s >= -RANGE_TOL && s <= len + RANGE_TOL; };
+          rangeWhy = `meets the ${t.to}.${t.side} rail at`;
+        }
+      }
       const right = hit(-1), left = hit(1);
       let ok = true;
       for (const [name, p] of [["right", right], ["left", left]] as const) {
-        const s = (p[0] - B1[0]) * v[0] + (p[1] - B1[1]) * v[1];
-        if (s < -RANGE_TOL || s > len + RANGE_TOL) {
-          fail(`the ${name} side of the end meets the ${t.to}.${t.side} rail at (${p[0]}, ${p[1]}), outside that rail's own length. Expected a hit between its two ends`);
+        if (!inRange(p)) {
+          fail(`the ${name} side of the end ${rangeWhy} (${p[0]}, ${p[1]}), outside that rail's own length. Expected a hit between its two ends`);
           ok = false;
         }
         const a = along(p);

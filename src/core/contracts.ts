@@ -44,7 +44,13 @@ export interface Stroke {
   trim?: Trim[];            // from the glyph's `trim` list, applied in expand (SPEC section 6)
 }
 /** Re-cut one end of a line stroke along a side rail of the line stroke `to`. */
-export interface Trim { end: "start" | "end"; to: string; side: "left" | "right" }
+export interface Trim {
+  end: "start" | "end";
+  to: string;                          // target instance id; "" for a flat target
+  side: "left" | "right";
+  reach?: "segment" | "line";          // as written; undefined means the default (segment)
+  flat?: { axis: "x" | "y"; at: number }; // a flat target: the line x = at or y = at, evaluated for this master
+}
 export interface Knot { name?: string; at: Point; dir: number; width: number }
 export interface Shape { kind: "shape"; id: string; points: Point[]; source?: Source; trim?: Trim[] }
 
