@@ -128,9 +128,9 @@ test("M2a: the real sample, bound as a Font and by bindAll, still has zero error
 });
 const PARTS = SAMPLE.filter((f) => f.path.startsWith("parts/")).flatMap((f) =>
   parseAllDocuments(f.text).map((d) => ({ file: f.path, name: (d.toJS() as any).metadata.name as string })));
-test("M2a section 2: the sample has the 22 Parts this file tests (so no Part is skipped), and the mutation table below names every one", () => {
-  assert.equal(PARTS.length, 22);
-  assert.equal(new Set(PARTS.map((p) => p.name)).size, 22);
+test("M2a section 2: the sample has the 24 Parts this file tests (so no Part is skipped), and the mutation table below names every one", () => {
+  assert.equal(PARTS.length, 24);
+  assert.equal(new Set(PARTS.map((p) => p.name)).size, 24);
 });
 
 // ================================================================ every Part is typed in Part scope, used or not (section 2, B03)
@@ -158,9 +158,12 @@ const PART_MUTS: PartMut[] = [
   { part: "spine", used: false, file: "parts/strokes.yaml", from: "{ name: head,  at: [0.88 * width, 0.77 * height], dir: 118, width: cap }", to: "{ name: head,  at: [0.88 * width, 0.77 * height], dir: 118, width: 0.2 }", path: "spec.curve.knots[0].width", slice: "0.2" },
   { part: "bowl", used: false, file: "parts/strokes.yaml", from: "{ name: shoulder,    at: [0.6 * width,", to: "{ name: shoulder,    at: [0.6,", path: "spec.curve.knots[1].at[0]", slice: "0.6" },
   { part: "link", used: false, file: "parts/strokes.yaml", from: "{ name: end, at: [run, 0 - drop], dir: 180, width: weight }", to: "{ name: end, at: [run, 0 - drop / run], dir: 180, width: weight }", path: "spec.curve.knots[1].at[1]", slice: "0 - drop / run" },
+  // arc and hook (#45): an angle (a ratio) where a length is needed, and a length where an angle is needed
+  { part: "arc", used: false, file: "parts/arcs.yaml", from: "dir: start + sweep + 90 * sweep / abs(sweep), width: weight }", to: "dir: start + sweep + 90 * sweep / abs(sweep), width: sweep }", path: "spec.curve.knots[4].width", slice: "sweep" },
+  { part: "hook", used: false, file: "parts/arcs.yaml", from: "{ name: top,  at: [0, 0], dir: 270, width: weight }", to: "{ name: top,  at: [0, 0], dir: weight, width: weight }", path: "spec.curve.knots[0].dir", slice: "weight" },
   { part: "loop", used: false, file: "parts/strokes.yaml", from: "side: side, cap: cap, tension: round_tension }", to: "side: side, cap: hairline / stem, tension: round_tension }", path: "spec.ring.cap", slice: "hairline / stem" },
 ];
-test("M2a section 2: the mutation table covers each of the 22 Parts exactly once", () => {
+test("M2a section 2: the mutation table covers each of the 24 Parts exactly once", () => {
   assert.deepEqual([...PART_MUTS.map((m) => m.part)].sort(), PARTS.map((p) => p.name).sort());
   assert.ok(PART_MUTS.filter((m) => !m.used).length >= 12, "most of them are Parts no sample glyph uses");
 });

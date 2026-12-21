@@ -1,0 +1,48 @@
+# yaml-language-server: $schema=../schema/typemason.v1alpha1.schema.yaml
+# Curved strokes built from circular arcs.
+apiVersion: typemason/v1alpha1
+kind: Part
+metadata: { name: arc }
+spec:
+  # A circular arc centred on the Part's origin. `start` is where it begins on the circle (0 = rightmost, counterclockwise);
+  # `sweep` is how far it travels (positive counterclockwise, negative clockwise, at most 360). Always 5 knots.
+  # Sweep 0 fails on the division in `dir`; a sweep beyond 360 fails on the sqrt of a negative number in k0.
+  params:
+    radius: { type: length }
+    start:  { type: angle, default: 0 }
+    sweep:  { type: angle }
+    weight: { type: length, default: stem }
+  curve:
+    # Exact circle: a segment of angle a has handles 4/3*tan(a/4)*radius, and the tangent corner is radius*tan(a/2) away,
+    # so tension = 4/3 * tan(a/4) / tan(a/2) with a = sweep / 4 (written with sin and cos).
+    tension: 4 / 3 * sin(sweep / 16) * cos(sweep / 8) / (cos(sweep / 16) * sin(sweep / 8))
+    knots:
+      - { name: k0, at: [radius * (cos(start) + 0 * sqrt(360 - abs(sweep))), radius * sin(start)], dir: start + 90 * sweep / abs(sweep), width: weight }
+      - { name: k1, at: [radius * cos(start + sweep / 4), radius * sin(start + sweep / 4)], dir: start + sweep / 4 + 90 * sweep / abs(sweep), width: weight }
+      - { name: k2, at: [radius * cos(start + sweep / 2), radius * sin(start + sweep / 2)], dir: start + sweep / 2 + 90 * sweep / abs(sweep), width: weight }
+      - { name: k3, at: [radius * cos(start + 3 * sweep / 4), radius * sin(start + 3 * sweep / 4)], dir: start + 3 * sweep / 4 + 90 * sweep / abs(sweep), width: weight }
+      - { name: k4, at: [radius * cos(start + sweep), radius * sin(start + sweep)], dir: start + sweep + 90 * sweep / abs(sweep), width: weight }
+  ports:
+    centre: { at: [0, 0] }
+---
+# A stem that turns into a curved foot (j, f top, t foot, J). Origin is the top of the stem, travel is downward.
+# `turn` is how many degrees the stroke bends clockwise from heading 270, so the foot goes left; flip horizontally for a right foot.
+apiVersion: typemason/v1alpha1
+kind: Part
+metadata: { name: hook }
+spec:
+  params:
+    length: { type: length, default: x_height, description: The straight run }
+    radius: { type: length, default: 0.35 * x_height }
+    turn:   { type: angle, default: 90 }
+    weight: { type: length, default: stem }
+    tail:   { type: length, default: hairline, description: Width at the free end }
+  curve:
+    tension: round_tension
+    knots:
+      - { name: top,  at: [0, 0], dir: 270, width: weight }
+      - { name: bend, at: [0, 0 - length], dir: 270, width: weight }
+      - { name: mid,  at: [0 - radius + radius * cos(turn / 2), 0 - length - radius * sin(turn / 2)], dir: 270 - turn / 2, width: (weight + tail) / 2 }
+      - { name: end,  at: [0 - radius + radius * cos(turn), 0 - length - radius * sin(turn)], dir: 270 - turn, width: tail }
+  ports:
+    centre: { at: [0 - radius, 0 - length] }
