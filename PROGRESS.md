@@ -18,6 +18,12 @@ Scope note: the owner asked for no UI and no packaging work, so M5 (Bun packagin
 - `tools/proof.ts` renders every Font (`--font <name>` for one). The standard output is the stacked page `build/<font>/index.html` (all masters one under another) plus `build/index.html`; the per-master SVGs are its supporting files. An explicit outdir still means one Font's `<master>.svg` files. Tests in `tools/proof-index.test.ts`, including F01 for the straight font.
 - Weak shapes: see the PR description (`K`/`k` joint, `1` flag, `y`).
 
+### Glyphs batch B and the `round` font (issue #44, done)
+- 16 new glyphs from existing Parts, YAML only: lowercase b c d g h m p q r u; capitals B D P R; digits 0 8 (`zero eight`).
+- New Font `foundry/fonts/round.yaml` ("Typemason Round"): `.notdef`, `space`, O o n a e s, the 16 above, plus `v`. `v` is only there because the shared `bold` and `condensed` flavors have rules that name it.
+- b d p q are a ring plus a stem; B D P R use `bowl`; g is the double-story form (ring, `ear`, `link`, `loop`). F01 for the round font: `src/core/round-font.test.ts`.
+- Weak shapes: `u` has a small notch where the curve leaves the stem, `g` has a lumpy link, `m` and `r` get awkward in bold-condensed.
+
 ### M0 (done)
 - Expression files moved to `src/core/`; `npm run typecheck` is clean under strict TypeScript.
 - The Peggy grammar test runs and passes.

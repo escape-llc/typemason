@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=../schema/typemason.v1alpha1.schema.yaml
+apiVersion: typemason/v1alpha1
+kind: Glyph
+metadata: { name: g, labels: { case: lower, form: round } }
+spec:
+  unicodes: [U+0067]
+  params:
+    width: 0.96 * x_height
+    upper: 0.7 * x_height
+    low: 0.56 * x_height
+    loop_w: 0.9 * width
+    join_x: 0.78 * width
+    seat: x_height + overshoot - upper
+  use:
+    - { id: bowl, part: ring, with: { width: width, height: upper + overshoot }, at: [0, seat] }
+    - { id: ear, part: ear, at: [0.8 * width, 0.9 * x_height] }
+    - { id: link, part: link, with: { run: width / 2 - join_x, drop: seat + hairline / 2 + overshoot - descender - low }, at: [join_x, seat + hairline / 2] }
+    - { id: loop, part: loop, with: { width: loop_w, height: low }, attach: { top: link.end } }
+  spacing: { left: round, right: round }

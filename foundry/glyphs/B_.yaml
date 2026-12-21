@@ -1,0 +1,12 @@
+﻿# yaml-language-server: $schema=../schema/typemason.v1alpha1.schema.yaml
+apiVersion: typemason/v1alpha1
+kind: Glyph
+metadata: { name: B, labels: { case: upper, form: mixed } }
+spec:
+  unicodes: [U+0042]
+  params: { width: 1.18 * x_height, mid: 0.54 * cap_height, lower: 0.54 * cap_height + hairline / 2 }
+  use:
+    - { id: stem, part: stem, with: { height: cap_height } }
+    - { id: top, part: bowl, with: { width: 0.95 * (width - stem), height: cap_height - mid + hairline / 2 }, at: [stem, mid - hairline / 2] }
+    - { id: bottom, part: bowl, with: { width: width - stem, height: lower }, at: [stem, 0] }
+  spacing: { left: straight, right: round }

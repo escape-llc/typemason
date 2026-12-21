@@ -1,0 +1,11 @@
+# yaml-language-server: $schema=../schema/typemason.v1alpha1.schema.yaml
+apiVersion: typemason/v1alpha1
+kind: Glyph
+metadata: { name: h, labels: { case: lower, form: arched } }
+spec:
+  unicodes: [U+0068]
+  params: { width: 0.98 * x_height }
+  use:
+    - { id: left, part: ascender }
+    - { id: arch, part: shoulder, with: { span: width - stem }, attach: { base: left.base_right } }
+  spacing: { left: straight, right: arch }
