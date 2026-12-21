@@ -19,6 +19,12 @@ const round = (x: number): number => { const r = Math.floor(x + 0.5); return r =
 // ---------------------------------------------------------------- a small deterministic plist writer
 type PV = string | number | PV[] | { [k: string]: PV };
 const TAB = "\t";
+/** Optional Font spec fields written to fontinfo.plist (SPEC section 9): Font field, UFO fontinfo key. */
+const METADATA_KEYS: [string, string][] = [
+  ["copyright", "copyright"], ["trademark", "trademark"], ["description", "openTypeNameDescription"],
+  ["designer", "openTypeNameDesigner"], ["designerUrl", "openTypeNameDesignerURL"], ["manufacturer", "openTypeNameManufacturer"],
+  ["license", "openTypeNameLicense"], ["licenseUrl", "openTypeNameLicenseURL"],
+];
 function plistValue(v: PV, depth: number): string {
   const pad = TAB.repeat(depth);
   if (typeof v === "string") return `${pad}<string>${escText(v)}</string>\n`;
@@ -113,6 +119,7 @@ export function exportFont(bound: Bound, built: Built): { files: OutFile[]; diag
     // fontinfo from the master's merged tokens
     const info: { [k: string]: PV } = { familyName: String(spec.family), styleName: m.name, unitsPerEm: b.upm, versionMajor: major, versionMinor: minor };
     if (spec.vendorId !== undefined) info.openTypeOS2VendorID = String(spec.vendorId);
+    for (const [field, key] of METADATA_KEYS) if (spec[field] !== undefined) info[key] = String(spec[field]);
     const mg = merge(b, glyphNames[0]!, m.name);
     const rs = mg.merged ? resolve(b, mg.merged) : undefined;
     diagnostics.push(...(rs ? [] : mg.diagnostics));
