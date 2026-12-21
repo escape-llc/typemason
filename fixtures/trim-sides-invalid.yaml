@@ -1,0 +1,13 @@
+# Must-fail cases for the trim key added in stage 1c: `sides` (issue #56). Same shape as trim-reach-invalid.yaml:
+# each case edits one valid file; loading the workspace must fail with the given message.
+# Driven by src/core/trim-sides.test.ts. Every case edits the `right` instance of glyphs/v.yaml.
+# Geometry errors (overlapping sides on one end, inversion on one side, ...) need a built glyph and are tested in the .test.ts file.
+# Messages are the schema validator's own: "must be equal to one of the allowed values" for an enum; where the schema may phrase a
+# type error in more than one way only the common prefix "must" is pinned, so these cases check that loading fails, not how.
+- { file: glyphs/v.yaml, replace: "with: { run: spread } }", by: "with: { run: spread }, trim: [{ end: end, to: left.right, sides: middle }] }", message: must be equal to one of the allowed values }
+- { file: glyphs/v.yaml, replace: "with: { run: spread } }", by: "with: { run: spread }, trim: [{ end: end, to: left.right, sides: Left }] }", message: must be equal to one of the allowed values }
+- { file: glyphs/v.yaml, replace: "with: { run: spread } }", by: "with: { run: spread }, trim: [{ end: end, to: left.right, sides: 1 }] }", message: must be equal to one of the allowed values }
+- { file: glyphs/v.yaml, replace: "with: { run: spread } }", by: "with: { run: spread }, trim: [{ end: end, to: left.right, sides: true }] }", message: must be equal to one of the allowed values }
+- { file: glyphs/v.yaml, replace: "with: { run: spread } }", by: "with: { run: spread }, trim: [{ end: end, to: left.right, sides: [left] }] }", message: must }
+- { file: glyphs/v.yaml, replace: "with: { run: spread } }", by: "with: { run: spread }, trim: [{ end: end, to: { y: 70 }, sides: up }] }", message: must be equal to one of the allowed values }
+- { file: glyphs/v.yaml, replace: "with: { run: spread } }", by: "with: { run: spread }, trim: [{ end: end, to: left.right, side: left }] }", message: "must NOT have additional properties (side)" }
