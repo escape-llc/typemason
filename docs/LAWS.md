@@ -1,0 +1,85 @@
+# Register of laws
+
+The register `contributing/TEST_FIRST.md` asks for. Each entry is a law the code must obey and its source outside the code. Coverage says whether a test checks the law:
+- **law**: a test checks it generally (property test, exhaustive sweep, or a loop over every real instance).
+- **example**: only hand-picked examples.
+- **none**: no test checks it.
+
+A law covered by **example** or **none** is a backlog item: when it gets an issue, put the number in the Backlog column. A test author who adds a law test updates Coverage in the same PR. A source of "the code does this" does not count; such pinned behaviour is listed under [Narration only](#narration-only-not-laws).
+
+Every PR that changes what a law covers edits this file. Step 0 of a change lists the applicable law IDs in the issue (`Laws: E01, M02`).
+
+Started 2026-12-20 from SPEC.md, AGENTS.md and the contracts of issues #11 and #12. Coverage was judged from the test names in `src/core/*.test.ts` and `tools/check.test.ts`; verify against the tests before relying on a row.
+
+## Expressions and units (`src/core/expr.*`, `units.ts`)
+
+| ID | Object | Law | Source outside the code | Coverage | Backlog |
+|---|---|---|---|---|---|
+| E01 | `evalTyped` | length ± ratio is an error unless the ratio is a literal 0; same-type sums keep the type | SPEC §4 table; `fixtures/resolve.yaml` (`x_height + 10`) | example | |
+| E02 | `evalTyped` | length × ratio and length ÷ ratio are lengths; length ÷ length is a ratio | SPEC §4 table | example | |
+| E03 | `evalTyped` | length × length and ratio ÷ length are errors | SPEC §4 table | example | |
+| E04 | `evalTyped` | A literal 0 adapts to either unit | SPEC §4 | example | |
+| E05 | `min` `max` `clamp` `lerp` | Arguments share a type; `lerp`'s third argument is a ratio | SPEC §4 table | example | |
+| E06 | `sin` `cos` | Angle in degrees (a ratio) gives a ratio; `sin(180)` is 0 and `cos(60)` is 0.5 exactly | Trigonometry; issue #12 ruling (9-decimal rounding) | example (standard angles) | |
+| E07 | `sin` `cos` | sin² + cos² = 1 within rounding, any angle | Pythagorean identity | none | |
+| E08 | `atan2` | Result is an angle in (-180, 180]; `atan2(0, 0)` is an error; both arguments share a type | Definition of atan2; issue #12 | example | |
+| E09 | `hypot` | Never negative, symmetric, keeps the unit; `hypot(3, 4)` is 5 | Pythagoras; issue #12 | example | |
+| E10 | `sqrt` | Ratio only; negative is an error | Definition; issue #12 | example | |
+| E11 | all functions | Results are rounded to 9 decimals so every JS engine gives the same value | Issue #12 ruling; AGENTS rule 8 | example | |
+| E12 | `nonlinear` | An expression that does not move linearly with a varying token is flagged; trig is always nonlinear | SPEC §10 warnings; issue #12 | example | |
+| E13 | grammar | `expr.parser.js` is exactly what `expr.peggy` generates | Generated-file rule (PROGRESS, M0) | law (stale-parser test) | |
+| E14 | evaluator | Division by zero is an error, never Infinity | Arithmetic; AGENTS rule 7 | example | |
+
+## Merge and resolve (`merge.ts`, `resolve.ts`)
+
+| ID | Object | Law | Source outside the code | Coverage | Backlog |
+|---|---|---|---|---|---|
+| M01 | `merge` | Values are set in three passes (font-wide, label rules, `matchNames` rules), each in stack order; later beats earlier and specific beats general | SPEC §3 | example | |
+| M02 | `merge` | `prev` is the lower layer's expression, substituted at merge time | SPEC §3 | example | |
+| M03 | `resolve` | A param may not share a token's name; scope is params then tokens | SPEC §4 | example | |
+| M04 | `resolve` | A dependency cycle is an error that prints its path | SPEC §4 | example | |
+| M05 | `resolve` | The five required tokens (`x_height`, `cap_height`, `ascender`, `descender`, `line_gap`) must be lengths | SPEC §9 (metrics) and §4 | example | |
+| M06 | `useGlyph`, `parts` | Swapping a part or drawing a glyph with another's structure follows the merge rules | SPEC §3, §11.6 | example | |
+| M07 | `resolve` | All problems are reported, not just the first | AGENTS rule 7; SPEC §10 | example | |
+
+## Bind and diagnostics (issue #11, tests committed, implementation pending)
+
+| ID | Object | Law | Source outside the code | Coverage | Backlog |
+|---|---|---|---|---|---|
+| B01 (L1) | `Diagnostic` | The text at `[line:col, endLine:endCol)` of the source file contains the reported value text; lines and columns are 1-based, columns UTF-16, end exclusive | Definition of a span; issue #11 | none until #11 merges (tests written as property) | #11 |
+| B02 (L2) | `merge` `resolve` `explain` `resolveGlyph` | None accepts anything that did not come from `bind` | Owner ruling "everything should bind before it can be run" | none until #11 merges | #11 |
+| B03 (L3) | `bind` | Any input `resolve` rejects for a name, reference, port or unit reason is already rejected by `bind` (limited until M2 types `at`, `with`, `anchors`, `advance`) | Owner ruling; issue #11 | none until #11 merges | #11, #14 |
+| B04 (L4) | diagnostics | Sorted by file, line, column, message, de-duplicated; same input gives byte-identical output | SPEC §11.3; AGENTS rule 8 | none until #11 merges | #11 |
+| B05 | `bind` | An undeclared param in a flavor rule is an error | Owner decision, issue #11 | none until #11 merges | #11 |
+| B06 | `bind` | `join: smooth` requires `dir` on both ports | Owner ruling on tangency | none until #11 merges | #11, #14 |
+
+## Place and expand (SPEC §5 and §6; nothing implemented yet, M2)
+
+| ID | Object | Law | Source outside the code | Coverage | Backlog |
+|---|---|---|---|---|---|
+| P01 | place | Order for one instance is flip, rotate, translate | SPEC §5 | none | #14 |
+| P02 | place | One `attach` makes the two ports meet; with `join: smooth` the part is first rotated so the port directions agree | SPEC §5 | none | #14 |
+| P03 | place | Two `attach`es apply a similarity transform: both ends land on their targets, interior knots follow it, widths do not change | SPEC §5 | none | #14 |
+| P04 | place | A two-ended attach does not constrain end tangents | Owner ruling (tangency) | none | #14 |
+| P05 | expand | Each knot gives one point per side at half its width along the normal | SPEC §6 | none | #14 |
+| P06 | expand | Handles are `tension` × the distance to the tangents' meeting point (at most d) when they meet ahead of both points, else d ÷ 3 | SPEC §6 | none | #14 |
+| P07 | expand | Nothing is subdivided to fit a curve better | SPEC §6; AGENTS rule 5 | none | #14 |
+| P08 | expand | Outer contours run counterclockwise and counters clockwise, also after a flip | SPEC §6 | none | #14 |
+
+## Fonts as a whole
+
+| ID | Object | Law | Source outside the code | Coverage | Backlog |
+|---|---|---|---|---|---|
+| F01 | every glyph | All masters give the same contours, points and segment types in the same order | AGENTS rule 5; SPEC §11 | none | #14 |
+| F02 | pipeline | The same input gives byte-identical output | AGENTS rule 8 | none | #14 |
+| F03 | sources | Nothing absolute in sources except `upm` | AGENTS rule 6 | none (the checker does not look for raw coordinates) | |
+| F04 | `Part` descriptors | Every document validates against the schema and every name, port and function it uses exists | `schema/`; `tools/check.ts` | law (`npm run check` over every real document; `tools/check.test.ts` cases) | |
+| F05 | proof | A rendered proof exists and has been looked at after any geometry change | AGENTS rule 10 | none (a human step) | |
+
+## Narration only (not laws)
+
+Behaviour a test pins because the code does it today, with no source outside the code. These catch regressions but never set a Coverage entry.
+
+- The exact wording of most error messages. Only messages pinned by `fixtures/invalid.yaml` are contract.
+- The default values in `parts/*.yaml` (for example `serif.reach` of 0.9 × stem, `tail.sweep` of 0.3 × x_height). They are design choices awaiting a proof image in M2.
+- The port names of the new Parts (`seat_left`, `top_join` and so on) until a glyph uses them.
