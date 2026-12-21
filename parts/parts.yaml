@@ -25,7 +25,7 @@ spec:
     weight: { type: length, default: hairline }
   line: { from: [0, 0], to: [length, 0], width: weight, cut: square }
   ports:
-    start: { at: [0, 0], dir: 180, width: weight }
+    start: { at: [0, 0], dir: 0, width: weight }
     end:   { at: [length, 0], dir: 0, width: weight }
 ---
 apiVersion: typemason/v1alpha1
@@ -119,9 +119,9 @@ spec:
     shear:  { type: ratio, default: 0 }
   shape:
     points:
-      - [0, weight / 2]
-      - [reach - shear * weight, weight / 2]
-      - [reach + shear * weight, 0 - weight / 2]
       - [0, 0 - weight / 2]
+      - [reach + shear * weight, 0 - weight / 2]
+      - [reach - shear * weight, weight / 2]
+      - [0, weight / 2]
   ports:
     root: { at: [0, 0], dir: 0, width: weight }

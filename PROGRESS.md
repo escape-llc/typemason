@@ -35,6 +35,10 @@ Scope note: the owner asked for no UI and no packaging work, so M5 (Bun packagin
 - Contract change: `Diagnostic` and `Source` changed shape (above); `merge(bound, glyph, master)`, `resolve(bound, merged)`, `explain(bound, glyph, name, master)` lose the font argument. No schema change, no `apiVersion` bump.
 - Step 3 dispute, settled by the arbiter: `bind.test.ts` expected no unused-Part warning for `Part/bowl`, but since #13 the closed `bowl` is unused (`a` uses `cup`), so SPEC section 10 is right and the test list was fixed. Mutation proofs: no freeze (1 failed), any object accepted (66), column 0-based (148), localeCompare sort (3), no copy (0 failed, a real gap, fixed with a new test, now 1). The compile-time half of the Bound rule is `bound.types.test.ts`.
 
+### M2c: expand and Part fixes (issue #33, done)
+- New `src/core/expand.ts`: `expand(skeleton) -> { outline?, diagnostics }`. Open strokes (2n segments, square or flat cut), rings (outer ccw, counter cw), shapes; handle rule per SPEC section 6; all errors reported with doc, path and span. `Stroke` gained `geometry: "line" | "curve"` (segment type follows it, not tension) and `source?`; `Shape` gained `source?`. Laws P05-P10 and P12 are covered by `src/core/expand.test.ts` (55 tests, written first by an independent author); P11 and P13 wait for `place` (M2b).
+- Part fixes: `terminal` and `spur` point lists reversed to counterclockwise; `crossbar.start` dir 180 to 0 (a port `dir` is the stroke's heading); `arm.rise` has no default. Serif, tittle, ear, finial and link ports were checked against the same rule and need no change. SPEC sections 2, 5, 6, 13 and `docs/LAWS.md` (P09-P13) updated.
+
 ### Notes
 - Contract change: `Source` gained `usesPrev`, and `below` now always points at the layer underneath (used by `explain`). No schema change.
 

@@ -36,12 +36,14 @@ export interface Stroke {
   kind: "stroke";
   id: string;               // instance id, used in messages
   closed: boolean;          // true for a ring
+  geometry: "line" | "curve"; // decided by the Part's kind (rings are "curve"); decides the segment type, never tension
   knots: Knot[];
   tension: number;
   cut: "square" | "flat";
+  source?: Source;          // the `use[i]` entry that made it, for error messages
 }
 export interface Knot { name?: string; at: Point; dir: number; width: number }
-export interface Shape { kind: "shape"; id: string; points: Point[] }
+export interface Shape { kind: "shape"; id: string; points: Point[]; source?: Source }
 
 /** 3. expand: closed cubic contours. Outer runs counterclockwise, counters clockwise. */
 export interface Outline { glyph: string; master: string; contours: Contour[] }
