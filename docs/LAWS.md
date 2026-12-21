@@ -103,3 +103,4 @@ Behaviour a test pins because the code does it today, with no source outside the
 - The exact wording of most error messages. Only messages pinned by `fixtures/invalid.yaml` are contract.
 - The default values in `foundry/parts/*.yaml` (for example `serif.reach` of 0.9 × stem, `tail.sweep` of 0.3 × x_height). They are design choices awaiting a proof image in M2.
 - The port names of the new Parts (`seat_left`, `top_join` and so on) until a glyph uses them.
+- The specimen page: slider step, default size 64 px, the candidate word list for the default text (issue #59; judged by image, tests only wire it).
