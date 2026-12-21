@@ -86,7 +86,7 @@ const LN_PARAMS = "  params:\n    dx: { type: length, default: 0 }\n    dy: { ty
 const LN_BODY = "  line: { from: [0, 0], to: [dx, dy], width: w, cut: square }\n";
 const TEST_PARTS: F[] = [
   { path: "flavors/pl.yaml", text: hdr("Flavor", "pl") + "  type: Style\n  tokens:\n    u: 0.01 * upm\n" },
-  // The swap flavor: in the master that lists it, every use of part `ln` draws `lnb` (a copy of ln under another name).
+  // The swap flavor (a Style flavor, so listed on the Font, not on a master): every use of part `ln` draws `lnb` (a copy of ln under another name).
   { path: "flavors/sw.yaml", text: hdr("Flavor", "sw") + "  type: Style\n  parts: { ln: lnb }\n" },
   // A straight line stroke from (0,0) to (dx,dy), width w, square cut.
   part("ln", LN_PARAMS + LN_BODY),
@@ -103,14 +103,13 @@ const TEST_PARTS: F[] = [
 const withLayer = (files: F[]): F[] => edit(files, "fonts/first-slice.yaml", "layers: [base, grotesque]", "layers: [base, grotesque, pl]");
 
 interface Opts { anchors?: string; advance?: string }
-/** The test glyph "zp": one flow-style line per `use` entry. Master "bold" additionally lists the swap flavor `sw`. */
+/** The test glyph "zp": one flow-style line per `use` entry.  */
 function zp(use: string[], o: Opts = {}): F[] {
   const text = hdr("Glyph", "zp") + "  use:\n" + use.map((u) => `    - ${u}\n`).join("") +
     (o.anchors ? `  anchors: ${o.anchors}\n` : "") +
     (o.advance ? `  advance: ${o.advance}\n` : "  spacing: { left: straight, right: straight }\n");
   let files: F[] = [...SAMPLE, ...TEST_PARTS, { path: "glyphs/zp.yaml", text }];
   files = edit(files, "fonts/first-slice.yaml", ", s, v]", ", s, v, zp]");
-  files = edit(files, "fonts/first-slice.yaml", "layers: [bold] }", "layers: [bold, sw] }");
   return withLayer(files);
 }
 function bound(files: F[]): object {
@@ -383,14 +382,17 @@ test("inspect ports: every dir is in [0,360)", () => {
 
 // ================================================================ params and part name
 test("inspect params: an instance reports its resolved `with` values in font units, and its part name", () => {
-  const r = run(["{ id: bar, part: ln, with: { dx: 50 * u } }", "{ id: bare, part: ln }"]);
+  const r = run(["{ id: bar, part: ln, with: { dx: 50 * u } }", "{ id: bare, part: sh }"]);
   assert.deepEqual(inst(r, "bar").params, { dx: 500 });
   assert.equal(inst(r, "bar").part, "ln");
   assert.deepEqual(inst(r, "bare").params, {});
 });
-test("inspect params: the part name is the part finally drawn, after a flavor swap (regular draws ln, bold draws lnb)", () => {
-  const b = bound(zp([STEM()]));
-  assert.equal(inst(inspect(b, "zp", "regular"), "st").part, "ln");
+test("inspect params: the part name is the part finally drawn, after a flavor swap (without the Style flavor sw: ln; with it on the Font: lnb, in every master)", () => {
+  const plain = bound(zp([STEM()]));
+  assert.equal(inst(inspect(plain, "zp", "regular"), "st").part, "ln");
+  assert.equal(inst(inspect(plain, "zp", "bold"), "st").part, "ln");
+  const b = bound(edit(zp([STEM()]), "fonts/first-slice.yaml", "layers: [base, grotesque, pl]", "layers: [base, grotesque, pl, sw]"));
+  assert.equal(inst(inspect(b, "zp", "regular"), "st").part, "lnb");
   assert.equal(inst(inspect(b, "zp", "bold"), "st").part, "lnb");
   assert.deepEqual(inst(inspect(b, "zp", "bold"), "st").params, { dy: 500 });
 });
@@ -664,9 +666,9 @@ function cpFiles(): F[] {
     text: hdr("Glyph", name) + `  unicodes: [${cp}]\n  use:\n    - ${body}\n  spacing: { left: straight, right: straight }\n`,
   });
   let files: F[] = [...SAMPLE, ...TEST_PARTS,
-    g("tup", "U+0041"), g("tlow", "U+0061"), g("tdig", "U+0035"), g("tbang", "U+0021"), g("tplus", "U+002B"), g("tmark", "U+0301"),
+    g("tup", "U+0041"), g("tlow", "U+0062"), g("tdig", "U+0035"), g("tbang", "U+0021"), g("tplus", "U+002B"), g("tmark", "U+0301"),
     g("tbad", "U+0042", "{ id: bad, part: cwsh }")];
-  files = edit(files, "fonts/first-slice.yaml", "glyphs: [.notdef, space, H, O, a, e, n, o, s, v]", "glyphs: [.notdef, space, tup, tlow, tdig, tbang, tplus, tmark, tbad]");
+  files = edit(files, "fonts/first-slice.yaml", "glyphs: [.notdef, space, H, O, a, e, n, o, s, v]", "glyphs: [.notdef, space, H, O, a, e, n, o, s, v, tup, tlow, tdig, tbang, tplus, tmark, tbad]");
   return withLayer(files);
 }
 const cps = (): CodepointEntry[] => listCps(bound(cpFiles()), FONT);
@@ -687,7 +689,7 @@ test("listCodepoints classes: A letter-upper, a letter-lower, 5 digit, ! punctua
 });
 test("listCodepoints: each entry names its glyph and the character", () => {
   const l = cps();
-  const want: [number, string, string][] = [[0x41, "tup", "A"], [0x61, "tlow", "a"], [0x35, "tdig", "5"], [0x21, "tbang", "!"], [0x2b, "tplus", "+"], [0x301, "tmark", "\u0301"]];
+  const want: [number, string, string][] = [[0x41, "tup", "A"], [0x62, "tlow", "b"], [0x35, "tdig", "5"], [0x21, "tbang", "!"], [0x2b, "tplus", "+"], [0x301, "tmark", "\u0301"]];
   for (const [cp, glyph, ch] of want) {
     assert.equal(entry(l, cp).glyph, glyph, `U+${cp.toString(16)} glyph`);
     assert.equal(entry(l, cp).char, ch, `U+${cp.toString(16)} char`);
@@ -695,7 +697,7 @@ test("listCodepoints: each entry names its glyph and the character", () => {
 });
 test("listCodepoints status: built glyphs are \"built\", a glyph with an error is \"error\"", () => {
   const l = cps();
-  for (const cp of [0x41, 0x61, 0x35, 0x21, 0x2b, 0x301]) assert.equal(entry(l, cp).status, "built", `U+${cp.toString(16)}`);
+  for (const cp of [0x41, 0x61, 0x62, 0x35, 0x21, 0x2b, 0x301]) assert.equal(entry(l, cp).status, "built", `U+${cp.toString(16)}`);
   assert.equal(entry(l, 0x42).status, "error");
   assert.equal(entry(l, 0x42).glyph, "tbad");
 });
@@ -710,8 +712,8 @@ test("listCodepoints missing: every printable ASCII codepoint U+0021..U+007E app
   const l = cps();
   for (let cp = 0x21; cp <= 0x7e; cp++) assert.equal(l.filter((x) => x.codepoint === cp).length, 1, `U+${cp.toString(16)} appears once`);
   assert.deepEqual(l.filter((x) => x.status === "missing" && (x.codepoint < 0x20 || x.codepoint > 0x7e)), []);
-  // Of the 94 codepoints U+0021..U+007E, six are listed (A a 5 ! + and B): 88 are missing.
-  assert.equal(l.filter((x) => x.status === "missing" && x.codepoint >= 0x21 && x.codepoint <= 0x7e).length, 94 - 6);
+  // Of the 94 codepoints U+0021..U+007E, 14 are listed: the test glyphs A B b 5 ! + and the sample glyphs H O a e n o s v (U+0048 U+004F U+0061 U+0065 U+006E U+006F U+0073 U+0076): 80 are missing.
+  assert.equal(l.filter((x) => x.status === "missing" && x.codepoint >= 0x21 && x.codepoint <= 0x7e).length, 94 - 14);
 });
 test("listCodepoints ordering: entries come in ascending codepoint order, no duplicates", () => {
   const l = cps();
