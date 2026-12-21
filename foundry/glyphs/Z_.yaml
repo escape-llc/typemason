@@ -4,9 +4,21 @@ kind: Glyph
 metadata: { name: Z, labels: { case: upper, form: straight } }
 spec:
   unicodes: [U+005A]
-  params: { width: 1.2 * x_height, foot: 0.6 * stem }
+  # Both ends of the diagonal are trimmed flush to the bars (`trim`). `run` is solved so the outer top-right corner
+  # sits on the top bar's right end and (by symmetry) the outer bottom-left corner on the base bar's left end, so the
+  # diagonal's outer edges run on from the bars' corners. `foot` is how far the centreline starts in from the left.
+  params:
+    width: 1.2 * x_height
+    rise: cap_height - 2 * hairline
+    k: stem / rise
+    run: (width - k * hypot(width, rise * sqrt(1 - k * k))) / (1 - k * k)
+    foot: k * hypot(run, rise) / 2
   use:
     - { id: top, part: crossbar, with: { length: width }, at: [0, cap_height - hairline / 2] }
     - { id: base, part: crossbar, with: { length: width }, at: [0, hairline / 2] }
-    - { id: slant, part: diagonal, with: { run: width - 2 * foot, rise: cap_height }, at: [foot, 0] }
+    - id: slant
+      part: diagonal
+      with: { run: run, rise: rise }
+      at: [foot, hairline]
+      trim: [{ end: end, to: top.right }, { end: start, to: base.left }]
   spacing: { left: straight, right: straight }
