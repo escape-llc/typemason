@@ -10,3 +10,4 @@ app/src-tauri/target/
 __pycache__/
 .DS_Store
 .worktree/
+app/src-tauri/gen/

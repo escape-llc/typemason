@@ -1,0 +1,1557 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "name": "toolcrib",
+  "version": "0.18.0",
+  "description": "Per-category slice of component-manifest.json's \"components\" array (category: Data Display), for on-demand detail without loading the full manifest. See component-manifest.json for themeSystem/zIndexScale/eventBus and cross-category data.",
+  "category": "Data Display",
+  "components": [
+    {
+      "name": "Accordion",
+      "import": "import { Accordion } from '#toolcrib'",
+      "props": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for event bus targeting. Auto-generated if omitted."
+        },
+        "items": {
+          "type": "AccordionItemData[]",
+          "required": true,
+          "description": "Array of items to render as accordion panels."
+        },
+        "type": {
+          "type": "'single' | 'multiple'",
+          "default": "'single'",
+          "description": "`'single'` allows only one panel open at a time. `'multiple'` allows any combination."
+        },
+        "defaultValue": {
+          "type": "string",
+          "description": "Value of the initially expanded panel (for `type='single'`)."
+        },
+        "overrides": {
+          "type": "Partial<AccordionSliceState>",
+          "description": "Per-instance overrides for header padding, item gap, variant, and panel animation."
+        }
+      },
+      "constraints": "For a long list of many items, wrap each item's `content` value in `<DeferredContent estimatedHeight={...}>` to defer off-screen ones (each item is content-sized, not flex-fill, so this is safe)",
+      "category": "Data Display",
+      "description": "Data-driven collapsible panel group with animations"
+    },
+    {
+      "name": "Avatar",
+      "import": "import { Avatar } from '#toolcrib'",
+      "props": {
+        "src": {
+          "type": "string",
+          "description": "Image URL. Falls back to `fallback` if omitted, loading, or failing to load."
+        },
+        "alt": {
+          "type": "string",
+          "description": "Accessible alt text for the image."
+        },
+        "fallback": {
+          "type": "ReactNode",
+          "required": true,
+          "description": "Content shown while `src` is missing/loading/erroring — typically initials."
+        },
+        "size": {
+          "type": "'sm' | 'md' | 'lg'",
+          "default": "'md'",
+          "description": "Diameter."
+        },
+        "fallbackDelayMs": {
+          "type": "number",
+          "description": "Delay in milliseconds before the fallback renders while the image is\nstill loading, avoiding a flash of fallback content for a fast-loading\nimage. Omitted by default — the fallback renders immediately with no\nartificial delay unless one is passed, so defaulting this to a\nnonzero value here would force every avatar\nwith no `src` — the common initials-only case — to sit blank for that\nlong before showing its fallback, for no benefit."
+        },
+        "overrides": {
+          "type": "Partial<AvatarSliceState>",
+          "description": "Per-instance override for the avatar's shape."
+        }
+      },
+      "category": "Data Display",
+      "description": "User/entity avatar image with automatic initials fallback"
+    },
+    {
+      "name": "Badge",
+      "import": "import { Badge } from '#toolcrib'",
+      "props": {
+        "subtheme": {
+          "type": "'error' | 'success' | 'warning' | 'info'",
+          "description": "Apply a subtheme colour (one of the 4 fixed status colors). Falls back to the nearest `<StyleDomainProvider>`'s if omitted, then a neutral grey. Wins over `variant` if both are set."
+        },
+        "variant": {
+          "type": "'primary' | 'secondary'",
+          "description": "Identity color from the harmony palette (`primary`/`secondary`) — for a branded/labeled badge that isn't a status indicator. Ignored if `subtheme` is set."
+        },
+        "appearance": {
+          "type": "'soft' | 'solid' | 'outline'",
+          "default": "'soft'",
+          "description": "Visual treatment for whichever color `subtheme`/`variant` resolves to. `'outline'` is the hollow style."
+        },
+        "size": {
+          "type": "'sm' | 'md'",
+          "default": "'md'",
+          "description": "Badge size, controlling padding and font-size."
+        },
+        "icon": {
+          "type": "ReactNode",
+          "description": "Icon rendered before the label text."
+        }
+      },
+      "category": "Data Display",
+      "description": "Small status/label pill with the same four semantic subthemes as `<Toast>`/`<DataTable rowSubtheme>`, plus identity-color `variant`s and `soft`/`solid`/`outline` appearances"
+    },
+    {
+      "name": "BarChart",
+      "import": "import { BarChart } from '#toolcrib'",
+      "props": {
+        "categories": {
+          "type": "string[]",
+          "required": true,
+          "description": "X-axis category labels, one per data position."
+        },
+        "series": {
+          "type": "ChartSeries[]",
+          "required": true,
+          "description": "One or more series, each with one value per `categories` entry. A single series renders ungrouped bars and no legend."
+        },
+        "width": {
+          "type": "number",
+          "default": "480",
+          "description": "SVG width in pixels."
+        },
+        "height": {
+          "type": "number",
+          "default": "280",
+          "description": "SVG height in pixels, including the axis band."
+        },
+        "title": {
+          "type": "string",
+          "default": "'Bar chart'",
+          "description": "Accessible name for the chart, and its visible caption when given."
+        },
+        "legendPosition": {
+          "type": "'bottom' | 'side'",
+          "description": "`'bottom'` (default) wraps the legend below the chart; `'side'` places it beside the chart, stacked vertically."
+        },
+        "overrides": {
+          "type": "Partial<ChartSliceState>",
+          "description": "Per-instance override for the chart's gridline visibility."
+        }
+      },
+      "category": "Data Display",
+      "description": "Grouped vertical bar chart for categorical comparisons"
+    },
+    {
+      "name": "Breadcrumb",
+      "import": "import { Breadcrumb } from '#toolcrib'",
+      "slots": [
+        "Item",
+        "Separator"
+      ],
+      "slotProps": {
+        "Item": {
+          "href": {
+            "type": "string",
+            "description": "Href for this crumb's link. Omit for the current page (the last item is automatically non-interactive regardless), or for a grouping crumb with no page of its own: with neither href nor onClick, a middle crumb renders as plain text."
+          },
+          "onClick": {
+            "type": "() => void",
+            "description": "Click handler, for a JS-driven crumb instead of a real link."
+          }
+        }
+      },
+      "slotDescriptions": {
+        "Item": "`data-*` attributes land on the crumb's rendered element (the link, or the text for the current page)."
+      },
+      "props": {
+        "separator": {
+          "type": "ReactNode",
+          "default": "`<Breadcrumb.Separator />` (a \"›\" glyph)",
+          "description": "Separator rendered between items."
+        },
+        "overrides": {
+          "type": "Partial<BreadcrumbSliceState>",
+          "description": "Per-instance override for item gap."
+        }
+      },
+      "category": "Data Display",
+      "antiPatternAvoid": "Hand-roll a breadcrumb trail with manual truncation/overflow logic",
+      "antiPatternInstead": "Use `<Breadcrumb>` — collapses middle items into a `<DropdownMenu>` automatically once the trail overflows its container",
+      "description": "Breadcrumb trail built on React Aria Components, collapsing middle items into a `<DropdownMenu>` on overflow"
+    },
+    {
+      "name": "Carousel",
+      "import": "import { Carousel } from '#toolcrib'",
+      "props": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for event bus targeting. Auto-generated if omitted."
+        },
+        "slides": {
+          "type": "CarouselSlideItem[]",
+          "required": true,
+          "description": "Array of slides to render."
+        },
+        "loop": {
+          "type": "boolean",
+          "default": "false",
+          "description": "Whether the carousel wraps from the last slide back to the first (and\nvice versa) instead of stopping at the ends."
+        },
+        "autoplay": {
+          "type": "{ delayMs: number }",
+          "description": "When provided, automatically advances to the next slide every `delayMs`. Omit for no autoplay."
+        },
+        "onSlideChange": {
+          "type": "(index: number) => void",
+          "description": "Change callback fired whenever the active slide changes, from drag, arrow click, dot click, or autoplay."
+        },
+        "overrides": {
+          "type": "Partial<CarouselSliceState> & { subtheme?: SubthemeName }",
+          "description": "Per-instance overrides for arrow size, dot size/colour, and slide gap."
+        }
+      },
+      "category": "Data Display",
+      "antiPatternAvoid": "Hand-roll swipe/drag physics, loop index math, or a `setInterval`-only slideshow for a slide viewport",
+      "antiPatternInstead": "Use `<Carousel>` — `embla-carousel-react` owns the drag/swipe/loop math; nav arrows and dot indicators are already themed and wired to it",
+      "description": "Swipeable slide carousel with drag/loop physics via embla-carousel-react, plus themed nav arrows and dot indicators"
+    },
+    {
+      "name": "CopyButton",
+      "import": "import { CopyButton } from '#toolcrib'",
+      "props": {
+        "value": {
+          "type": "string | (() => string)",
+          "required": true,
+          "description": "The text to copy, or a function returning it, called at click time (for a value that changes or is expensive to build)."
+        },
+        "timeout": {
+          "type": "number",
+          "default": "2000",
+          "description": "Milliseconds the \"Copied\" (or failed) state shows before the button returns to idle. `0` keeps it until the next click."
+        },
+        "toast": {
+          "type": "boolean",
+          "default": "false",
+          "description": "Also raise a toast through `aiBus.showToast` (needs a mounted `<ToastContainer>`): a success toast after a copy, an error toast after a failure. The polite announcement happens either way."
+        },
+        "onCopy": {
+          "type": "() => void",
+          "description": "Called after a successful copy."
+        },
+        "onCopyError": {
+          "type": "(error: Error) => void",
+          "description": "Called after a failed copy, with the reason."
+        },
+        "iconOnly": {
+          "type": "boolean",
+          "default": "false",
+          "description": "Show only the icon. Then `aria-label` is required (there is no visible text to name the button) and `children` is not allowed."
+        }
+      },
+      "category": "Data Display",
+      "antiPatternAvoid": "A hand-rolled copy button: `navigator.clipboard.writeText` in an onClick with no failure handling, no announcement, or an icon-only button with no label",
+      "antiPatternInstead": "`<CopyButton value={apiKey} />`, or `<CopyButton iconOnly aria-label=\"Copy API key\" value={apiKey} />`; `useClipboard()` for a custom trigger",
+      "description": "Button that copies a string to the clipboard, with a themed \"Copied\" state that resets, a polite announcement, an error state, and an optional toast"
+    },
+    {
+      "name": "DataTable",
+      "import": "import { DataTable } from '#toolcrib'",
+      "props": {
+        "id": {
+          "type": "string",
+          "description": "Identifier included in this instance's `datatable:sorted`/\n`datatable:paginated`/`datatable:row_clicked` event bus payloads, so a\nlistener watching multiple tables can tell them apart. Auto-generated\nif omitted (still included in payloads either way) — unlike\n`Modal`/`Popup`/`Accordion`'s `id`, there's no bus-driven open/close\ncounterpart to target, so this exists purely for event attribution."
+        },
+        "data": {
+          "type": "T[] | DataTableDataSource<T>",
+          "required": true,
+          "description": "The records to display: either an array (sorted, filtered and paged\nclient-side by the table, as always) or a data source\n(`DataTableDataSource`: `getRows({ start, count, sortBy, quickFilter,\nsignal })` returning `{ rows, totalCount }`, sync or async) for rows\nthat live on a server -- REST offset/limit, OData `$skip`/`$top`. With a\ndata source the table does no sorting, filtering or slicing of its own:\nit sends the page/sort/filter state and shows what comes back, with\nthe page count, footer and `aria-rowcount` taken from `totalCount`.\n`rowKey` is required for a data source. Define the source once (module\nscope or memoized): a new object identity means \"refetch\". With\n`pagination` (the default) the source is asked for one page at a time;\nwith `pagination={false}` the table virtualizes the data itself: see\n`pagination`. See `ai-docs/examples/datatable-odata.md`."
+        },
+        "columns": {
+          "type": "Column<T>[]",
+          "required": true,
+          "description": "Column definitions controlling header, cell rendering, and sorting."
+        },
+        "pagination": {
+          "type": "boolean",
+          "default": "true",
+          "description": "Renders a page-at-a-time with Prev/Next controls when true (the\ndefault). Set to false to virtualize across the *entire* sorted\ndataset instead — no pagination footer, no page slicing — the\nbetter fit once a dataset is too large to page through usefully.\n`defaultPageSize`/`pageSizeOptions` are ignored in this mode.\n\nWith a data source this is data virtualization: the scroll height is\n`totalCount` x the row height, so the scrollbar is true to the whole\nresult set and you can drag to the middle. Rows are fetched in blocks\n(`blockSize`) covering the visible window, once scrolling settles, and\nkept in a bounded cache (`maxCachedBlocks`); rows not loaded yet show\nas placeholder rows at their real position, and a failed block shows an\nerror row with a Retry button. `onEndReached` does not fire."
+        },
+        "blockSize": {
+          "type": "number",
+          "default": "100",
+          "description": "Rows requested per block when `data` is a data source and\n`pagination={false}` (data virtualization). Each request is\n`getRows({ start: block * blockSize, count: blockSize, ... })`."
+        },
+        "maxCachedBlocks": {
+          "type": "number",
+          "default": "10",
+          "description": "Blocks kept in memory when virtualizing a data source; the least\nrecently used are released. Never fewer than the visible rows need, and\na block holding a row being edited is never released."
+        },
+        "onEndReached": {
+          "type": "() => void",
+          "description": "Called once whenever the virtualization window's own trailing edge\ncomes within `endReachedThreshold` rows of the end of `data` -- the\nsignal a `pagination={false}` (continuous-scroll) consumer needs to\nlazy-load more rows from a server as the user scrolls near the end of\nwhat's currently loaded (issue #365). The actual continuous-scroll\nrendering/windowing needs no help from this -- `pagination={false}`\nalready virtualizes across the whole `data` array with no page\nboundaries; this is purely an early-warning callback layered on top.\n\nFires at most once per distinct `data.length` -- appending more rows\n(growing `data`) re-arms it for the next threshold crossing;\nscrolling back and forth within the same loaded set does not\nre-trigger it. Has no effect when `pagination` is true: a paginated\ntable already has a complete, known page of data and Prev/Next\nnavigation, so \"near the end of the current page\" isn't a signal to\nload more from a server the way it is in continuous-scroll mode.\nAlso mirrored on the event bus as `datatable:end_reached`. Never fires\nfor a data source (it virtualizes the data itself, see `pagination`)."
+        },
+        "endReachedThreshold": {
+          "type": "number",
+          "default": "10",
+          "description": "How many rows from the end of `data` the virtualization window's\ntrailing edge must come within before `onEndReached` fires. Only\nmeaningful alongside `onEndReached`."
+        },
+        "defaultPageSize": {
+          "type": "number | 'auto'",
+          "default": "'auto'",
+          "description": "Initial number of rows per page. Named `default*` (issue #391 --\nrenamed from the original `pageSize`) because that's exactly its\ncontract: it seeds this table's internal page-size state once, the\nsame uncontrolled-initial-value shape `defaultPage`/`defaultSortBy`/\n`defaultSelectedKeys`/`defaultQuickFilterValue`/`defaultColumnWidths`/\n`defaultDensity` all already use elsewhere in this component -- a\nlater change to this prop's own value does NOT propagate; there is no\nlive-syncing \"controlled\" counterpart for page size the way `page`\nitself has one. `'auto'` computes it live instead of using a fixed\nnumber -- `Math.floor(<measured body height> / itemHeight)` -- so a\npage always fills exactly the space it's given (no partial row cut\noff, no empty space at the bottom), recomputing whenever the container\nis resized or density changes `itemHeight`. Mirrors `containerHeight`'s\nown `'auto'` convention, and reuses the exact same live measurement\n(`useAdaptiveSize(bodyRef)`) that already drives it.\n\nAlso the default (issue #419) -- an AI (or a human) reaching for\n`<DataTable>` with no opinion at all about page size gets a page that\nalready fills its own container exactly, rather than an arbitrary\nfixed 10 that might leave half the available space empty or cut a row\noff. `'Auto'` is also always present as a real option in the\npage-size dropdown (alongside `pageSizeOptions`, not instead of it) --\nan end user can switch the table into or out of auto-sizing\ninteractively; this prop only controls which one is selected first."
+        },
+        "pageSizeOptions": {
+          "type": "number[]",
+          "default": "[5, 10, 25, 50, 100]",
+          "description": "Options shown in the page-size dropdown, alongside the always-present\n\"Auto\" choice."
+        },
+        "itemHeight": {
+          "type": "number",
+          "default": "44",
+          "description": "Height of each row in pixels (used for virtualization calculations).\nLeft unset, this is derived from the active density instead of a fixed\nnumber -- `36`/`44`/`56` for compact/normal/spacious respectively\n(`DataTableSlice.ts`'s own `DENSITY_ROW_HEIGHT_PX`, the same values its\n`--ai-table-row-height` CSS variable is computed from) -- so switching\ndensity doesn't leave the real virtualization window measuring against\nstale numbers (issue #339). An explicit value here always wins over\nthat derivation."
+        },
+        "containerHeight": {
+          "type": "number | 'auto'",
+          "default": "'auto'",
+          "description": "Container height. `'auto'` fills available space. A number sets a fixed pixel height."
+        },
+        "rowKey": {
+          "type": "(record: T, index: number) => string | number",
+          "description": "Custom row key extractor for React reconciliation and selection.\nDefaults to the row's position (array index). Required (a type error\notherwise) when `data` is a data source, since a row's position then\nis a server offset that changes with sort, filter and page."
+        },
+        "rowSubtheme": {
+          "type": "(record: T, index: number) => SubthemeName | Partial<SubthemeColors> | undefined",
+          "description": "Styles a row. Return either:\n- One of the toolkit's four semantic subtheme names (`'error'` /\n  `'success'` / `'warning'` / `'info'`) — resolved via\n  `theme/subtheme.ts`'s `resolveSubtheme` into the same\n  WCAG-guaranteed colors used by `subtheme` on `Button`/`Progress`/\n  `Toast`. This is the common case: flagging a row (a failed job, a\n  pending invoice) with the toolkit's existing semantic vocabulary\n  instead of one-off colors.\n- A `Partial<SubthemeColors>` slice — `{ background?, border?, color?\n  }` (see `theme/subtheme.ts`) — for a custom row color the four\n  presets don't cover. Only the fields you set are applied; a field\n  left out falls back to that row's normal, unflagged appearance\n  (default zebra background / border / text color) rather than to\n  any preset. `resolveSubtheme(name)` returns this exact shape, so\n  `rowSubtheme={(r) => ({ ...resolveSubtheme('warning'), border:\n  myCustomBorder })}` composes a preset with a one-off override.\n\nEither form is applied to the row's background/border and to every\ncell's text color in it, and disables that row's zebra-striping so\nthe color stays legible. Return `undefined` for a row that shouldn't\nbe styled.\n\n`index` is the row's position within the *current page* (matching\n`rowKey`/`Column.render`'s `index`), not its position in the full\n`data` array — it resets to `0` at the top of every page. When\n`pagination` is false there's only one \"page\", so it's simply this\nrow's absolute index in the sorted dataset."
+        },
+        "onRowClick": {
+          "type": "(record: T, index: number) => void",
+          "description": "Called when a row is clicked. Every row click also emits\n`datatable:row_clicked` on the event bus regardless of whether this is\ngiven, so an AI agent observing the bus can see row interactions even\nin apps that don't wire up their own handler — this prop is for the\napp's own reaction (open a detail view, select the row, etc.). Rows\nonly show a pointer cursor when this is provided, so the visual\naffordance matches what's actually clickable."
+        },
+        "quickFilter": {
+          "type": "boolean",
+          "default": "false",
+          "description": "Renders a global/quick-filter search box above the table -- a simple\ncase-insensitive substring match against every column's *resolved*\nvalue (`Column.accessorFn(record)` if given, else\n`record[Column.key]`; see `quickFilterValue`'s own doc for why this\nis the resolved value rather than a `Column.render`'s rendered\noutput). Filtering happens before sorting/pagination/virtualization,\nso `aria-rowcount`, the \"Showing X to Y of Z\" footer, and the\nwindowing math all already reflect the filtered count -- nothing\nelse needs to know filtering happened at all."
+        },
+        "quickFilterFields": {
+          "type": "((keyof T & string) | (string & {}))[]",
+          "description": "Restricts which columns `quickFilter` searches against, by `Column.key`\n-- omit to search every column (the previous, only behavior). Doesn't\nchange where the search input itself is rendered (the built-in\n`quickFilter` UI, or a consumer's own controlled `quickFilterValue`/\n`onQuickFilterChange` input) -- only which columns get matched."
+        },
+        "quickFilterValue": {
+          "type": "string",
+          "description": "Controlled quick-filter value. Pass a value to drive it from parent\nstate (e.g. to persist it in a URL) instead of letting `<DataTable>`\nmanage it internally -- the same controlled/uncontrolled shape\n`sortBy`/`page`/`selectedKeys` already use. Omit for the common\nuncontrolled case; `defaultQuickFilterValue` seeds that internal\nstate instead. Has no effect when `quickFilter` is false."
+        },
+        "defaultQuickFilterValue": {
+          "type": "string",
+          "description": "Initial quick-filter value when uncontrolled (`quickFilterValue` omitted)."
+        },
+        "onQuickFilterChange": {
+          "type": "(value: string) => void",
+          "description": "Called whenever the quick-filter value changes, whether controlled or\nuncontrolled -- mirrors `datatable:filtered`'s payload shape as a\ndirect prop instead of a bus subscription, the same relationship\n`onSortChange` has to `datatable:sorted`. Changing the filter always\nresets the current page back to 1 (matching the page-size dropdown's\nown existing behavior) -- a page number valid for the old, larger\nresult set can easily be past the end of a smaller filtered one."
+        },
+        "sortBy": {
+          "type": "SortDescriptor[]",
+          "description": "Controlled multi-column sort, in priority order (index 0 = primary\nsort key). Pass an array to drive sorting from parent state — e.g. to\npersist it in a URL — instead of letting `<DataTable>` manage it\ninternally. Omit entirely for the common uncontrolled case;\n`defaultSortBy` seeds that internal state instead.\n\nA plain click on a sortable header replaces the WHOLE array with just\nthat one column -- the same asc -> desc -> unsorted cycle a\nsingle-sort table always had, still true for the common case where\nthis never grows past one entry. Shift+click instead adds/cycles/\nremoves that column as the next sort PRIORITY without disturbing the\nothers, matching the Shift+click convention TanStack Table and AG\nGrid both already use for their own free multi-sort."
+        },
+        "defaultSortBy": {
+          "type": "SortDescriptor[]",
+          "description": "Initial multi-column sort when uncontrolled (`sortBy` omitted)."
+        },
+        "onSortChange": {
+          "type": "(sortBy: SortDescriptor[]) => void",
+          "description": "Called whenever the sort changes, whether controlled or uncontrolled —\nmirrors `datatable:sorted`'s payload shape as a direct prop instead of\na bus subscription."
+        },
+        "page": {
+          "type": "number",
+          "description": "Controlled current page (1-indexed). Pass a value to drive paging\nfrom parent state instead of letting `<DataTable>` manage it\ninternally. Omit for the common uncontrolled case; `defaultPage`\nseeds that internal state instead. No effect when `pagination` is\nfalse."
+        },
+        "defaultPage": {
+          "type": "number",
+          "default": "1",
+          "description": "Initial page when uncontrolled (`page` omitted)."
+        },
+        "onPageChange": {
+          "type": "(page: number) => void",
+          "description": "Called whenever the page changes, whether controlled or uncontrolled."
+        },
+        "selectable": {
+          "type": "boolean",
+          "default": "false",
+          "description": "Adds a selection column and a bulk-action bar. Greenfield — there is\nno selection model on `<DataTable>` without this. A row is also\nselectable by clicking anywhere on it (see `disableRowClickSelection`)\n— the checkbox/radio column is a redundant, always-available second\naffordance for the exact same action, not the only way to select."
+        },
+        "selectionMode": {
+          "type": "'single' | 'multiple'",
+          "default": "'multiple'",
+          "description": "`'multiple'` (the default) renders checkboxes, a 3-state \"select all\"\nheader control, and lets a row click/Ctrl-click/Shift-click add to,\ntoggle, or range-select the current selection. `'single'` renders a\nradio-style indicator instead, hides the \"select all\" control\n(meaningless for one choice), and makes every selection action —\nclick, checkbox/radio, keyboard Space — simply replace the whole\nselection with just that one row, matching real `<input\ntype=\"radio\">` semantics (no modifier keys, no un-selecting by\nre-clicking the current choice). `selectedKeys`/`onSelectionChange`\nkeep the same `string[]` shape either way, just constrained to 0 or 1\nentries in `'single'` mode."
+        },
+        "selectedKeys": {
+          "type": "string[]",
+          "description": "Controlled set of selected row keys (matching whatever `rowKey`\nresolves to, stringified). Pass to drive selection from parent state\ninstead of letting `<DataTable>` manage it internally. Omit for the\ncommon uncontrolled case; `defaultSelectedKeys` seeds that internal\nstate instead.\n\nSelection persists across pages — a `Set` of keys held regardless of\n`page`, not reset per page — since \"select N of M rows, filtered\nacross pages\" is the realistic case a bulk-action bar exists for.\nThis is correct out of the box only with a real, stable `rowKey`\n(e.g. `record => record.id`); the default index-based fallback key is\nonly unique *within the current dataset order*, so it survives simple\npagination but not a re-sort or a data mutation, the same inherent\nlimitation `rowKey`'s own index-based fallback already has elsewhere."
+        },
+        "defaultSelectedKeys": {
+          "type": "string[]",
+          "description": "Initial selected keys when uncontrolled (`selectedKeys` omitted)."
+        },
+        "onSelectionChange": {
+          "type": "(selectedKeys: string[]) => void",
+          "description": "Called whenever selection changes, whether controlled or uncontrolled."
+        },
+        "disableRowClickSelection": {
+          "type": "boolean",
+          "default": "false",
+          "description": "Set to disable click-to-select entirely, falling back to the\ncheckbox/radio column as the only way to change selection — for a\nconsumer whose `onRowClick` already does something unrelated to\nselection (open a detail panel, navigate) and doesn't want a click\nthere to also select the row. Has no effect when `selectable` is\nfalse. `onRowClick` itself always keeps firing on every row click\neither way, per its own existing contract."
+        },
+        "hideSelectionColumn": {
+          "type": "boolean",
+          "default": "false",
+          "description": "Hides the checkbox/radio column entirely while `selectable` stays in\neffect — selection still works via row click (unless\n`disableRowClickSelection`) and keyboard Space, this just removes the\nvisible per-row widget and the \"select all\" header control, for a\ntable that wants row-highlight-only selection with no dedicated\ncolumn taking up space. Every selected `<tr>` still carries\n`aria-selected=\"true\"` regardless of this flag, so the selection\nstate stays screen-reader-visible either way."
+        },
+        "renderBulkActions": {
+          "type": "(selectedKeys: string[], actions: { startEditingRows: (keys: string[]) => void }) => ReactNode",
+          "description": "Renders the action buttons for the current selection, shown centered\nin the same top toolbar row `quickFilter`/`densitySelector` share\n(alongside the \"N selected\" count, already provided) once at least\none row is selected -- this renders only the actions themselves (e.g.\n\"Delete\", \"Export\"), receiving the current selection to act on.\n\nThe second argument is only ever useful when `editable` is also true --\n`actions.startEditingRows` is the same batch-add this table's own\nediting key-set already exposes, letting a bulk \"Edit selected\" button\nfall out of composing the two already-independent selection/editing\nkey-sets (issue #545) rather than needing its own dedicated prop.\nIgnore it for any other bulk action."
+        },
+        "rowCommands": {
+          "type": "RowCommand<T>[]",
+          "description": "Per-row action buttons rendered in a dedicated trailing column. Each\nclick emits `datatable:row_command` on `aiBus` (`{ id: <table id>,\ncommand: <this RowCommand's own id>, key: <this row's resolved\nselection/row key>, index }`) instead of requiring a bespoke callback\nprop per action — an aiBus listener (an AI agent, an analytics\nsubscriber, anything else) reacts to \"the user clicked Edit/Delete/\nwhatever on row N\" the same generic way it already observes\n`datatable:row_clicked`/`datatable:selection_changed`. Omit for no\nactions column at all."
+        },
+        "columnWidths": {
+          "type": "Record<string, number>",
+          "description": "Controlled map of resized column widths (px), keyed by `Column.key`.\nOnly columns the user has actually resized need appear -- a column\nabsent from this map keeps rendering its own configured `width`. Pass\nto drive resized widths from parent state (e.g. to persist them to\n`localStorage`) instead of letting `<DataTable>` manage them\ninternally. Omit for the common uncontrolled case; `defaultColumnWidths`\nseeds that internal state instead. Only meaningful for columns marked\n`resizable`."
+        },
+        "defaultColumnWidths": {
+          "type": "Record<string, number>",
+          "description": "Initial resized widths when uncontrolled (`columnWidths` omitted)."
+        },
+        "onColumnWidthsChange": {
+          "type": "(widths: Record<string, number>) => void",
+          "description": "Called once a resize completes (mouse/touch release, or an\narrow-key/Home/End press), whether controlled or uncontrolled -- never\non every intermediate drag tick, so this is safe to wire straight to a\n`localStorage` write without flooding it mid-drag."
+        },
+        "overrides": {
+          "type": "Partial<TableSliceState>",
+          "description": "Per-instance overrides for density, border style, and striping."
+        },
+        "densitySelector": {
+          "type": "boolean",
+          "default": "false",
+          "description": "Renders a built-in compact/normal/spacious toggle-button-group above\nthe table (in the same bar `quickFilter`'s search box occupies) that\ndrives density live -- both the CSS variables (padding/row height) and\nthe real row height virtualization measures against, together (issue\n#339). Uses the `density`/`defaultDensity`/`onDensityChange` trio below\nfor its state, the same controlled/uncontrolled shape every other\n`<DataTable>` feature already uses; enabling this without also passing\n`density`/`defaultDensity` starts from `overrides.density` (if given)\nor `'normal'`."
+        },
+        "density": {
+          "type": "'compact' | 'normal' | 'spacious'",
+          "description": "Controlled live density -- drives the actual applied density (both the\nCSS variables and the real row height virtualization measures against)\nfrom parent state, taking precedence over `overrides.density` when both\nare given, since this represents an end user's own runtime choice\nrather than a developer-set default. Pairs naturally with your own\nexternal density UI when `densitySelector`'s built-in toggle group\nisn't the right fit. Omit for the common uncontrolled case;\n`defaultDensity` seeds that internal state instead. Passing neither\nthis, `defaultDensity`, nor `densitySelector` leaves density governed\nentirely by `overrides.density` (or the theme's own default), exactly\nas before this feature existed."
+        },
+        "defaultDensity": {
+          "type": "'compact' | 'normal' | 'spacious'",
+          "description": "Initial live density when uncontrolled (`density` omitted). Falls back to `overrides.density`, then `'normal'`."
+        },
+        "onDensityChange": {
+          "type": "(density: TableDensity) => void",
+          "description": "Called whenever the live density changes, whether controlled or uncontrolled."
+        },
+        "csvExport": {
+          "type": "boolean",
+          "default": "false",
+          "description": "Renders a built-in \"Export CSV\" button (in the same top toolbar row\n`quickFilter`/`densitySelector` share) that downloads the *entire*\ncurrently filtered + sorted dataset -- every matching row across every\npage, not just the current page -- as a CSV file. With a data source\nthe button appears only if the source provides `exportRows`. Uses each column's\n`title` as its header and the same resolved cell value\n(`accessorFn(record)` if given, else `record[key]`) sorting already\nuses. A column's custom `render` output is never used for the CSV,\nsince it can return arbitrary JSX with no meaningful plain-text form to\nfall back on. Also emits `datatable:exported` on the event bus."
+        },
+        "csvExportFileName": {
+          "type": "string",
+          "default": "'export.csv'",
+          "description": "File name for the CSV download triggered by `csvExport`."
+        },
+        "columnVisibility": {
+          "type": "boolean",
+          "default": "false",
+          "description": "Renders a built-in \"Columns\" button (same top toolbar row) that opens a\nchecklist menu letting an end user show/hide any column live -- every\ncolumn from `columns` is listed, regardless of its current visibility,\nso a hidden column can always be re-shown from the same menu. A hidden\ncolumn occupies no grid position at all (not just a visually-hidden\none) -- it's skipped in the header, every body row, and CSV export\n(`csvExport` above) alike, and keyboard-nav column coordinates stay\ncontiguous with no gap left behind. Uses the\n`hiddenColumns`/`defaultHiddenColumns`/`onHiddenColumnsChange` trio\nbelow for its state, the same controlled/uncontrolled shape every other\nbuilt-in `<DataTable>` feature already uses."
+        },
+        "hiddenColumns": {
+          "type": "string[]",
+          "description": "Controlled set of hidden column keys (`Column.key`). Pass to drive\ncolumn visibility from parent state (e.g. to persist it to\n`localStorage`) instead of letting `<DataTable>` manage it internally.\nOmit for the common uncontrolled case; `defaultHiddenColumns` seeds\nthat internal state instead. Has an effect regardless of whether\n`columnVisibility`'s own built-in menu is rendered -- a consumer can\ndrive column visibility entirely from their own external UI."
+        },
+        "defaultHiddenColumns": {
+          "type": "string[]",
+          "description": "Initial hidden columns when uncontrolled (`hiddenColumns` omitted)."
+        },
+        "onHiddenColumnsChange": {
+          "type": "(hiddenColumns: string[]) => void",
+          "description": "Called whenever the hidden-column set changes, whether controlled or uncontrolled -- always the FULL current set, not just the one column that changed."
+        },
+        "renderToolbarExtra": {
+          "type": "() => ReactNode",
+          "description": "Renders arbitrary caller content into the same top toolbar row\n`quickFilter`'s search box and `densitySelector`'s toggle group share\n-- alongside density, on the right, since that's the one slot never\nclaimed by a built-in feature. For a consumer who wants their own\nactions (a refresh button, an export button) living in that same bar\ninstead of a separate one above/below the table. Mounts the bar even\nif `quickFilter`/`densitySelector`/`selectable` are all false, so this\nalone is enough to get the row at all."
+        },
+        "emptyState": {
+          "type": "ReactNode",
+          "description": "Rendered in place of the row set when there's nothing to show (the\nsorted dataset is empty) — the header and, if `pagination` is true,\nthe pagination footer (correctly showing \"0 of 0\") still render\nnormally around it. Omit for the previous default: an empty `<tbody>`\nwith no message at all."
+        },
+        "editable": {
+          "type": "boolean",
+          "default": "false",
+          "description": "Adds row-level inline editing (issue #545) via a separate \"edit\nco-grid\" -- a second, small grid sharing this table's own column\norder/widths, consolidating every row currently being edited (from\nANY page/sort/filter) into one place. Greenfield, mirrors\n`selectable`'s own gate. Requires BOTH `rowKey` (a real one — see its\nown doc for why the index-based fallback can't be used here) and\n`editSchema` whenever true; omitting either throws immediately rather\nthan silently degrading, since the co-grid cannot resolve records\ncorrectly without them.\n\n(Not currently enforced as a TypeScript-level requirement via a\ndiscriminated prop type — the runtime throw is the real, load-bearing\ncheck here. A discriminated `editable: true` overload was considered\nbut deferred: its interaction with the manifest/docs generator's own\nprops extraction hasn't been verified, and getting that wrong would\nsilently break a required CI check. Worth revisiting as a follow-up\nonce that's confirmed safe.)"
+        },
+        "editSchema": {
+          "type": "ZodType<T>",
+          "description": "The edit co-grid's validation schema — required whenever `editable`\nis true. For a consumer who genuinely doesn't care about validation,\n`createPermissiveTableSchema(data[0])` builds a schema that renders\nevery editable column as a plain text box with no real validation,\nrather than requiring one to be hand-written for the trivial case."
+        },
+        "editingKeys": {
+          "type": "string[]",
+          "description": "Controlled set of keys currently being edited. Omit for the common uncontrolled case; `defaultEditingKeys` seeds that internal state instead."
+        },
+        "defaultEditingKeys": {
+          "type": "string[]",
+          "description": "Initial editing keys when uncontrolled (`editingKeys` omitted)."
+        },
+        "onEditingKeysChange": {
+          "type": "(editingKeys: string[]) => void",
+          "description": "Called whenever the editing key-set changes, whether controlled or uncontrolled — always the FULL current set."
+        },
+        "onRowEditSave": {
+          "type": "(record: T, index: number, nextValues: T) => void",
+          "description": "Called when a co-grid row's Save commits, with the edit schema's own parsed output (never raw field strings — matches `<Form>`'s own `onSubmit` contract)."
+        },
+        "onRowEditCancel": {
+          "type": "(record: T, index: number) => void",
+          "description": "Called when a co-grid row's Cancel discards its draft."
+        },
+        "maxEditingRows": {
+          "type": "number",
+          "default": "50",
+          "description": "Hard ceiling on how many rows the edit co-grid will ever render at\nonce. The co-grid is deliberately unvirtualized (issue #545) so it can\ngrow taller than a fixed row height and stay decoupled from the main\ngrid's own windowing -- nothing else bounds it, so without this, a\nbulk \"edit all\" on a large table (or a controlled `editingKeys` prop\nset carelessly) would render one full `<Form>` per row with no limit.\nEnforced regardless of how the editing set grew, including a\ncontrolled `editingKeys` prop set larger than this directly -- only\nthe first `maxEditingRows` keys (by insertion order) actually render;\nthe rest are silently excluded from the co-grid (with a dev-mode\nconsole warning) but still genuinely present in `editingKeys` itself."
+        }
+      },
+      "category": "Data Display",
+      "antiPatternAvoid": "Fake per-row emphasis via `column.render` (styling each cell individually to approximate a highlighted row), or hand-roll row selection (a `Set` of ids in parent state, a checkbox column, header indeterminate logic)",
+      "antiPatternInstead": "Use `<DataTable rowSubtheme={(record) => ...}>` for row emphasis — classifies a row into `'error'`/`'success'`/`'warning'`/`'info'` and tints the actual row background/border, not a per-cell approximation — and `<DataTable selectable selectedKeys={...} onSelectionChange={...}>` for selection, where the checkbox column, 3-state header checkbox, and cross-page persistence all come built in",
+      "description": "Virtualized, sortable, paginated data table with sticky headers and real WAI-ARIA grid keyboard navigation"
+    },
+    {
+      "name": "EmptyState",
+      "import": "import { EmptyState } from '#toolcrib'",
+      "slots": [
+        "Icon",
+        "Title",
+        "Description",
+        "Action"
+      ],
+      "props": {},
+      "constraints": "Only `<EmptyState.Title>` is expected — Icon/Description/Action are all optional",
+      "category": "Data Display",
+      "description": "Slot-based placeholder for an empty list/search/error state — same compositional pattern as `<Card>`"
+    },
+    {
+      "name": "Filmstrip",
+      "import": "import { Filmstrip } from '#toolcrib'",
+      "props": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for event bus targeting. Auto-generated if omitted."
+        },
+        "items": {
+          "type": "FilmstripItem[]",
+          "required": true,
+          "description": "Array of thumbnail definitions to render."
+        },
+        "activeId": {
+          "type": "string",
+          "description": "Controlled active item id. Omit to let `<Filmstrip>` manage its own state internally."
+        },
+        "defaultActiveId": {
+          "type": "string",
+          "default": "items[0]?.id",
+          "description": "Initial active item when uncontrolled."
+        },
+        "onChange": {
+          "type": "(id: string) => void",
+          "description": "Change callback fired whenever the active item changes, controlled or not."
+        },
+        "thumbnailSize": {
+          "type": "string",
+          "default": "'4rem'",
+          "description": "Width/height of each thumbnail slot."
+        },
+        "aria-label": {
+          "type": "string",
+          "default": "the locale's `filmstrip.label` (\"Filmstrip\")",
+          "description": "Accessible name of the thumbnail listbox. Give each filmstrip on a page its own."
+        },
+        "aria-labelledby": {
+          "type": "string",
+          "description": "Id of an element that names the thumbnail listbox; wins over `aria-label`."
+        },
+        "overrides": {
+          "type": "Partial<TabSliceState>",
+          "description": "Per-instance overrides for the active-item indicator. Reuses\n`<TabStrip>`'s own registered `ThemeSlice` (its active-indicator\ntokens — `variant`/`size` are ignored here) rather than a second,\nparallel slice, so a filmstrip's active-thumbnail ring always matches\nthe app's tab styling."
+        }
+      },
+      "category": "Data Display",
+      "antiPatternAvoid": "Build a second horizontally-scrollable-strip-with-overflow-arrows implementation for a row of media thumbnails",
+      "antiPatternInstead": "Use `<Filmstrip>` — shares `<TabStrip>`'s own `useScrollOverflow` hook and active-indicator theming, not a parallel implementation that can drift from it",
+      "description": "Horizontally-scrollable thumbnail strip with an active-item indicator, reusing TabStrip's own overflow scroll detection"
+    },
+    {
+      "name": "Gallery",
+      "import": "import { Gallery } from '#toolcrib'",
+      "props": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for event bus targeting (forwarded to the internal `<Viewer>`). Auto-generated if omitted."
+        },
+        "items": {
+          "type": "GalleryItem[]",
+          "required": true,
+          "description": "Array of items to render."
+        },
+        "columns": {
+          "type": "number | 'auto-fit' | 'auto-fill'",
+          "default": "'auto-fit'",
+          "description": "Number of columns, or `'auto-fit'`/`'auto-fill'` for responsive\nbehaviour — passed straight through to `<Grid>`'s own prop."
+        },
+        "onItemClick": {
+          "type": "(item: GalleryItem, index: number) => void",
+          "description": "Custom click handler, called instead of the default \"open in\n`<Viewer>`\" behaviour. Use this to host `<ViewerContent>` in a\n`<Drawer>`/`<Popup>`/anywhere else of your own choosing — `<Gallery>`\nitself doesn't need to know or care which shell you pick."
+        },
+        "overrides": {
+          "type": "Partial<GallerySliceState> & { subtheme?: SubthemeName }",
+          "description": "Per-instance overrides for thumbnail aspect ratio."
+        }
+      },
+      "category": "Data Display",
+      "antiPatternAvoid": "Build a second lazy-render/`IntersectionObserver` mechanism for a grid of many thumbnails",
+      "antiPatternInstead": "Use `<Gallery>` — thumbnails defer via the existing `<DeferredContent>`, not a new visibility mechanism",
+      "description": "Thumbnail grid with lazy-rendered items, opening a fullscreen Viewer by default"
+    },
+    {
+      "name": "Heatmap",
+      "import": "import { Heatmap } from '#toolcrib'",
+      "props": {
+        "columns": {
+          "type": "string[]",
+          "required": true,
+          "description": "Column labels, x-axis."
+        },
+        "rows": {
+          "type": "string[]",
+          "required": true,
+          "description": "Row labels, y-axis."
+        },
+        "values": {
+          "type": "number[][]",
+          "required": true,
+          "description": "Cell values, indexed `[rowIndex][columnIndex]`, same order as `rows`/`columns`."
+        },
+        "width": {
+          "type": "number",
+          "default": "480",
+          "description": "SVG width in pixels."
+        },
+        "height": {
+          "type": "number",
+          "default": "280",
+          "description": "SVG height in pixels, including the axis band."
+        },
+        "title": {
+          "type": "string",
+          "default": "'Heatmap'",
+          "description": "Accessible name for the chart."
+        },
+        "formatValue": {
+          "type": "(value: number) => string",
+          "default": "String(value)",
+          "description": "Formats a cell's value for its tooltip/accessible label."
+        }
+      },
+      "category": "Data Display",
+      "description": "Row/column magnitude grid with a theme-tracking sequential ramp"
+    },
+    {
+      "name": "Kbd",
+      "import": "import { Kbd } from '#toolcrib'",
+      "props": {
+        "keys": {
+          "type": "string[]",
+          "description": "A key combination, rendered as one key cap per entry joined by `+`\n(`['Ctrl', 'K']` -> Ctrl + K), using the HTML spec's nested-`<kbd>`\nform for a combination."
+        },
+        "size": {
+          "type": "'sm' | 'md'",
+          "default": "'md'"
+        },
+        "overrides": {
+          "type": "Partial<KbdSliceState>",
+          "description": "Per-instance override for the key-cap appearance (`raised`/`flat`)."
+        },
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "category": "Data Display",
+      "antiPatternAvoid": "A hand-styled `<kbd>` or `<span>` per call site for a shortcut hint",
+      "antiPatternInstead": "`<Kbd>Esc</Kbd>`, or `<Kbd keys={['Ctrl', 'K']} />` for a combination",
+      "description": "Keyboard key or shortcut hint (`Esc`, `Ctrl` + `K`) as a themed key cap on a semantic `<kbd>`"
+    },
+    {
+      "name": "LineChart",
+      "import": "import { LineChart } from '#toolcrib'",
+      "props": {
+        "categories": {
+          "type": "string[]",
+          "required": true,
+          "description": "X-axis category labels, one per data position."
+        },
+        "series": {
+          "type": "ChartSeries[]",
+          "required": true,
+          "description": "One or more series, each with one value per `categories` entry. A single series renders one line and no legend."
+        },
+        "width": {
+          "type": "number",
+          "default": "480",
+          "description": "SVG width in pixels."
+        },
+        "height": {
+          "type": "number",
+          "default": "280",
+          "description": "SVG height in pixels, including the axis band."
+        },
+        "title": {
+          "type": "string",
+          "default": "'Line chart'",
+          "description": "Accessible name for the chart, and its visible caption when given."
+        },
+        "variant": {
+          "type": "'line' | 'area'",
+          "description": "`'line'` (default) draws unfilled lines. `'area'` fills a soft wash (~10% opacity) under each line's band-edge; with 2+ series the bands stack (cumulative), matching the toolkit's dataviz method for part-to-whole-over-time."
+        },
+        "legendPosition": {
+          "type": "'bottom' | 'side'",
+          "description": "`'bottom'` (default) wraps the legend below the chart; `'side'` places it beside the chart, stacked vertically."
+        },
+        "overrides": {
+          "type": "Partial<ChartSliceState>",
+          "description": "Per-instance override for the chart's gridline visibility."
+        }
+      },
+      "category": "Data Display",
+      "description": "Multi-series line chart with a shared hover crosshair; `variant=\"area\"` renders a stacked, filled area chart"
+    },
+    {
+      "name": "Link",
+      "import": "import { Link } from '#toolcrib'",
+      "props": {
+        "variant": {
+          "type": "'primary' | 'secondary'",
+          "default": "'primary'",
+          "description": "Identity color from the harmony palette, used for both the unvisited\nand (nudged) visited text color — matches whichever brand hue `variant`\non `<Button>`/`<Badge>` already resolves to, so a link reads as part of\nthe same themed surface rather than a fixed, independent color.\nIgnored if `subtheme` is set."
+        },
+        "subtheme": {
+          "type": "'error' | 'success' | 'warning' | 'info'",
+          "description": "Apply a subtheme colour instead (e.g. a destructive \"Delete account\"\nlink). Wins over `variant` if both are set. Unlike `variant`, uses the\nsame resolved color for both unvisited and visited state — a status\ncolored link's meaning doesn't change once visited the way an ordinary\nnavigational link's does."
+        }
+      },
+      "category": "Data Display",
+      "antiPatternAvoid": "Hardcode a link's color (or leave it unthemed), or write `<a target=\"_blank\">` without also setting `rel=\"noopener noreferrer\"` (reverse-tabnabbing — the opened page gets `window.opener` and can navigate your tab)",
+      "antiPatternInstead": "Use `<Link>` — colors itself from `--ai-color-primary-readable`/`-secondary-readable` (hue preserved, contrast-checked) for link/visited state, and supplies the safe `rel` default automatically",
+      "description": "Themed hyperlink — colors itself from the theme's identity palette (hue-preserving, WCAG AA against the page background) for both unvisited and `:visited` state, and auto-applies `rel=\"noopener noreferrer\"` when `target=\"_blank\"`"
+    },
+    {
+      "name": "Meter",
+      "import": "import { Meter } from '#toolcrib'",
+      "props": {
+        "aria-label": {
+          "type": "string",
+          "required": true,
+          "description": "Accessible name for the underlying `role=\"meter\"` element. Required, as\non `<Progress>`: a meter has no text content ARIA can derive a name from."
+        },
+        "value": {
+          "type": "number",
+          "required": true,
+          "description": "Current value, between `min` and `max`. Out-of-range values are clamped."
+        },
+        "min": {
+          "type": "number",
+          "default": "0",
+          "description": "Lowest value of the range."
+        },
+        "max": {
+          "type": "number",
+          "default": "100",
+          "description": "Highest value of the range. A `max` below `min` is treated as `min`."
+        },
+        "low": {
+          "type": "number",
+          "default": "min",
+          "description": "Upper edge of the \"low\" part of the range. With `high` and `optimum`,\nturns on band colouring."
+        },
+        "high": {
+          "type": "number",
+          "default": "max",
+          "description": "Lower edge of the \"high\" part of the range."
+        },
+        "optimum": {
+          "type": "number",
+          "default": "the middle of the range",
+          "description": "The ideal value, which says which end of the range is good. Put it in the\nlow part (disk usage) and a high reading shows the error colour; put it in the high\npart (battery, strength) and a low reading does. Band colouring is off\nuntil at least one of `low`, `high` or `optimum` is set.\nClamped into `min`..`max`."
+        },
+        "label": {
+          "type": "string",
+          "description": "Visible caption above the bar, also wired up as its label."
+        },
+        "showValue": {
+          "type": "boolean",
+          "default": "false",
+          "description": "Show the formatted value beside the caption."
+        },
+        "format": {
+          "type": "Intl.NumberFormatOptions",
+          "default": "percent of the range",
+          "description": "Options for formatting the value, e.g. `{ style: 'percent' }`."
+        },
+        "size": {
+          "type": "'sm' | 'md' | 'lg'",
+          "default": "'md'",
+          "description": "Bar thickness."
+        },
+        "subtheme": {
+          "type": "'error' | 'success' | 'warning' | 'info'",
+          "description": "Apply a subtheme colour to the whole bar, which wins over band colouring.\nFalls back to the nearest `<StyleDomainProvider>`'s if omitted."
+        }
+      },
+      "category": "Data Display",
+      "description": "Gauge for a value within a known range (role=\"meter\"), with optional low/high/optimum colour bands"
+    },
+    {
+      "name": "PieChart",
+      "import": "import { PieChart } from '#toolcrib'",
+      "props": {
+        "data": {
+          "type": "PieChartDatum[]",
+          "required": true,
+          "description": "Slices to render. More than 8 are folded: the largest 7 keep their own slice, the rest merge into \"Other\" — a chart never generates a 9th categorical hue (see `chartColors.ts`)."
+        },
+        "width": {
+          "type": "number",
+          "default": "320",
+          "description": "SVG width and height in pixels — pie charts render square, so only the smaller of the two is used."
+        },
+        "height": {
+          "type": "number",
+          "default": "320"
+        },
+        "innerRadius": {
+          "type": "number",
+          "description": "Fraction of the outer radius left as a hole, for a donut. `0` (default) renders a full pie."
+        },
+        "title": {
+          "type": "string",
+          "default": "'Pie chart'",
+          "description": "Accessible name for the chart."
+        },
+        "legendPosition": {
+          "type": "'bottom' | 'side'",
+          "description": "`'bottom'` (default) wraps the legend below the ring; `'side'` places it beside the ring, stacked vertically — the more common layout for a donut."
+        }
+      },
+      "category": "Data Display",
+      "description": "Part-to-whole pie or donut chart"
+    },
+    {
+      "name": "Progress",
+      "import": "import { Progress } from '#toolcrib'",
+      "props": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier included in emitted `progress:changed` events."
+        },
+        "aria-label": {
+          "type": "string",
+          "required": true,
+          "description": "Accessible name for the underlying `role=\"progressbar\"` element.\nRequired, not optional: unlike a `<button>`, a progressbar has no\nvisible text content ARIA can derive a name from, and unlike\n`Slider`/`Input`, Progress has no `FormField`/`htmlFor` fallback\nlabeling path — there is no case where omitting this yields a real,\ncorrectly-named instance."
+        },
+        "value": {
+          "type": "number",
+          "required": true,
+          "description": "Current progress value, between 0 and `max`."
+        },
+        "max": {
+          "type": "number",
+          "default": "100",
+          "description": "Value representing 100% completion."
+        },
+        "size": {
+          "type": "'sm' | 'md' | 'lg'",
+          "default": "'md'",
+          "description": "Bar thickness."
+        },
+        "subtheme": {
+          "type": "'error' | 'success' | 'warning' | 'info'",
+          "description": "Apply a subtheme colour. Falls back to the nearest `<StyleDomainProvider>`'s if omitted."
+        },
+        "overrides": {
+          "type": "Partial<ProgressSliceState>",
+          "description": "Per-instance override for the track's corner shape."
+        }
+      },
+      "category": "Data Display",
+      "description": "Determinate progress bar"
+    },
+    {
+      "name": "ScaleLegend",
+      "import": "import { ScaleLegend } from '#toolcrib'",
+      "props": {
+        "min": {
+          "type": "number",
+          "required": true,
+          "description": "Value at the light end of the ramp."
+        },
+        "max": {
+          "type": "number",
+          "required": true,
+          "description": "Value at the dark end of the ramp."
+        },
+        "formatValue": {
+          "type": "(value: number) => string",
+          "default": "String",
+          "description": "Formats the min/max labels."
+        },
+        "width": {
+          "type": "number",
+          "default": "160",
+          "description": "Gradient bar width in pixels."
+        }
+      },
+      "category": "Data Display",
+      "description": "Gradient legend for a sequential (magnitude) color-encoded chart"
+    },
+    {
+      "name": "Skeleton",
+      "import": "import { Skeleton } from '#toolcrib'",
+      "props": {
+        "shape": {
+          "type": "'text' | 'circle' | 'rect'",
+          "default": "'text'",
+          "description": "Shape primitive.\n- `'text'` — A single line of text, rounded, `1em`-ish tall.\n- `'circle'` — A circle (avatar-shaped placeholder).\n- `'rect'` — A rectangle with mild corner rounding (image/card placeholder)."
+        },
+        "width": {
+          "type": "string",
+          "default": "'100%' for `'text'`/`'rect'`, matches `height` for `'circle'`",
+          "description": "Width as a CSS value."
+        },
+        "height": {
+          "type": "string",
+          "default": "'1rem' for `'text'`, '100%' for `'rect'`, matches `width` for `'circle'`",
+          "description": "Height as a CSS value."
+        }
+      },
+      "category": "Data Display",
+      "antiPatternAvoid": "Hand-roll a pulsing/shimmering loading placeholder `<div>` for content that hasn't loaded yet",
+      "antiPatternInstead": "Use `<Skeleton shape=\"text\"|\"circle\"|\"rect\">` — already animates off the shared keyframes, not a one-off duration",
+      "description": "Shimmering loading placeholder in text/circle/rect shapes"
+    },
+    {
+      "name": "Sparkline",
+      "import": "import { Sparkline } from '#toolcrib'",
+      "props": {
+        "values": {
+          "type": "number[]",
+          "required": true,
+          "description": "Sequential values forming the trend line, oldest first."
+        },
+        "width": {
+          "type": "number",
+          "default": "80",
+          "description": "SVG width in pixels."
+        },
+        "height": {
+          "type": "number",
+          "default": "24",
+          "description": "SVG height in pixels."
+        },
+        "title": {
+          "type": "string",
+          "default": "'Trend sparkline'",
+          "description": "Accessible name."
+        }
+      },
+      "category": "Data Display",
+      "description": "Minimal inline trend line for a stat tile"
+    },
+    {
+      "name": "Spinner",
+      "import": "import { Spinner } from '#toolcrib'",
+      "props": {
+        "size": {
+          "type": "'sm' | 'md' | 'lg'",
+          "default": "'md'",
+          "description": "Spinner diameter."
+        },
+        "subtheme": {
+          "type": "'error' | 'success' | 'warning' | 'info'",
+          "description": "Apply a subtheme colour. Falls back to the nearest `<StyleDomainProvider>`'s if omitted, then the theme's primary colour."
+        }
+      },
+      "category": "Data Display",
+      "antiPatternAvoid": "Hand-roll a spinning-border `<div>` for indeterminate loading",
+      "antiPatternInstead": "Use `<Spinner>` — already animates off the shared keyframes, not a one-off duration",
+      "description": "Indeterminate circular loading indicator, same subtheme colouring as `<Progress>`"
+    },
+    {
+      "name": "Stat",
+      "import": "import { Stat } from '#toolcrib'",
+      "props": {
+        "label": {
+          "type": "string",
+          "required": true,
+          "description": "What the metric is, e.g. \"Revenue\". Shown above the value."
+        },
+        "value": {
+          "type": "number | string",
+          "required": true,
+          "description": "The current value. A number is formatted with `format` and `locale`; a string is shown as given."
+        },
+        "format": {
+          "type": "Intl.NumberFormatOptions",
+          "default": "plain number",
+          "description": "Options for formatting a numeric `value`, e.g. `{ style: 'currency', currency: 'USD' }`."
+        },
+        "delta": {
+          "type": "number",
+          "description": "How the value changed, in the units of `deltaFormat`. Its sign is the\ndirection (positive up, negative down, zero unchanged). Omit it for a tile\nwith no comparison."
+        },
+        "deltaFormat": {
+          "type": "Intl.NumberFormatOptions",
+          "default": "percent with at most one decimal, so `0.124` shows as `+12.4%`",
+          "description": "Options for formatting `delta`."
+        },
+        "deltaLabel": {
+          "type": "string",
+          "description": "What the change is measured against, e.g. \"vs last week\". Shown beside the change and included in its spoken form."
+        },
+        "upIsGood": {
+          "type": "boolean",
+          "default": "true",
+          "description": "Whether an increase is good news. Decides the colour of the change: green\nwhen it moved the good way, red when it moved the bad way. Set it to\n`false` for a metric like churn or latency."
+        },
+        "trend": {
+          "type": "number[]",
+          "description": "Values behind the metric, oldest first, drawn as a small trend line."
+        },
+        "locale": {
+          "type": "string",
+          "default": "'en-US'",
+          "description": "BCP 47 locale tag for number formatting. Fixed rather than read from the\nbrowser, for the same hydration-safety reason as `<NumberField>`."
+        }
+      },
+      "category": "Data Display",
+      "description": "KPI tile: one metric with its value, a change since the last period (read out in words, coloured by whether up is good) and an optional trend line"
+    },
+    {
+      "name": "Stepper",
+      "import": "import { Stepper } from '#toolcrib'",
+      "props": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for `stepper:changed` event bus payloads. Auto-generated if omitted."
+        },
+        "steps": {
+          "type": "StepperStepData[]",
+          "required": true,
+          "description": "Steps to render, in order."
+        },
+        "activeIndex": {
+          "type": "number",
+          "description": "Controlled active step index."
+        },
+        "defaultActiveIndex": {
+          "type": "number",
+          "default": "0",
+          "description": "Initial active step index when uncontrolled."
+        },
+        "onActiveIndexChange": {
+          "type": "(index: number) => void",
+          "description": "Called whenever the active step changes, whether controlled or uncontrolled."
+        },
+        "overrides": {
+          "type": "Partial<StepperSliceState>",
+          "description": "Per-instance override for indicator/label size."
+        }
+      },
+      "constraints": "Forward navigation past a step with `formId` set is blocked until that step's `<Form>` reports `isValid: true`",
+      "category": "Data Display",
+      "antiPatternAvoid": "Hand-roll a multi-step wizard with `useState` for the active step and manual \"can I advance\" checks",
+      "antiPatternInstead": "Use `<Stepper>` — built on the same Base UI Tabs primitive as `<TabStrip>`, and blocks forward navigation past a step automatically once you set that step's `formId`",
+      "description": "Linear step wizard built on the same Base UI Tabs primitive as `<TabStrip>`, with per-step Form validation gating"
+    },
+    {
+      "name": "TabStrip",
+      "import": "import { TabStrip } from '#toolcrib'",
+      "slots": [
+        "Tab",
+        "Panel"
+      ],
+      "slotProps": {
+        "Tab": {
+          "id": {
+            "type": "string",
+            "required": true
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "onClick": {
+            "type": "() => void"
+          },
+          "disabled": {
+            "type": "boolean"
+          }
+        },
+        "Panel": {
+          "groupId": {
+            "type": "string",
+            "required": true,
+            "description": "The `id` of the `<TabStrip>` group this panel belongs to — must match\nthat TabStrip's own `id` exactly. This is the *only* link between them;\nthey don't need to share a DOM ancestor. Rendering this panel without\nits matching TabStrip mounted anywhere is valid — it just never\nreceives a `tab:changed` event, so it stays hidden."
+          },
+          "value": {
+            "type": "string",
+            "required": true,
+            "description": "The tab id (matching one of that TabStrip's `items`) this panel renders for."
+          },
+          "fill": {
+            "type": "boolean",
+            "default": "false",
+            "description": "Fill the parent's remaining height instead of sizing to the content. Turn\nit on when the panel is the growing region of a full-height layout (e.g.\ninside `<Content.Grow>`), so a `height: 100%` child such as a virtualized\n`<DataTable>` gets a definite height to resolve against. Off by default: in\na content-sized flex column (`<VStack>`, a `<Card>` body) a filling panel\nhas no free space and collapses to 0px."
+          }
+        }
+      },
+      "slotDescriptions": {
+        "Panel": "When `activeId` is provided, the panel auto-hides if `activeId !== value`. Omit `activeId` to always render (useful for manual conditional rendering)."
+      },
+      "props": {
+        "id": {
+          "type": "string",
+          "required": true,
+          "description": "Identifies this tab group for event bus coordination — every\n`<TabStrip.Panel groupId={...}>` that should respond to this control\nmust use the exact same string. Required (not auto-generated) because,\nunlike a Modal's `id`, it has to be a stable value the panels — wherever\nthey're rendered — can reference independently."
+        },
+        "items": {
+          "type": "TabItem[]",
+          "required": true,
+          "description": "Array of tab definitions to render."
+        },
+        "activeId": {
+          "type": "string",
+          "description": "Controlled active tab id. Omit to let `<TabStrip>` manage its own\nstate internally — the common case, since panels never need it passed\ndown (they get it from the bus)."
+        },
+        "defaultActiveId": {
+          "type": "string",
+          "default": "items[0]?.id",
+          "description": "Initial active tab when uncontrolled."
+        },
+        "onChange": {
+          "type": "(id: string) => void",
+          "description": "Change callback for controlled usage (e.g. syncing with a router).\nCross-tree panels should not rely on this — they subscribe to\n`tab:changed` via `useAIEvent` instead, which fires regardless of\nwhether this component is controlled or self-managed."
+        },
+        "overrides": {
+          "type": "Partial<TabSliceState>",
+          "description": "Per-instance overrides for variant, size, active-tab colour, and panel transition."
+        }
+      },
+      "category": "Data Display",
+      "description": "Scrollable tab header with filmstrip overflow. Use TabStrip.Panel for content"
+    },
+    {
+      "name": "Tree",
+      "import": "import { Tree } from '#toolcrib'",
+      "props": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for `tree:expanded`/`tree:collapsed` event bus payloads. Auto-generated if omitted."
+        },
+        "items": {
+          "type": "TreeItemData[]",
+          "required": true,
+          "description": "Root-level nodes."
+        },
+        "expandedIds": {
+          "type": "string[]",
+          "description": "Controlled set of expanded node ids. Pass to drive expansion from parent state instead of managing it internally."
+        },
+        "defaultExpandedIds": {
+          "type": "string[]",
+          "description": "Initial expanded ids when uncontrolled (`expandedIds` omitted)."
+        },
+        "onExpandedChange": {
+          "type": "(expandedIds: string[]) => void",
+          "description": "Called whenever a node expands or collapses, whether controlled or uncontrolled."
+        },
+        "selectedId": {
+          "type": "string",
+          "description": "Controlled selected node id. Pass to drive selection from parent state instead of managing it internally."
+        },
+        "defaultSelectedId": {
+          "type": "string",
+          "description": "Initial selected id when uncontrolled (`selectedId` omitted)."
+        },
+        "onSelectChange": {
+          "type": "(id: string | undefined) => void",
+          "description": "Called whenever selection changes, whether controlled or uncontrolled."
+        },
+        "overrides": {
+          "type": "Partial<TreeSliceState>",
+          "description": "Per-instance overrides for indent and row spacing."
+        },
+        "aria-label": {
+          "type": "string",
+          "default": "the locale's `tree.treeLabel` (\"Tree\")",
+          "description": "Accessible name of the tree. Give each tree on a page its own."
+        },
+        "aria-labelledby": {
+          "type": "string",
+          "description": "Id of an element that names the tree; wins over `aria-label`."
+        }
+      },
+      "constraints": "Rendered as a flat, single-level DOM list with `aria-level`/`aria-setsize`/`aria-posinset` conveying hierarchy (not nested `role=\"group\"` elements) — a WAI-ARIA-APG-accepted alternative that keeps each visible row independently wrappable in `<DeferredContent>` for large trees",
+      "category": "Data Display",
+      "antiPatternAvoid": "Hand-roll a nested list's expand/collapse with `useState` per node, or a custom keydown handler for arrow-key navigation",
+      "antiPatternInstead": "Use `<Tree>` — full WAI-ARIA Treeview keyboard nav (arrows, Home/End, type-ahead) and `aria-expanded`/`aria-level`/`aria-selected` come for free",
+      "description": "Data-driven tree view with expand/collapse, single selection, and full WAI-ARIA Treeview keyboard navigation"
+    },
+    {
+      "name": "VuMeter",
+      "import": "import { VuMeter } from '#toolcrib'",
+      "props": {
+        "level": {
+          "type": "number",
+          "required": true,
+          "description": "Level from 0 to 1. Out-of-range values are clamped."
+        },
+        "holdPeak": {
+          "type": "boolean",
+          "default": "false",
+          "description": "Hold the highest level as a peak marker. The marker falls back to the current level on the first `level` update after 3 s; it does not decay on a timer, so a meter whose `level` stops changing keeps its last peak."
+        },
+        "pressure": {
+          "type": "number",
+          "description": "Red band along the bottom, from 0 to 1: how far something is behind (a backlog). Omitted shows no band."
+        },
+        "mark": {
+          "type": "number",
+          "description": "A fixed tick on the scale, from 0 to 1 (a limit, or a reference share). Omitted shows none."
+        },
+        "led": {
+          "type": "boolean",
+          "description": "Latching alarm LED: lit when true, dim when false, absent when omitted."
+        },
+        "zone": {
+          "type": "'ok' | 'warn' | 'error'",
+          "default": "'ok'",
+          "description": "Colours the readout: `warn` and `error` use the warning and error subtheme text colours."
+        },
+        "value": {
+          "type": "string",
+          "description": "Readout beside the scale (for example \"1.2k pkt/s\"). Omitted shows none."
+        },
+        "size": {
+          "type": "'md' | 'sm'",
+          "default": "'md'",
+          "description": "`sm` is a compact cell for rows and strips."
+        },
+        "scale": {
+          "type": "boolean",
+          "default": "true",
+          "description": "Show the scale. `false` leaves only the LED and readout."
+        },
+        "kind": {
+          "type": "'level' | 'share'",
+          "default": "'level'",
+          "description": "`level` fills green, amber, red by position on the scale. `share` shows a part of a whole in one neutral colour,\nsince a big share is no alarm; `mark` is then where the whole sits."
+        },
+        "live": {
+          "type": "boolean",
+          "default": "false",
+          "description": "Smooth the fill and the peak marker (live data). Off for static values."
+        },
+        "fill": {
+          "type": "boolean",
+          "default": "false",
+          "description": "Stretch the scale to the free width of the row instead of the fixed scale width."
+        },
+        "framed": {
+          "type": "boolean",
+          "default": "true",
+          "description": "Draw the outline-button frame and padding. Turn it off inside a cell that already has its own frame."
+        },
+        "dimmed": {
+          "type": "boolean",
+          "default": "false",
+          "description": "Fade the meter, for example for a muted source."
+        },
+        "label": {
+          "type": "string",
+          "required": true,
+          "description": "Accessible name for the `role=\"meter\"` element. Required, as on `<Meter>`: a meter has no text content ARIA can\nderive a name from."
+        },
+        "title": {
+          "type": "string",
+          "description": "Tooltip text. Also spoken as the value when there is no `valueText`."
+        },
+        "valueText": {
+          "type": "string",
+          "description": "Spoken value for assistive technology. Falls back to `title`, then to the `value` readout. While the alarm `led`\nis lit, the alarm is announced with it (the LED itself is decorative)."
+        },
+        "overrides": {
+          "type": "Partial<VuMeterSliceState>",
+          "description": "Per-instance override of the meter's theme values (scale thickness)."
+        }
+      },
+      "category": "Data Display",
+      "description": "Live level meter: a scale with peak hold, backlog band, limit mark, alarm LED and readout, framed like a Button"
+    }
+  ],
+  "$defs": {
+    "AccordionItemData": {
+      "value": {
+        "type": "string",
+        "required": true,
+        "description": "Unique string key identifying this item (used for expand/collapse tracking)."
+      },
+      "title": {
+        "type": "ReactNode",
+        "required": true,
+        "description": "Content rendered in the clickable header trigger."
+      },
+      "content": {
+        "type": "ReactNode",
+        "required": true,
+        "description": "Content rendered in the collapsible body panel."
+      },
+      "disabled": {
+        "type": "boolean",
+        "description": "If true, the item cannot be expanded or collapsed."
+      }
+    },
+    "CarouselSlideItem": {
+      "id": {
+        "type": "string",
+        "required": true,
+        "description": "Unique identifier for this slide."
+      },
+      "content": {
+        "type": "ReactNode",
+        "required": true,
+        "description": "Slide content — any renderable element (an image, a card, arbitrary markup)."
+      }
+    },
+    "ChartSeries": {
+      "label": {
+        "type": "string",
+        "required": true,
+        "description": "Series identity — the legend swatch label and tooltip row label."
+      },
+      "values": {
+        "type": "number[]",
+        "required": true,
+        "description": "One value per entry in the chart's `categories` array, same order."
+      }
+    },
+    "PieChartDatum": {
+      "label": {
+        "type": "string",
+        "required": true
+      },
+      "value": {
+        "type": "number",
+        "required": true
+      }
+    },
+    "Column": {
+      "key": {
+        "type": "(keyof T & string) | (string & {})",
+        "required": true,
+        "description": "Property key on the data record to read the cell value from, and\nthis column's identifier for sorting/React-key purposes. Typed\nagainst `T` — with a plain-string fallback preserved so this isn't a\nbreaking change for existing callers — so an editor/AI agent gets\nreal autocomplete instead of guessing a property name. Still\nrequired when `accessorFn` is given, as this column's stable id;\npick any string in that case, since the value itself comes from\n`accessorFn` instead."
+      },
+      "accessorFn": {
+        "type": "(record: T) => unknown",
+        "description": "Computed cell value for a column that isn't a direct property read\n(a concatenation, a derived/formatted field). Receives the full\nrecord and takes precedence over `record[key]` when given — this\ncolumn also participates in sorting through it."
+      },
+      "title": {
+        "type": "string",
+        "required": true,
+        "description": "Header text for this column."
+      },
+      "render": {
+        "type": "(context: CellContext<T>) => ReactNode",
+        "description": "Custom cell renderer. Receives this cell's value/row/index as a single object."
+      },
+      "sortable": {
+        "type": "boolean",
+        "default": "false",
+        "description": "If true, clicking this column header toggles sorting."
+      },
+      "width": {
+        "type": "string | number",
+        "description": "Column width as CSS value (e.g. `'12rem'`) or number (px)."
+      },
+      "resizable": {
+        "type": "boolean",
+        "default": "false",
+        "description": "If true, shows a drag handle on this column's trailing edge, resizable\nby mouse/touch or (with the handle focused) Left/Right arrow keys\n(Shift for a bigger step), Home (minimum), and End. Works regardless\nof whether `width` above is set, a CSS string, or omitted entirely --\na drag measures this column's own real rendered width as its starting\npoint rather than requiring a pre-declared pixel value."
+      },
+      "minWidth": {
+        "type": "number",
+        "default": "40",
+        "description": "Minimum width (px) a drag or arrow-key resize can shrink this column\nto -- prevents a variant of the real `table-layout: fixed`\ncolumn-collapse defect documented in this project's own competitive\nresearch. Only meaningful alongside `resizable`."
+      },
+      "pinned": {
+        "type": "'left' | 'right'",
+        "description": "Freezes this column at the left or right edge of the scrollable grid\nbody, staying visible (via CSS `position: sticky`) while the user\nscrolls the rest of the columns horizontally underneath it -- the same\nmechanism `<DataTable>`'s own sticky header already uses, extended to\nthe horizontal axis (issue #341). Multiple columns can be pinned to the\nsame side; they stack in `columns` order (left-pinned) or reverse order\n(right-pinned, so the last-declared right-pinned column sits flush\nagainst the grid's own right edge). When `selectable` is on and at\nleast one column is pinned `'left'`, the selection checkbox/radio\ncolumn automatically pins alongside it too (there's no reason to freeze\na data column but let selection scroll away); the same applies to\n`rowCommands`' trailing actions column whenever any column is pinned\n`'right'`."
+      },
+      "editable": {
+        "type": "boolean",
+        "default": "true",
+        "description": "Set false to keep this column read-only even while its row is being\nedited (`<DataTable editable>`, issue #545) — rendered via this\ncolumn's own `render` in the edit co-grid instead of an editable\nfield. Has no effect at all when `editable` is off."
+      },
+      "editEditor": {
+        "type": "(context: CellContext<T>) => ReactNode",
+        "description": "Default+slot override for this column's field in the edit co-grid —\nmirrors `render`'s own shape (same `CellContext`), since a custom\neditor needs the same live value/row/index access `render` gets, not\na static JSX slot. Falls back to a plain, density-compact `<Input>`\nbound to `key` when omitted. Has no effect when this column's own\n`editable` is `false`, or when the table's `editable` is off.\n\n**Called as a plain function (`col.editEditor(context)`), not\nrendered as JSX** — a real, Gemini-caught defect on this exact PR:\na custom editor that calls a Hook (`useOptionalFormContext()`,\ne.g.) directly at its own top level runs that Hook call BEFORE\n`<Form>`'s own context provider is active (this function executes\nsynchronously while building `<Form>`'s children, not after `<Form>`\nitself has rendered), so the Hook always sees no provider -- and\nseparately violates the Rules of Hooks, since it's invoked from\ninside a `.map()` rather than from within an actual component. If\nyour editor needs a Hook, put the Hook inside a real, separately\ndeclared component and return that component rendered as JSX\ninstead: `editEditor: (context) => <MyEditor {...context} />`, not\n`editEditor: MyEditor` (which calls `MyEditor` directly rather than\nmounting it as a component at all) or a Hook called inline in the\narrow function itself."
+      }
+    },
+    "SortDescriptor": {
+      "key": {
+        "type": "string",
+        "required": true
+      },
+      "direction": {
+        "type": "'asc' | 'desc'",
+        "required": true
+      }
+    },
+    "RowCommand": {
+      "id": {
+        "type": "string",
+        "required": true,
+        "description": "Stable id for this action -- becomes `command` in the `datatable:row_command` event emitted on click."
+      },
+      "label": {
+        "type": "string",
+        "required": true,
+        "description": "Visible label -- also the button's `aria-label`, since the rendered button is icon-only when `icon` is given."
+      },
+      "icon": {
+        "type": "string",
+        "description": "Optional leading icon/glyph shown instead of the text label (the label still becomes `aria-label`/`title`)."
+      },
+      "isVisible": {
+        "type": "(record: T, index: number) => boolean",
+        "description": "Omit this specific command for a given row (e.g. hide \"Delete\" for a protected record) -- returning false skips rendering the button entirely, not just disables it."
+      },
+      "isDisabled": {
+        "type": "(record: T, index: number) => boolean",
+        "description": "Render this command's button disabled (still occupying its usual\nspace) for a given row, rather than hiding it via `isVisible` --\ne.g. disabling \"Edit\" while that row is already being edited,\ninstead of removing it and shifting every other command button's\nposition. Unlike `isVisible`, this never changes how many buttons a\nrow's actions cell renders."
+      }
+    },
+    "FilmstripItem": {
+      "id": {
+        "type": "string",
+        "required": true,
+        "description": "Unique identifier for this item — used in `activeId` and `onChange`."
+      },
+      "content": {
+        "type": "ReactNode",
+        "required": true,
+        "description": "Thumbnail content rendered in the strip, e.g. an `<img>`."
+      },
+      "label": {
+        "type": "string",
+        "description": "Accessible label for this item, e.g. `\"Photo 3 of 12\"`."
+      },
+      "disabled": {
+        "type": "boolean",
+        "description": "If true, the item cannot be selected."
+      }
+    },
+    "GalleryItem": {
+      "id": {
+        "type": "string",
+        "required": true,
+        "description": "Unique identifier for this item."
+      },
+      "thumbnailSrc": {
+        "type": "string",
+        "required": true,
+        "description": "Thumbnail image source shown in the grid."
+      },
+      "fullSrc": {
+        "type": "string",
+        "required": true,
+        "description": "Full-resolution image source opened in the `<Viewer>` (or passed to `onItemClick`)."
+      },
+      "alt": {
+        "type": "string",
+        "description": "Alt text, used for both the thumbnail and the full-resolution image."
+      },
+      "caption": {
+        "type": "ReactNode",
+        "description": "Optional caption shown in the `<Viewer>` for this item."
+      }
+    },
+    "StepperStepData": {
+      "id": {
+        "type": "string",
+        "required": true,
+        "description": "Unique key for this step."
+      },
+      "label": {
+        "type": "ReactNode",
+        "required": true,
+        "description": "Label rendered next to this step's number/checkmark indicator."
+      },
+      "content": {
+        "type": "ReactNode",
+        "required": true,
+        "description": "Content rendered for this step."
+      },
+      "formId": {
+        "type": "string",
+        "description": "If given, forward navigation past this step is blocked until a\n`<Form id={formId}>` somewhere in `content` reports `isValid: true`\nover the event bus (`form:validated`). Omit for a step with no form to\ngate on (e.g. a pure informational/review step)."
+      },
+      "disabled": {
+        "type": "boolean",
+        "description": "If true, this step can never be navigated to directly (still counts toward the linear sequence)."
+      }
+    },
+    "TabItem": {
+      "id": {
+        "type": "string",
+        "required": true,
+        "description": "Unique identifier for this tab — used in `activeId` and `onChange`."
+      },
+      "label": {
+        "type": "ReactNode",
+        "required": true,
+        "description": "Label content rendered in the tab header."
+      },
+      "icon": {
+        "type": "ReactNode",
+        "description": "Optional icon rendered before the label."
+      },
+      "disabled": {
+        "type": "boolean",
+        "description": "If true, the tab cannot be selected."
+      }
+    },
+    "TreeItemData": {
+      "id": {
+        "type": "string",
+        "required": true,
+        "description": "Unique string key identifying this node."
+      },
+      "label": {
+        "type": "ReactNode",
+        "required": true,
+        "description": "Content rendered for this node's row."
+      },
+      "disabled": {
+        "type": "boolean",
+        "description": "If true, this node cannot be expanded, collapsed, or selected."
+      }
+    }
+  }
+}

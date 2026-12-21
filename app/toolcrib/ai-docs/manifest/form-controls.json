@@ -1,0 +1,2131 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "name": "toolcrib",
+  "version": "0.18.0",
+  "description": "Per-category slice of component-manifest.json's \"components\" array (category: Form Controls), for on-demand detail without loading the full manifest. See component-manifest.json for themeSystem/zIndexScale/eventBus and cross-category data.",
+  "category": "Form Controls",
+  "components": [
+    {
+      "name": "Button",
+      "import": "import { Button } from '#toolcrib'",
+      "props": {
+        "variant": {
+          "type": "'primary' | 'secondary' | 'outline' | 'danger' | 'ghost'",
+          "default": "'primary'",
+          "description": "Visual style variant.\n- `'primary'` — Filled with primary colour.\n- `'secondary'` — Filled with secondary colour.\n- `'outline'` — Transparent with border.\n- `'danger'` — Filled with error colour.\n- `'ghost'` — No background or border."
+        },
+        "size": {
+          "type": "'sm' | 'md' | 'lg'",
+          "default": "'md'",
+          "description": "Button size controlling padding and font-size."
+        },
+        "paddingMode": {
+          "type": "'compact' | 'normal' | 'spacious'",
+          "description": "Override padding using the theme padding token scale."
+        },
+        "cornerRadiusMode": {
+          "type": "'sharp' | 'subtle' | 'rounded' | 'pill'",
+          "description": "Override corner radius using the theme radius token scale."
+        },
+        "leadingIcon": {
+          "type": "ReactNode",
+          "description": "Icon rendered before the label text. Alias for `icon`."
+        },
+        "trailingIcon": {
+          "type": "ReactNode",
+          "description": "Icon rendered after the label text."
+        },
+        "icon": {
+          "type": "ReactNode",
+          "description": "Shorthand for `leadingIcon`."
+        },
+        "subtheme": {
+          "type": "'error' | 'success' | 'warning' | 'info'",
+          "description": "Apply a subtheme colour. Falls back to the nearest `<StyleDomainProvider>`'s if omitted."
+        },
+        "squareCorners": {
+          "type": "SquareCornerOption",
+          "description": "Explicit corner-squaring override, e.g. for a trigger button whose\ncorner needs to flatten against an open `<Popup>`/`<DropdownMenu>`.\nApplied after the button's own computed radius, so it wins."
+        },
+        "overrides": {
+          "type": "Partial<ButtonSliceState>",
+          "description": "Per-instance overrides for label weight and icon spacing. Separate from\n`subtheme` above (Button already resolves that itself via\n`useResolvedSubtheme`, unrelated to this slice's own two fields)."
+        }
+      },
+      "states": [
+        "default",
+        "focused",
+        "disabled"
+      ],
+      "category": "Form Controls",
+      "description": "Styled button with five variants, three sizes, subtheme colouring, and icon slots"
+    },
+    {
+      "name": "Calendar",
+      "import": "import { Calendar } from '#toolcrib'",
+      "props": {
+        "name": {
+          "type": "string",
+          "description": "Field name, auto-inherited from parent `<FormField>` if omitted; inside a `<Form>` the selection is bound to it. Also included in emitted `calendar:changed` events."
+        },
+        "value": {
+          "type": "CalendarDate | null",
+          "description": "Controlled selected date, as an `@internationalized/date` `CalendarDate`\n-- never a raw JS `Date` at this boundary. Convert to/from a plain\n`Date` at your own call site if your backend needs one."
+        },
+        "defaultValue": {
+          "type": "CalendarDate | null",
+          "description": "Initial selected date (uncontrolled)."
+        },
+        "onChange": {
+          "type": "(value: CalendarDate) => void",
+          "description": "Change handler. Receives the newly selected date."
+        },
+        "minValue": {
+          "type": "CalendarDate",
+          "description": "Earliest selectable date, inclusive."
+        },
+        "maxValue": {
+          "type": "CalendarDate",
+          "description": "Latest selectable date, inclusive."
+        },
+        "isDisabled": {
+          "type": "boolean",
+          "description": "If true, the whole calendar is non-interactive. Also set by an enclosing `<Fieldset disabled>`."
+        },
+        "aria-invalid": {
+          "type": "boolean",
+          "description": "Marks the calendar invalid; inside a `<Form>` it follows the field's error."
+        },
+        "locale": {
+          "type": "string",
+          "default": "'en-US'",
+          "description": "BCP 47 locale tag controlling month/day names, week start day, and\ndate-grid layout. Fixed, not browser-auto-detected -- see\n`<TimeField>`'s own doc for why an explicit default (not just a\nprovider's presence) is what actually prevents an SSR hydration\nmismatch."
+        },
+        "overrides": {
+          "type": "Partial<DatePickerSliceState>",
+          "description": "Per-instance override for grid cell size. `overrides.cellSize` wins over `size` below if both are set."
+        },
+        "size": {
+          "type": "'sm' | 'md' | 'lg'",
+          "default": "'md'",
+          "description": "Control size, standardized with `<Button>` and every other sized control — maps onto the same scale as `overrides.cellSize` and scales the month heading's font size."
+        },
+        "aria-label": {
+          "type": "string",
+          "description": "Accessible name for the calendar grid. Required for a meaningful accessible name unless `aria-labelledby` is given instead — without either, React Aria's own `useCalendar` warns and the grid has none at all."
+        },
+        "aria-labelledby": {
+          "type": "string",
+          "description": "Same as `aria-label`, but referencing an existing visible label element's id instead of a literal string."
+        },
+        "aria-describedby": {
+          "type": "string",
+          "description": "Ids of elements that describe the control; merged with the field's helper text and error message."
+        }
+      },
+      "states": [
+        "default",
+        "disabled",
+        "invalid"
+      ],
+      "guarantees": [
+        "form-contract"
+      ],
+      "category": "Form Controls",
+      "antiPatternAvoid": "Hand-roll month-grid calendar math (day-of-week offsets, leap years, month-length edge cases)",
+      "antiPatternInstead": "Use `<Calendar>` with `@internationalized/date` values — timezone/DST/locale correctness is exactly what that dependency exists to guarantee",
+      "description": "Month grid for selecting a single date, built on React Aria Components"
+    },
+    {
+      "name": "Checkbox",
+      "import": "import { Checkbox } from '#toolcrib'",
+      "props": {
+        "name": {
+          "type": "string",
+          "description": "Field name. Auto-inherited from parent `<FormField>` if omitted."
+        },
+        "label": {
+          "type": "ReactNode",
+          "description": "Label text rendered beside the checkbox."
+        },
+        "checked": {
+          "type": "boolean",
+          "description": "Controlled checked state."
+        },
+        "defaultChecked": {
+          "type": "boolean",
+          "default": "false",
+          "description": "Initial checked state when neither `checked` nor a Form binding is present (uncontrolled)."
+        },
+        "onChange": {
+          "type": "(checked: boolean) => void",
+          "description": "Change handler. Receives the new boolean value directly, like `<Switch>`'s."
+        },
+        "overrides": {
+          "type": "Partial<ToggleControlSliceState>",
+          "description": "Per-instance size override. Shared with `<Switch>`."
+        },
+        "squareCorners": {
+          "type": "SquareCornerOption",
+          "description": "Explicit corner-squaring override, e.g. for a `<UIGroup>` member.\nSee `<Button>`'s own identical prop for the general pattern."
+        },
+        "disabled": {
+          "type": "boolean",
+          "default": "false",
+          "description": "Ignore user interaction and dim the control. A disabled enclosing `<Fieldset>` disables it too."
+        },
+        "aria-invalid": {
+          "type": "boolean",
+          "description": "Marks the control invalid, overriding the Form-derived state (touched + schema error). Also usable outside a `<Form>`."
+        },
+        "aria-describedby": {
+          "type": "string",
+          "description": "Ids of elements that describe the control; merged with the field's helper text and error message."
+        }
+      },
+      "states": [
+        "default",
+        "focused",
+        "disabled",
+        "invalid"
+      ],
+      "guarantees": [
+        "form-contract"
+      ],
+      "category": "Form Controls",
+      "description": "Boolean checkbox bound to Form context; `onChange` receives the new `boolean`; `ref` reaches the focusable checkbox element"
+    },
+    {
+      "name": "CheckboxGroup",
+      "import": "import { CheckboxGroup } from '#toolcrib'",
+      "props": {
+        "name": {
+          "type": "string",
+          "description": "Field name. Auto-inherited from parent `<FormField>` if omitted. Inside a `<Form>`, the stored value is a `string[]`."
+        },
+        "options": {
+          "type": "CheckboxOption[]",
+          "required": true,
+          "description": "The checkboxes, in display order."
+        },
+        "value": {
+          "type": "string[]",
+          "description": "Controlled checked values."
+        },
+        "defaultValue": {
+          "type": "string[]",
+          "description": "Initial checked values (uncontrolled)."
+        },
+        "onChange": {
+          "type": "(value: string[]) => void",
+          "description": "Change handler. Receives the checked values, in `options` order."
+        },
+        "maxSelected": {
+          "type": "number",
+          "description": "Most boxes that can be checked at once. When reached, the unchecked boxes disable until one is unchecked."
+        },
+        "label": {
+          "type": "ReactNode",
+          "description": "Visible group label. Inside a `<FormField label>` leave it off: the field's label names the group."
+        },
+        "aria-label": {
+          "type": "string",
+          "description": "Accessible name when there is no visible label."
+        },
+        "aria-invalid": {
+          "type": "boolean",
+          "description": "Marks the control invalid, overriding the Form-derived state (touched + schema error). Also usable outside a `<Form>`."
+        },
+        "aria-describedby": {
+          "type": "string",
+          "description": "Ids of elements that describe the control; merged with the field's helper text and error message."
+        },
+        "direction": {
+          "type": "'horizontal' | 'vertical'",
+          "default": "'vertical'",
+          "description": "Layout direction."
+        },
+        "disabled": {
+          "type": "boolean",
+          "description": "If true, every option is disabled."
+        },
+        "size": {
+          "type": "'sm' | 'md' | 'lg'",
+          "default": "'md'",
+          "description": "Control size, standardized with `<Button>` and every other sized control: the option label's font size."
+        },
+        "overrides": {
+          "type": "Partial<ToggleControlSliceState>",
+          "description": "Per-instance checkbox size override. Shared with `<Checkbox>`/`<Switch>`."
+        }
+      },
+      "states": [
+        "default",
+        "focused",
+        "disabled",
+        "invalid"
+      ],
+      "guarantees": [
+        "form-contract"
+      ],
+      "category": "Form Controls",
+      "antiPatternAvoid": "N separate `<Checkbox>`es plus hand-written code to fold them into one array field",
+      "antiPatternInstead": "`<CheckboxGroup options={[...]} maxSelected={3} />` inside a `<FormField>`; the Form value is the array of checked values",
+      "description": "Group of checkboxes bound to one array-valued field (`string[]`), data-driven, with optional `maxSelected`"
+    },
+    {
+      "name": "Combobox",
+      "import": "import { Combobox } from '#toolcrib'",
+      "props": {
+        "id": {
+          "type": "string",
+          "description": "Element id. Auto-derived from `name` (or the inherited `<FormField>` name) if omitted — needed for `<FormField>`'s `<label htmlFor>` to associate with this control."
+        },
+        "name": {
+          "type": "string",
+          "description": "Field name. Auto-inherited from parent `<FormField>` if omitted."
+        },
+        "placeholder": {
+          "type": "string",
+          "default": "'Search...'",
+          "description": "Placeholder text when empty."
+        },
+        "aria-label": {
+          "type": "string",
+          "description": "Accessible name announced by screen readers. Only needed when this\n`Combobox` isn't inside a `<FormField label=\"...\">` -- the `<label\nhtmlFor>` that renders provides the accessible name already in that\ncase, the same way it does for `Input`/`Select`/`Slider`."
+        },
+        "aria-invalid": {
+          "type": "boolean",
+          "description": "Marks the control invalid, overriding the Form-derived state (touched + schema error). Also usable outside a `<Form>`."
+        },
+        "aria-labelledby": {
+          "type": "string",
+          "description": "Id of the element that names this control. Used instead of the inherited `<FormField>` label when set."
+        },
+        "options": {
+          "type": "ListboxOptionData[]",
+          "description": "Client-side option list, filtered locally by substring match against\n`label`. Omit when using `onSearch` for server-driven results instead."
+        },
+        "onSearch": {
+          "type": "(query: string) => Promise<ListboxOptionData[]>",
+          "description": "Async search — called (debounced by `searchDebounceMs`) with the\ncurrent query whenever it changes. Takes over from `options` entirely\nwhen provided; results replace the listbox contents once resolved."
+        },
+        "searchDebounceMs": {
+          "type": "number",
+          "default": "250",
+          "description": "Debounce delay before calling `onSearch`."
+        },
+        "multiple": {
+          "type": "boolean",
+          "default": "false",
+          "description": "Allows selecting more than one option, rendered as removable chips.\nChanges the shape of `value`/`defaultValue`/`onChange` from `string` to\n`string[]`."
+        },
+        "chipColor": {
+          "type": "(value: string) => ComboboxChipColor | undefined",
+          "description": "Per-chip color when `multiple` is true — called with each selected\nvalue; return `undefined` for the default solid primary chip. A\nfunction of the value rather than a field on each option, so it also\ncovers `allowCustomValue` chips and controlled/async values that have\nno matching option object on hand (e.g. `v => v === 'urgent' ? { subtheme: 'error' } : undefined`)."
+        },
+        "value": {
+          "type": "string | string[]",
+          "description": "Controlled selected value — a string, or a string array when `multiple` is true."
+        },
+        "defaultValue": {
+          "type": "string | string[]",
+          "description": "Initial selected value (uncontrolled) — same shape as `value`."
+        },
+        "onChange": {
+          "type": "(value: string | string[]) => void",
+          "description": "Change handler. Receives the new value in the same shape as `value`."
+        },
+        "allowCustomValue": {
+          "type": "boolean",
+          "default": "false",
+          "description": "When true, text that doesn't match any option is committed as a\nfreeform value (or chip, when `multiple`) instead of being discarded."
+        },
+        "disabled": {
+          "type": "boolean",
+          "description": "If true, the combobox is non-interactive."
+        },
+        "noResultsMessage": {
+          "type": "ReactNode",
+          "default": "'No results'",
+          "description": "Message shown when no options match."
+        },
+        "overrides": {
+          "type": "Partial<ComboboxSliceState>",
+          "description": "Per-instance overrides for input padding and item density. Only applies at the default `size=\"md\"` — see `<Input>`'s own `size` doc for why."
+        },
+        "size": {
+          "type": "'sm' | 'md' | 'lg'",
+          "default": "'md'",
+          "description": "Control size, standardized with `<Button>` and every other sized control so instances line up in a `<UIGroup>` row."
+        },
+        "squareCorners": {
+          "type": "SquareCornerOption",
+          "description": "Explicit corner-squaring override, e.g. for a `<UIGroup>` member. See `<Button>`'s own identical prop for the general pattern."
+        },
+        "aria-describedby": {
+          "type": "string",
+          "description": "Ids of elements that describe the control; merged with the field's helper text and error message."
+        }
+      },
+      "states": [
+        "default",
+        "focused",
+        "disabled",
+        "invalid"
+      ],
+      "guarantees": [
+        "form-contract"
+      ],
+      "category": "Form Controls",
+      "description": "Filterable text input with a listbox, supporting client-side or async search and single/multi selection, bound to Form context"
+    },
+    {
+      "name": "DatePicker",
+      "import": "import { DatePicker } from '#toolcrib'",
+      "props": {
+        "name": {
+          "type": "string",
+          "description": "Field name. Auto-inherited from parent `<FormField>` if omitted."
+        },
+        "label": {
+          "type": "ReactNode",
+          "description": "Label rendered above the field."
+        },
+        "value": {
+          "type": "CalendarDate | null",
+          "description": "Controlled value, as an `@internationalized/date` `CalendarDate` --\nnever a raw JS `Date` at this boundary. Convert to/from a plain `Date`\nat your own call site if your backend needs one."
+        },
+        "defaultValue": {
+          "type": "CalendarDate | null",
+          "description": "Initial value (uncontrolled)."
+        },
+        "onChange": {
+          "type": "(value: CalendarDate | null) => void",
+          "description": "Change handler. Receives the newly selected date, or `null` if cleared."
+        },
+        "minValue": {
+          "type": "CalendarDate",
+          "description": "Earliest selectable date, inclusive."
+        },
+        "maxValue": {
+          "type": "CalendarDate",
+          "description": "Latest selectable date, inclusive."
+        },
+        "isDisabled": {
+          "type": "boolean",
+          "description": "If true, the field is non-interactive."
+        },
+        "locale": {
+          "type": "string",
+          "default": "'en-US'",
+          "description": "BCP 47 locale tag. Fixed, not browser-auto-detected -- see\n`<TimeField>`'s own doc for why an explicit default (not just a\nprovider's presence) is what actually prevents an SSR hydration\nmismatch."
+        },
+        "overrides": {
+          "type": "Partial<DatePickerSliceState>",
+          "description": "Per-instance override for the calendar popover's grid cell size."
+        },
+        "size": {
+          "type": "'sm' | 'md' | 'lg'",
+          "default": "'md'",
+          "description": "Control size, standardized with `<Button>` and every other sized control so instances line up in a `<UIGroup>` row."
+        },
+        "aria-label": {
+          "type": "string",
+          "description": "Accessible name for the field, for a caller that already shows a\nvisible label some other way (e.g. `<FormField label=\"...\">`'s own\nrendered label, which the field's composite date-segment structure\ncan't associate via a plain `htmlFor` the way a single `<input id>`\ncan) and doesn't want `label` above rendering a second, visually\nduplicate one. Ignored if `label` is set — that already supplies an\naccessible name via React Aria's own `<Label>`. Required for a\nmeaningful accessible name unless `aria-labelledby` or `label` is\ngiven instead — without any of the three, React Aria's own\n`useDatePicker` warns and the field has none at all."
+        },
+        "aria-labelledby": {
+          "type": "string",
+          "description": "Same as `aria-label`, but referencing an existing visible label element's id instead of a literal string. Ignored if `label` is set."
+        },
+        "aria-invalid": {
+          "type": "boolean",
+          "description": "Marks the field invalid, overriding the Form-derived state (touched + schema error). Also usable outside a `<Form>`."
+        },
+        "aria-describedby": {
+          "type": "string",
+          "description": "Ids of elements that describe the control; merged with the field's helper text and error message."
+        },
+        "squareCorners": {
+          "type": "SquareCornerOption",
+          "description": "Explicit corner-squaring override, e.g. for a `<UIGroup>` member. See `<Button>`'s own identical prop for the general pattern."
+        }
+      },
+      "states": [
+        "default",
+        "focused",
+        "disabled",
+        "invalid"
+      ],
+      "guarantees": [
+        "form-contract"
+      ],
+      "category": "Form Controls",
+      "antiPatternAvoid": "Hand-roll a date-field + calendar popover, or pass a raw JS `Date` into a custom date input",
+      "antiPatternInstead": "Use `<DatePicker>` with an `@internationalized/date` `CalendarDate` value — timezone/DST/locale correctness is exactly what that dependency exists to guarantee",
+      "description": "Date field + calendar popover, hosted in `<Popup>` (not React Aria's own popover), built on React Aria Components"
+    },
+    {
+      "name": "DateRangePicker",
+      "import": "import { DateRangePicker } from '#toolcrib'",
+      "props": {
+        "name": {
+          "type": "string",
+          "description": "Field name. Auto-inherited from parent `<FormField>` if omitted. The Form value is a `{ start, end }` `CalendarDateRange`, or `null`."
+        },
+        "label": {
+          "type": "ReactNode",
+          "description": "Label rendered above the field."
+        },
+        "value": {
+          "type": "CalendarDateRange | null",
+          "description": "Controlled value, as `@internationalized/date` `CalendarDate`s -- never\nraw JS `Date`s at this boundary."
+        },
+        "defaultValue": {
+          "type": "CalendarDateRange | null",
+          "description": "Initial value (uncontrolled)."
+        },
+        "onChange": {
+          "type": "(value: CalendarDateRange | null) => void",
+          "description": "Change handler. Receives the new range, or `null` if cleared."
+        },
+        "minValue": {
+          "type": "CalendarDate",
+          "description": "Earliest selectable date, inclusive."
+        },
+        "maxValue": {
+          "type": "CalendarDate",
+          "description": "Latest selectable date, inclusive."
+        },
+        "isDisabled": {
+          "type": "boolean",
+          "description": "If true, the field is non-interactive."
+        },
+        "locale": {
+          "type": "string",
+          "default": "'en-US'",
+          "description": "BCP 47 locale tag. Fixed, not browser-auto-detected -- see\n`<TimeField>`'s own doc for why an explicit default prevents an SSR\nhydration mismatch."
+        },
+        "overrides": {
+          "type": "Partial<DatePickerSliceState>",
+          "description": "Per-instance override for the calendar popover's grid cell size."
+        },
+        "size": {
+          "type": "'sm' | 'md' | 'lg'",
+          "default": "'md'",
+          "description": "Control size, standardized with `<Button>` and every other sized control so instances line up in a `<UIGroup>` row."
+        },
+        "aria-label": {
+          "type": "string",
+          "description": "Accessible name for the field, for a caller that already shows a\nvisible label some other way (e.g. `<FormField label=\"...\">`). Ignored\nif `label` is set. Required for a meaningful accessible name unless\n`aria-labelledby` or `label` is given instead."
+        },
+        "aria-labelledby": {
+          "type": "string",
+          "description": "Same as `aria-label`, but referencing an existing visible label element's id instead of a literal string. Ignored if `label` is set."
+        },
+        "aria-invalid": {
+          "type": "boolean",
+          "description": "Marks the field invalid, overriding the Form-derived state (touched + schema error). Also usable outside a `<Form>`."
+        },
+        "aria-describedby": {
+          "type": "string",
+          "description": "Ids of elements that describe the control; merged with the field's helper text and error message."
+        },
+        "squareCorners": {
+          "type": "SquareCornerOption",
+          "description": "Explicit corner-squaring override, e.g. for a `<UIGroup>` member. See `<Button>`'s own identical prop for the general pattern."
+        }
+      },
+      "states": [
+        "default",
+        "focused",
+        "disabled",
+        "invalid"
+      ],
+      "guarantees": [
+        "form-contract"
+      ],
+      "category": "Form Controls",
+      "antiPatternAvoid": "Pair two `<DatePicker>`s for a date range and hand-validate that the end isn't before the start",
+      "antiPatternInstead": "Use `<DateRangePicker>` — one Form-bound `{ start, end }` value, with the calendar enforcing start/end ordering as you pick",
+      "description": "Start/end date fields + a range calendar popover, hosted in `<Popup>`, built on React Aria Components"
+    },
+    {
+      "name": "Fieldset",
+      "import": "import { Fieldset } from '#toolcrib'",
+      "props": {
+        "legend": {
+          "type": "ReactNode",
+          "required": true,
+          "description": "The group's visible label, e.g. \"Shipping address\". Required, not\noptional: a fieldset without a legend is a group nothing announces, which\nis the problem this component exists to fix."
+        },
+        "disabled": {
+          "type": "boolean",
+          "default": "false",
+          "description": "Disable every field inside. Native inputs and buttons are disabled by the\nunderlying `<fieldset>`; every other toolcrib control reads it too.\nNested fieldsets inherit it."
+        },
+        "gap": {
+          "type": "'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'gap'",
+          "default": "'md'",
+          "description": "Gap between the fields."
+        },
+        "marginMode": {
+          "type": "'compact' | 'normal' | 'spacious'",
+          "description": "Override the gap using the theme margin token scale."
+        }
+      },
+      "childComponents": [
+        "FormField",
+        "Input",
+        "Select",
+        "Checkbox",
+        "RadioGroup"
+      ],
+      "category": "Form Controls",
+      "description": "Labelled group of form fields (a real fieldset and legend); a disabled Fieldset disables every field inside it"
+    },
+    {
+      "name": "FileUpload",
+      "import": "import { FileUpload } from '#toolcrib'",
+      "props": {
+        "name": {
+          "type": "string",
+          "description": "Field name. Auto-inherited from parent `<FormField>` if omitted."
+        },
+        "accept": {
+          "type": "string",
+          "description": "Native `accept` attribute, e.g. `'image/*'` or `'.pdf,.docx'`."
+        },
+        "multiple": {
+          "type": "boolean",
+          "default": "true",
+          "description": "Allow selecting/dropping more than one file at once."
+        },
+        "maxSizeBytes": {
+          "type": "number",
+          "description": "Reject files larger than this, shown as a per-file error instead of starting an upload."
+        },
+        "maxFiles": {
+          "type": "number",
+          "description": "Cap on total accepted files. Extras dropped/selected past this are rejected."
+        },
+        "disabled": {
+          "type": "boolean",
+          "description": "If true, the dropzone is non-interactive."
+        },
+        "onUpload": {
+          "type": "(file: File, onProgress: (percent: number) => void) => Promise<void>",
+          "description": "Upload transport — toolcrib has no opinion on the backend protocol, so\nthis is entirely consumer-supplied. Called once per accepted file;\nreport progress via the given callback (0-100). Omit to just collect\nfiles without uploading them (e.g. to upload them all together on a\nlater form submit instead)."
+        },
+        "onFilesChange": {
+          "type": "(files: FileUploadItem[]) => void",
+          "description": "Fired whenever the accepted file list changes (add, remove, or status change)."
+        },
+        "overrides": {
+          "type": "Partial<FileUploadSliceState>",
+          "description": "Per-instance override for dropzone padding density. `overrides.density` wins over `size` below if both are set."
+        },
+        "size": {
+          "type": "'sm' | 'md' | 'lg'",
+          "default": "'md'",
+          "description": "Control size, standardized with `<Button>` and every other sized control — maps onto the same `density` scale as `overrides.density` (`sm`→`'compact'`, `md`→`'normal'`, `lg`→`'spacious'`) and scales the dropzone's own label text."
+        },
+        "squareCorners": {
+          "type": "SquareCornerOption",
+          "description": "Explicit corner-squaring override, e.g. for a `<UIGroup>` member. See `<Button>`'s own identical prop for the general pattern."
+        },
+        "aria-label": {
+          "type": "string",
+          "description": "Accessible name for the dropzone. Only needed outside a `<FormField label>`, whose label names it already."
+        },
+        "aria-invalid": {
+          "type": "boolean",
+          "description": "Marks the control invalid, overriding the Form-derived state (touched + schema error). Also usable outside a `<Form>`."
+        },
+        "aria-labelledby": {
+          "type": "string",
+          "description": "Id of the element that names the dropzone. Used instead of the inherited `<FormField>` label when set."
+        },
+        "aria-describedby": {
+          "type": "string",
+          "description": "Ids of elements that describe the control; merged with the field's helper text and error message."
+        }
+      },
+      "states": [
+        "default",
+        "focused",
+        "disabled",
+        "invalid"
+      ],
+      "guarantees": [
+        "form-contract"
+      ],
+      "category": "Form Controls",
+      "description": "Drag-and-drop file picker with per-file progress and image thumbnails, bound to Form context"
+    },
+    {
+      "name": "Form",
+      "import": "import { Form, FormField, FormError, Input, Select, Checkbox, Switch, Textarea, RadioGroup, Slider, SubmitButton, Button } from '#toolcrib'",
+      "props": {
+        "schema": {
+          "type": "ZodType<T>",
+          "description": "Zod schema for validation. Omit for unvalidated forms."
+        },
+        "initialValues": {
+          "type": "Partial<T>",
+          "description": "Initial field values. Fields not listed default to empty string."
+        },
+        "onSubmit": {
+          "type": "(values: T) => void | Promise<void>",
+          "description": "Called with the schema's parsed output on successful submission — for\na schema using `z.coerce.number()`, `.transform()`, etc., this is the\ntransformed value (a real `number`), not the raw string every field\ncontrol itself always stores. Forms with no `schema` get the raw field\nvalues as-is, since there's nothing to parse them into."
+        },
+        "id": {
+          "type": "string",
+          "description": "Form element id attribute. Also used as `formId` in event bus payloads."
+        }
+      },
+      "childComponents": [
+        "FormField",
+        "FormError",
+        "Button",
+        "SubmitButton",
+        "Input",
+        "NumberField",
+        "OTPField",
+        "Select",
+        "Checkbox",
+        "CheckboxGroup",
+        "Switch",
+        "Textarea",
+        "RadioGroup",
+        "Slider"
+      ],
+      "category": "Form Controls",
+      "antiPatternAvoid": "Write `register()` or `onChange` boilerplate for form fields",
+      "antiPatternInstead": "Nest `<Input>`, `<Select>`, etc. inside `<FormField name=\"...\">` — binding is automatic",
+      "description": "Zod 4 schema-driven form. Controls bind via context — no register() or onChange boilerplate"
+    },
+    {
+      "name": "FormError",
+      "import": "import { FormError } from '#toolcrib'",
+      "props": {
+        "name": {
+          "type": "string",
+          "description": "Field name to show the error for. Omit for a summary error banner, which is also where a whole-form `.refine()` error (one with no `path`) appears."
+        }
+      },
+      "category": "Form Controls",
+      "description": "Validation error display: one field's error (after it is touched) with `name`, or a summary banner of all errors without it"
+    },
+    {
+      "name": "FormField",
+      "import": "import { FormField } from '#toolcrib'",
+      "props": {
+        "name": {
+          "type": "string",
+          "required": true,
+          "description": "Field name that binds to the form schema and context."
+        },
+        "label": {
+          "type": "ReactNode",
+          "description": "Label rendered above the control."
+        },
+        "helperText": {
+          "type": "ReactNode",
+          "description": "Help text shown below the control (hidden when there's a validation error)."
+        }
+      },
+      "category": "Form Controls",
+      "description": "Wraps one form control with its label, helper text and validation error, and binds the control to the Form field `name` via context"
+    },
+    {
+      "name": "Input",
+      "import": "import { Input } from '#toolcrib'",
+      "props": {
+        "name": {
+          "type": "string",
+          "description": "Field name. Auto-inherited from parent `<FormField>` if omitted."
+        },
+        "cornerRadiusMode": {
+          "type": "'sharp' | 'subtle' | 'rounded' | 'pill'",
+          "description": "Override corner radius using the theme radius token scale."
+        },
+        "overrides": {
+          "type": "Partial<InputSliceState> & { subtheme?: SubthemeName }",
+          "description": "Per-instance overrides for padding and border width. Shared with `<Textarea>`. Only applies at the default `size=\"md\"` — `sm`/`lg` resolve through the shared control padding scale instead, so they line up with a `sm`/`lg` `<Button>` in the same `<UIGroup>`."
+        },
+        "squareCorners": {
+          "type": "SquareCornerOption",
+          "default": "'none'",
+          "description": "Which corners to square off — e.g. inside a `<UIGroup>`."
+        },
+        "size": {
+          "type": "'sm' | 'md' | 'lg'",
+          "default": "'md'",
+          "description": "Control size, standardized with `<Button>` and every other sized control so instances line up in a `<UIGroup>` row."
+        },
+        "clearable": {
+          "type": "boolean",
+          "default": "false",
+          "description": "Shows a small \"✕\" clear button at the trailing edge once the input has\na non-empty value — clicking it resets the value through the same\nonChange/Form-context path a real clear keystroke would take, then\nreturns focus to the input. Mirrors `<Combobox>`'s own established\nsingle-select clear button (`strings.clearSelection`) — same\n`tabIndex={-1}` (mouse-only; Backspace/select-all already provide a\nkeyboard path, so this doesn't add an extra required Tab stop for\nsomething with an easy keyboard alternative)."
+        },
+        "onClear": {
+          "type": "() => void",
+          "description": "Extra side effect to run when the clear button is clicked — e.g. also resetting a related piece of state (an active-descendant index, a filter). Runs after the value itself is cleared. Only meaningful alongside `clearable`."
+        },
+        "leadingSection": {
+          "type": "ReactNode",
+          "description": "Content inside the field's border, before the text: an icon (`<Search />`),\nor short affix text (`'$'`, `'https://'`) — a plain string/number renders\nas muted affix text. May also be a small interactive control (e.g. a\ncompact `<Select>` or `<Button>`); clicking any non-interactive part of a\nsection focuses the input."
+        },
+        "trailingSection": {
+          "type": "ReactNode",
+          "description": "Same as `leadingSection`, after the text (`'.com'`, `'kg'`, an icon). Renders before the `clearable` button and the password reveal toggle when those are present."
+        },
+        "revealable": {
+          "type": "boolean",
+          "default": "true",
+          "description": "For `type=\"password\"`: show an eye toggle that reveals the typed value.\nThe toggle keeps a fixed accessible name (locale `input.showPassword`)\nand reports its state via `aria-pressed`. Ignored for other types."
+        },
+        "font": {
+          "type": "'sans' | 'mono'",
+          "default": "'sans'",
+          "description": "Typeface. `'mono'` uses the theme's monospace token (`--ai-font-family-mono`), for identifiers, codes and similar; `'sans'` leaves the control's usual font."
+        }
+      },
+      "states": [
+        "default",
+        "focused",
+        "disabled",
+        "invalid",
+        "read-only"
+      ],
+      "guarantees": [
+        "form-contract"
+      ],
+      "category": "Form Controls",
+      "description": "Text input bound to Form context, with optional leading/trailing sections (icon or affix text inside the border), a clear button, and a password reveal toggle"
+    },
+    {
+      "name": "Label",
+      "import": "import { Label } from '#toolcrib'",
+      "props": {
+        "overrides": {
+          "type": "Partial<LabelSliceState>",
+          "description": "Per-instance override for the label's font weight and gap (when wrapping a control plus its own text)."
+        }
+      },
+      "category": "Form Controls",
+      "description": "Accessible label for a form control, associated via htmlFor or by wrapping it"
+    },
+    {
+      "name": "Listbox",
+      "import": "import { Listbox } from '#toolcrib'",
+      "props": {
+        "id": {
+          "type": "string",
+          "required": true,
+          "description": "DOM id for the listbox container. Each option's own id is derived from this (`${id}-option-${index}`) — predictable so a caller can compute the active option's id for `aria-activedescendant` without Listbox needing to expose it separately."
+        },
+        "options": {
+          "type": "ListboxOptionData[]",
+          "required": true,
+          "description": "Options to render."
+        },
+        "activeIndex": {
+          "type": "number",
+          "description": "Index of the currently keyboard-highlighted option, if any."
+        },
+        "selectedValues": {
+          "type": "string[]",
+          "description": "Values currently selected (controlled). Omit it to let the Listbox own\nits selection: inside a `<Form>` the selection is bound to the field\n(`name`, or the surrounding `<FormField>`'s), submitting a string, or a\nstring array when `multiSelectable`; outside one it is kept internally.\nCombobox and Select pass it, so their popup lists never bind."
+        },
+        "name": {
+          "type": "string",
+          "description": "Field name for the bound selection. Auto-inherited from parent `<FormField>` if omitted. Ignored when `selectedValues` is passed."
+        },
+        "defaultValue": {
+          "type": "string | string[]",
+          "description": "Initial selection when `selectedValues` is omitted: a value, or values when `multiSelectable`."
+        },
+        "disabled": {
+          "type": "boolean",
+          "default": "false",
+          "description": "If true, no option can be chosen. Also set by an enclosing `<Fieldset disabled>`."
+        },
+        "aria-invalid": {
+          "type": "boolean",
+          "description": "Marks the bound selection invalid; inside a `<Form>` it follows the field's error."
+        },
+        "aria-describedby": {
+          "type": "string",
+          "description": "Ids of elements that describe the control; merged with the field's helper text and error message."
+        },
+        "onSelect": {
+          "type": "(option: ListboxOptionData) => void",
+          "description": "Called when an option is chosen (via `mousedown`, so a fast pointer-down-then-drag selects correctly, matching native listbox feel — and before an input's own `blur` would otherwise run). Never called for a `disabled` option."
+        },
+        "loading": {
+          "type": "boolean",
+          "description": "Shows `loadingMessage` instead of the option list."
+        },
+        "loadingMessage": {
+          "type": "ReactNode",
+          "default": "'Loading…'",
+          "description": "Content shown while `loading` is true."
+        },
+        "emptyMessage": {
+          "type": "ReactNode",
+          "default": "'No results'",
+          "description": "Content shown when there are no options and not loading."
+        },
+        "multiSelectable": {
+          "type": "boolean",
+          "default": "false",
+          "description": "Whether more than one option can be selected at once — sets\n`aria-multiselectable`. Every selected option gets a trailing\ncheckmark and a tinted background regardless of this flag; this only\ncontrols whether more than one can carry that state simultaneously."
+        },
+        "itemPadding": {
+          "type": "string",
+          "default": "'var(--ai-padding-sm, 0.4375rem 0.75rem)'",
+          "description": "Per-option-row padding. Pass a caller's own themed CSS variable reference (e.g. Combobox passes `var(--ai-combobox-item-padding, ...)`) to keep density theme-consistent with the rest of that caller's own UI."
+        },
+        "size": {
+          "type": "'sm' | 'md' | 'lg'",
+          "default": "'md'",
+          "description": "Control size, standardized with `<Button>` and every other sized control — drives the option row's font-size."
+        },
+        "aria-label": {
+          "type": "string",
+          "description": "Accessible name for the listbox. A listbox always needs one: a\ncontrolling field's `aria-controls` doesn't name it. When it's the popup\nof a field, give it the field's name (Combobox and Select pass their\n`aria-label`, or the FormField label via `aria-labelledby`). A\n`<div role=\"listbox\">` with neither this nor `aria-labelledby` has no\nname at all."
+        },
+        "aria-labelledby": {
+          "type": "string",
+          "description": "Same as `aria-label`, but referencing an existing visible label element's id instead of a literal string."
+        }
+      },
+      "constraints": "Purely presentational — owns no keyboard-navigation state; the caller drives `activeIndex` and reads back `${id}-option-${index}` for its own `aria-activedescendant`",
+      "states": [
+        "default",
+        "disabled",
+        "invalid"
+      ],
+      "guarantees": [
+        "form-contract"
+      ],
+      "category": "Form Controls",
+      "description": "Keyboard-navigable, controlled option list — extracted from Combobox's own hand-built listbox, now usable standalone"
+    },
+    {
+      "name": "NumberField",
+      "import": "import { NumberField } from '#toolcrib'",
+      "props": {
+        "name": {
+          "type": "string",
+          "description": "Field name. Auto-inherited from parent `<FormField>` if omitted. Inside a `<Form>`, the stored value is a real `number` (or `null` when empty)."
+        },
+        "label": {
+          "type": "ReactNode",
+          "description": "Label rendered above the input."
+        },
+        "value": {
+          "type": "number | null",
+          "description": "Controlled value. `null` is an empty field."
+        },
+        "defaultValue": {
+          "type": "number | null",
+          "description": "Initial value (uncontrolled)."
+        },
+        "onChange": {
+          "type": "(value: number | null) => void",
+          "description": "Change handler, called when the value commits (blur, Enter, a stepper, arrow keys). Receives `null` when the field is cleared."
+        },
+        "min": {
+          "type": "number",
+          "description": "Lowest allowed value; typed values clamp to it on commit."
+        },
+        "max": {
+          "type": "number",
+          "description": "Highest allowed value; typed values clamp to it on commit."
+        },
+        "step": {
+          "type": "number",
+          "description": "Increment for the steppers and arrow keys. When set, typed values also\nsnap to it (`step={0.25}` turns 1.1 into 1.0). Leave it unset for\nfree-form decimals like prices: the steppers still move by 1 and nothing\nis rounded."
+        },
+        "formatOptions": {
+          "type": "Intl.NumberFormatOptions",
+          "description": "Display format, as `Intl.NumberFormat` options: `{ style: 'currency', currency: 'USD' }`,\n`{ style: 'percent' }`, `{ style: 'unit', unit: 'kilogram' }`, `{ maximumFractionDigits: 2 }`.\nThe value itself stays a plain number (a percent of 25% is `0.25`)."
+        },
+        "locale": {
+          "type": "string",
+          "default": "'en-US'",
+          "description": "BCP 47 locale tag for formatting and parsing (decimal and group\nseparators, currency placement). Fixed rather than browser-detected,\nso server and client render the same text (no hydration mismatch)."
+        },
+        "isDisabled": {
+          "type": "boolean",
+          "description": "If true, the field is non-interactive."
+        },
+        "placeholder": {
+          "type": "string",
+          "description": "Placeholder shown while the field is empty."
+        },
+        "size": {
+          "type": "'sm' | 'md' | 'lg'",
+          "default": "'md'",
+          "description": "Control size, standardized with `<Button>`/`<Input>` so instances line up in a `<UIGroup>` row."
+        },
+        "aria-label": {
+          "type": "string",
+          "description": "Accessible name when no visible `label` is rendered. Ignored if `label` is set."
+        },
+        "aria-invalid": {
+          "type": "boolean",
+          "description": "Marks the control invalid, overriding the Form-derived state (touched + schema error). Also usable outside a `<Form>`."
+        },
+        "aria-describedby": {
+          "type": "string",
+          "description": "Ids of elements that describe the control; merged with the field's helper text and error message."
+        },
+        "aria-labelledby": {
+          "type": "string",
+          "description": "Same as `aria-label`, referencing an existing visible label's id. Ignored if `label` is set."
+        },
+        "squareCorners": {
+          "type": "SquareCornerOption",
+          "description": "Explicit corner-squaring override, e.g. for a `<UIGroup>` member. See `<Button>`'s identical prop."
+        }
+      },
+      "states": [
+        "default",
+        "focused",
+        "disabled",
+        "invalid"
+      ],
+      "guarantees": [
+        "form-contract"
+      ],
+      "category": "Form Controls",
+      "antiPatternAvoid": "`<Input type=\"number\">` plus hand-rolled +/- buttons, clamping and `Intl.NumberFormat` display",
+      "antiPatternInstead": "`<NumberField min={0} max={99} formatOptions={{ style: 'currency', currency: 'USD' }} />` — inside a `<Form>` it stores a real `number`",
+      "description": "Numeric input with −/+ steppers, min/max clamping, step snapping, arrow/PageUp/PageDown keys and locale-aware currency/percent/unit formatting, built on React Aria Components"
+    },
+    {
+      "name": "OTPField",
+      "import": "import { OTPField } from '#toolcrib'",
+      "props": {
+        "name": {
+          "type": "string",
+          "description": "Field name. Auto-inherited from parent `<FormField>` if omitted. Inside a `<Form>`, the stored value is one string."
+        },
+        "length": {
+          "type": "number",
+          "default": "6",
+          "description": "Number of cells."
+        },
+        "value": {
+          "type": "string",
+          "description": "Controlled value (the whole code as one string)."
+        },
+        "defaultValue": {
+          "type": "string",
+          "description": "Initial value (uncontrolled)."
+        },
+        "onChange": {
+          "type": "(value: string) => void",
+          "description": "Called on every change with the whole code so far."
+        },
+        "onComplete": {
+          "type": "(value: string) => void",
+          "description": "Called once every cell is filled, with the full code."
+        },
+        "mode": {
+          "type": "'numeric' | 'alphanumeric'",
+          "default": "'numeric'",
+          "description": "Which characters a cell accepts; others are dropped, including from a paste."
+        },
+        "mask": {
+          "type": "boolean",
+          "description": "Hide the characters, for a PIN."
+        },
+        "label": {
+          "type": "ReactNode",
+          "description": "Visible group label. Inside a `<FormField label>` leave it off: the field's label names the group."
+        },
+        "aria-label": {
+          "type": "string",
+          "description": "Accessible name for the group when there is no visible label."
+        },
+        "aria-invalid": {
+          "type": "boolean",
+          "description": "Marks the control invalid, overriding the Form-derived state (touched + schema error). Also usable outside a `<Form>`."
+        },
+        "aria-describedby": {
+          "type": "string",
+          "description": "Ids of elements that describe the control; merged with the field's helper text and error message."
+        },
+        "disabled": {
+          "type": "boolean",
+          "description": "If true, the field is non-interactive."
+        },
+        "size": {
+          "type": "'sm' | 'md' | 'lg'",
+          "default": "'md'",
+          "description": "Control size, standardized with `<Input>` and every other sized control."
+        }
+      },
+      "states": [
+        "default",
+        "focused",
+        "disabled",
+        "invalid"
+      ],
+      "guarantees": [
+        "form-contract"
+      ],
+      "category": "Form Controls",
+      "antiPatternAvoid": "A row of hand-rolled single-character `<input>`s with manual focus moving, paste splitting and keyboard handling",
+      "antiPatternInstead": "`<OTPField length={6} onComplete={verify} />` inside a `<FormField>`; the Form value is the code as one string",
+      "description": "One-time code / PIN input: one cell per character with auto-advance, backspace-to-previous, paste distribution and SMS autofill (`autocomplete=\"one-time-code\"`), bound to a Form as one string"
+    },
+    {
+      "name": "Pagination",
+      "import": "import { Pagination } from '#toolcrib'",
+      "props": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for `pagination:changed` event bus payloads. Auto-generated if omitted."
+        },
+        "totalItems": {
+          "type": "number",
+          "required": true,
+          "description": "Total number of items being paged across (not the number of pages)."
+        },
+        "pageSize": {
+          "type": "number",
+          "default": "10",
+          "description": "Items per page."
+        },
+        "page": {
+          "type": "number",
+          "description": "Controlled current page (1-indexed). Pass a value to drive paging from\nparent state instead of letting `<Pagination>` manage it internally.\nOmit for the common uncontrolled case; `defaultPage` seeds that\ninternal state instead."
+        },
+        "defaultPage": {
+          "type": "number",
+          "default": "1",
+          "description": "Initial page when uncontrolled (`page` omitted)."
+        },
+        "onPageChange": {
+          "type": "(page: number) => void",
+          "description": "Called whenever the page changes, whether controlled or uncontrolled."
+        },
+        "size": {
+          "type": "'sm' | 'md' | 'lg'",
+          "default": "'sm'",
+          "description": "Size of the page/nav buttons, passed straight through to the underlying `<Button>`s."
+        }
+      },
+      "category": "Form Controls",
+      "antiPatternAvoid": "Hand-roll page-index math (clamping, prev/next, page-size resets)",
+      "antiPatternInstead": "Use `<Pagination>` — same controlled/uncontrolled `page`/`defaultPage`/`onPageChange` contract as `<DataTable>`'s own paging",
+      "description": "Page-number navigation control with Prev/Next, built on `<Button>` and shared page-index math with `<DataTable>`"
+    },
+    {
+      "name": "RadioGroup",
+      "import": "import { RadioGroup } from '#toolcrib'",
+      "slots": [
+        "Option"
+      ],
+      "slotProps": {
+        "Option": {
+          "value": {
+            "type": "string",
+            "required": true
+          },
+          "label": {
+            "type": "ReactNode",
+            "required": true
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "helperText": {
+            "type": "ReactNode"
+          }
+        }
+      },
+      "props": {
+        "name": {
+          "type": "string",
+          "description": "Field name. Auto-inherited from parent `<FormField>` if omitted."
+        },
+        "value": {
+          "type": "string",
+          "description": "Controlled selected value."
+        },
+        "defaultValue": {
+          "type": "string",
+          "description": "Initial selected value (uncontrolled)."
+        },
+        "onChange": {
+          "type": "(value: string) => void",
+          "description": "Change handler. Receives the selected value string."
+        },
+        "options": {
+          "type": "RadioOption[]",
+          "description": "Data-driven options. Alternatively, use `children` with `<RadioGroup.Item>`."
+        },
+        "direction": {
+          "type": "'horizontal' | 'vertical'",
+          "default": "'vertical'",
+          "description": "Layout direction."
+        },
+        "disabled": {
+          "type": "boolean",
+          "description": "If true, all options are disabled."
+        },
+        "overrides": {
+          "type": "Partial<RadioGroupSliceState>",
+          "description": "Per-instance overrides for option spacing and radio dot size. `overrides.dotSize` wins over `size` below if both are set."
+        },
+        "size": {
+          "type": "'sm' | 'md' | 'lg'",
+          "default": "'md'",
+          "description": "Control size — standardized with `<Button>` and every other sized control. Drives both the radio dot diameter (via the same scale as `overrides.dotSize`) and the option label's font size."
+        },
+        "aria-label": {
+          "type": "string",
+          "description": "Accessible name for the group. Only needed outside a `<FormField label>`, whose label names it already."
+        },
+        "aria-invalid": {
+          "type": "boolean",
+          "description": "Marks the control invalid, overriding the Form-derived state (touched + schema error). Also usable outside a `<Form>`."
+        },
+        "aria-labelledby": {
+          "type": "string",
+          "description": "Id of the element that names the group. Used instead of the inherited `<FormField>` label when set."
+        },
+        "aria-describedby": {
+          "type": "string",
+          "description": "Ids of elements that describe the control; merged with the field's helper text and error message."
+        }
+      },
+      "states": [
+        "default",
+        "focused",
+        "disabled",
+        "invalid"
+      ],
+      "guarantees": [
+        "form-contract"
+      ],
+      "category": "Form Controls",
+      "description": "Single-select radio control bound to Form context, data-driven or compositional"
+    },
+    {
+      "name": "RangeCalendar",
+      "import": "import { RangeCalendar } from '#toolcrib'",
+      "props": {
+        "name": {
+          "type": "string",
+          "description": "Field name, auto-inherited from parent `<FormField>` if omitted; inside a `<Form>` the selection is bound to it. Also included in emitted `rangecalendar:changed` events."
+        },
+        "value": {
+          "type": "CalendarDateRange | null",
+          "description": "Controlled selected range, as `@internationalized/date` `CalendarDate`s\n-- never raw JS `Date`s at this boundary."
+        },
+        "defaultValue": {
+          "type": "CalendarDateRange | null",
+          "description": "Initial selected range (uncontrolled)."
+        },
+        "onChange": {
+          "type": "(value: CalendarDateRange) => void",
+          "description": "Change handler. Receives the newly selected range once both ends are picked."
+        },
+        "minValue": {
+          "type": "CalendarDate",
+          "description": "Earliest selectable date, inclusive."
+        },
+        "maxValue": {
+          "type": "CalendarDate",
+          "description": "Latest selectable date, inclusive."
+        },
+        "isDisabled": {
+          "type": "boolean",
+          "description": "If true, the whole calendar is non-interactive. Also set by an enclosing `<Fieldset disabled>`."
+        },
+        "aria-invalid": {
+          "type": "boolean",
+          "description": "Marks the calendar invalid; inside a `<Form>` it follows the field's error."
+        },
+        "locale": {
+          "type": "string",
+          "default": "'en-US'",
+          "description": "BCP 47 locale tag controlling month/day names, week start day, and\ndate-grid layout. Fixed, not browser-auto-detected -- see `<TimeField>`'s\nown doc for why an explicit default prevents an SSR hydration mismatch."
+        },
+        "overrides": {
+          "type": "Partial<DatePickerSliceState>",
+          "description": "Per-instance override for grid cell size. `overrides.cellSize` wins over `size` below if both are set."
+        },
+        "size": {
+          "type": "'sm' | 'md' | 'lg'",
+          "default": "'md'",
+          "description": "Control size, standardized with `<Button>` and every other sized control."
+        },
+        "aria-label": {
+          "type": "string",
+          "description": "Accessible name for the calendar grid. Required for a meaningful accessible name unless `aria-labelledby` is given instead."
+        },
+        "aria-labelledby": {
+          "type": "string",
+          "description": "Same as `aria-label`, but referencing an existing visible label element's id instead of a literal string."
+        },
+        "aria-describedby": {
+          "type": "string",
+          "description": "Ids of elements that describe the control; merged with the field's helper text and error message."
+        }
+      },
+      "states": [
+        "default",
+        "disabled",
+        "invalid"
+      ],
+      "guarantees": [
+        "form-contract"
+      ],
+      "category": "Form Controls",
+      "antiPatternAvoid": "Build a date range from two separate `<Calendar>`s with hand-written \"end must be after start\" logic",
+      "antiPatternInstead": "Use `<RangeCalendar>` (or `<DateRangePicker>` for a field + popover) — one grid, start/end ordering and keyboard range selection handled for you",
+      "description": "Month grid for selecting an inclusive range of dates (click the start, then the end), built on React Aria Components"
+    },
+    {
+      "name": "RangeSlider",
+      "import": "import { RangeSlider } from '#toolcrib'",
+      "props": {
+        "id": {
+          "type": "string",
+          "description": "Element id, applied to the lower thumb. Auto-derived from `name` (or the inherited `<FormField>` name) if omitted. Each thumb is named through `aria-labelledby` (see `aria-label`)."
+        },
+        "name": {
+          "type": "string",
+          "description": "Field name. Auto-inherited from parent `<FormField>` if omitted. Used in event bus payloads."
+        },
+        "value": {
+          "type": "[number, number]",
+          "description": "Controlled `[lower, upper]` value."
+        },
+        "defaultValue": {
+          "type": "[number, number]",
+          "default": "[min, max]",
+          "description": "Initial `[lower, upper]` value (uncontrolled)."
+        },
+        "min": {
+          "type": "number",
+          "default": "0",
+          "description": "Minimum value."
+        },
+        "max": {
+          "type": "number",
+          "default": "100",
+          "description": "Maximum value."
+        },
+        "step": {
+          "type": "number",
+          "default": "1",
+          "description": "Step increment."
+        },
+        "minStepsBetweenThumbs": {
+          "type": "number",
+          "default": "0",
+          "description": "Minimum number of `step`s the two thumbs must stay apart. `0` lets them meet."
+        },
+        "onChange": {
+          "type": "(value: [number, number]) => void",
+          "description": "Change handler. Receives the new `[lower, upper]` value."
+        },
+        "disabled": {
+          "type": "boolean",
+          "default": "false",
+          "description": "If true, the slider is non-interactive."
+        },
+        "commitOnRelease": {
+          "type": "boolean",
+          "default": "false",
+          "description": "Same as `<Slider>`'s `commitOnRelease`: notify only when a drag ends (or on a discrete keyboard step), while the thumbs still track the pointer."
+        },
+        "aria-label": {
+          "type": "string",
+          "description": "Accessible name for the control as a whole. Only needed outside a\n`<FormField label=\"...\">`. Each thumb's name combines this (or the\nFormField's label) with its own suffix — \"Price, Minimum\" / \"Price,\nMaximum\" — since two thumbs can't share one `<label htmlFor>`."
+        },
+        "aria-invalid": {
+          "type": "boolean",
+          "description": "Marks the control invalid, overriding the Form-derived state (touched + schema error). Also usable outside a `<Form>`."
+        },
+        "aria-describedby": {
+          "type": "string",
+          "description": "Ids of elements that describe the control; merged with the field's helper text and error message. Applied to both thumbs."
+        },
+        "thumbLabels": {
+          "type": "[string, string]",
+          "default": "the locale's `rangeSlider.minimum` / `rangeSlider.maximum`",
+          "description": "Per-thumb name suffixes."
+        },
+        "orientation": {
+          "type": "'horizontal' | 'vertical'",
+          "default": "'horizontal'",
+          "description": "Direction of travel. A vertical slider fills the height of its container\n(give the parent a height) and is 1.25rem wide; arrow keys follow the\norientation."
+        },
+        "getAriaValueText": {
+          "type": "(value: number, index: number) => string",
+          "description": "Sets each thumb's spoken value (`aria-valuetext`) from its numeric value and\nindex (0 = lower, 1 = upper), e.g. to add a unit: `(v) => `$${v}``.\nWithout it each thumb announces the plain number."
+        },
+        "overrides": {
+          "type": "Partial<SliderSliceState>",
+          "description": "Per-instance overrides for track height, thumb size and shape, and detent ticks. Shared with `<Slider>`."
+        }
+      },
+      "states": [
+        "default",
+        "focused",
+        "disabled",
+        "invalid"
+      ],
+      "guarantees": [
+        "form-contract"
+      ],
+      "category": "Form Controls",
+      "description": "Two-thumb range control (lower/upper bound) built on Base UI Slider, styled identically to Slider"
+    },
+    {
+      "name": "Rating",
+      "import": "import { Rating } from '#toolcrib'",
+      "props": {
+        "name": {
+          "type": "string",
+          "description": "Field name included in emitted `rating:changed` events. Not a visible or accessible label -- see `aria-label`."
+        },
+        "aria-label": {
+          "type": "string",
+          "default": "'Rating'",
+          "description": "Accessible name for the control's radiogroup, for a screen-reader user\nwho otherwise has no visual context for what's being rated (e.g. no\nexternal heading/label already associated with it). `name` is never\nused for this -- it's an internal field identifier for emitted events,\nnot human-readable text."
+        },
+        "aria-invalid": {
+          "type": "boolean",
+          "description": "Marks the control invalid, overriding the Form-derived state (touched + schema error). Also usable outside a `<Form>`."
+        },
+        "aria-describedby": {
+          "type": "string",
+          "description": "Ids of elements that describe the control; merged with the field's helper text and error message."
+        },
+        "value": {
+          "type": "number",
+          "description": "Controlled value."
+        },
+        "defaultValue": {
+          "type": "number",
+          "default": "0",
+          "description": "Initial value (uncontrolled)."
+        },
+        "onChange": {
+          "type": "(value: number) => void",
+          "description": "Change handler. Receives the newly selected whole-number rating. Not called in `readOnly` mode."
+        },
+        "max": {
+          "type": "number",
+          "default": "5",
+          "description": "Number of icons."
+        },
+        "icon": {
+          "type": "ReactNode",
+          "default": "a star glyph",
+          "description": "Icon rendered for a filled position."
+        },
+        "readOnly": {
+          "type": "boolean",
+          "default": "false",
+          "description": "Renders a non-interactive display instead of a collecting control —\nfor showing an existing (possibly fractional, e.g. an average) rating\nrather than gathering one. `value` may be fractional in this mode; the\nicon at a fractional position renders partially filled."
+        },
+        "disabled": {
+          "type": "boolean",
+          "default": "false",
+          "description": "If true, the stars can't be changed. Also set by an enclosing `<Fieldset disabled>`."
+        },
+        "overrides": {
+          "type": "Partial<RatingSliceState>",
+          "description": "Per-instance overrides for icon size and gap."
+        }
+      },
+      "states": [
+        "default",
+        "focused",
+        "disabled",
+        "invalid",
+        "read-only"
+      ],
+      "guarantees": [
+        "form-contract"
+      ],
+      "category": "Form Controls",
+      "antiPatternAvoid": "Build a row of clickable star `<span>`s with manual hover/click state for a rating input",
+      "antiPatternInstead": "Use `<Rating>` — built on a Base UI radio group, inherits real keyboard operability and `aria-checked` semantics instead of approximating them",
+      "description": "Star rating control built on a Base UI radio group, or a read-only fractional-fill display"
+    },
+    {
+      "name": "Select",
+      "import": "import { Select } from '#toolcrib'",
+      "props": {
+        "id": {
+          "type": "string",
+          "description": "Element id. Auto-derived from `name` (or the inherited `<FormField>` name) if omitted — needed for `<FormField>`'s `<label htmlFor>` to associate with this control."
+        },
+        "name": {
+          "type": "string",
+          "description": "Field name. Auto-inherited from parent `<FormField>` if omitted."
+        },
+        "placeholder": {
+          "type": "string",
+          "default": "'Select option...'",
+          "description": "Placeholder text when no value is selected."
+        },
+        "aria-label": {
+          "type": "string",
+          "description": "Accessible name for the trigger. Only needed when this `Select` isn't\ninside a `<FormField label=\"...\">` — the `<label htmlFor>` that\nrenders provides the accessible name already in that case, the same\nway it does for `Input`/`Slider`/`Combobox`. Unlike those, `Select`\nhad no such escape hatch until this was added — a real gap for any\nstandalone (non-`FormField`) usage, the trigger's own selected-value\ntext notwithstanding (a combobox takes its name from a label, not from\nthe value it displays)."
+        },
+        "aria-invalid": {
+          "type": "boolean",
+          "description": "Marks the control invalid, overriding the Form-derived state (touched + schema error). Also usable outside a `<Form>`."
+        },
+        "aria-describedby": {
+          "type": "string",
+          "description": "Ids of elements that describe the control; merged with the field's helper text and error message."
+        },
+        "options": {
+          "type": "SelectOptionData[]",
+          "required": true,
+          "description": "Array of selectable options."
+        },
+        "value": {
+          "type": "string",
+          "description": "Controlled selected value."
+        },
+        "defaultValue": {
+          "type": "string",
+          "description": "Initial selected value (uncontrolled)."
+        },
+        "onChange": {
+          "type": "(value: string) => void",
+          "description": "Change handler. Receives the selected value string."
+        },
+        "disabled": {
+          "type": "boolean",
+          "description": "If true, the select is non-interactive."
+        },
+        "overrides": {
+          "type": "Partial<SelectSliceState> & { subtheme?: SubthemeName }",
+          "description": "Per-instance overrides for trigger padding and item density. Only applies at the default `size=\"md\"` — see `<Input>`'s own `size` doc for why."
+        },
+        "size": {
+          "type": "'sm' | 'md' | 'lg'",
+          "default": "'md'",
+          "description": "Control size, standardized with `<Button>` and every other sized control so instances line up in a `<UIGroup>` row."
+        },
+        "squareCorners": {
+          "type": "SquareCornerOption",
+          "description": "Explicit corner-squaring override, e.g. for a `<UIGroup>` member. See `<Button>`'s own identical prop for the general pattern."
+        }
+      },
+      "states": [
+        "default",
+        "focused",
+        "disabled",
+        "invalid"
+      ],
+      "guarantees": [
+        "form-contract"
+      ],
+      "category": "Form Controls",
+      "description": "Dropdown select control bound to Form context: a select-only combobox over the toolkit's own Listbox"
+    },
+    {
+      "name": "Slider",
+      "import": "import { Slider } from '#toolcrib'",
+      "props": {
+        "id": {
+          "type": "string",
+          "description": "Element id for the thumb. Auto-derived from `name` (or the inherited `<FormField>` name) if omitted. Inside a `<FormField label>`, the thumb's accessible name comes from that label via `aria-labelledby`."
+        },
+        "name": {
+          "type": "string",
+          "description": "Field name. Auto-inherited from parent `<FormField>` if omitted. Used in event bus payloads."
+        },
+        "value": {
+          "type": "number",
+          "description": "Controlled current value."
+        },
+        "defaultValue": {
+          "type": "number",
+          "default": "50",
+          "description": "Initial value (uncontrolled)."
+        },
+        "min": {
+          "type": "number",
+          "default": "0",
+          "description": "Minimum value."
+        },
+        "max": {
+          "type": "number",
+          "default": "100",
+          "description": "Maximum value."
+        },
+        "step": {
+          "type": "number",
+          "default": "1",
+          "description": "Step increment."
+        },
+        "onChange": {
+          "type": "(value: number) => void",
+          "description": "Change handler. Receives the new numeric value."
+        },
+        "disabled": {
+          "type": "boolean",
+          "default": "false",
+          "description": "If true, the slider is non-interactive."
+        },
+        "commitOnRelease": {
+          "type": "boolean",
+          "default": "false",
+          "description": "If true, `onChange`/`slider:changed` only fire once, when the drag\nends (or on a discrete keyboard step) — not continuously on every\ntick while dragging. The thumb still tracks the pointer smoothly\neither way (an internal buffer drives its visual position); this only\nchanges when the *consumer* is notified. Opt-in, not the default —\nlive per-tick updates are the right choice for most sliders (e.g. a\nreal-time value preview), including most of the Theme Designer's own\n(color/timing values, which don't feed back into layout). It matters\nfor a specific narrower case: a slider whose value feeds back into\nthe page's own layout — the Theme Designer's Master Font Size above\nall, since every `rem` value in the whole UI derives from it —  where\nrecalculating on every tick can resize or reposition the very slider\nbeing dragged out from under the pointer mid-gesture, not just waste\na render. Deferring to release keeps the drag itself trackable\nregardless of what the eventual committed value ends up changing."
+        },
+        "aria-label": {
+          "type": "string",
+          "description": "Accessible name announced by screen readers. Only needed when this\n`Slider` isn't inside a `<FormField label=\"...\">` — the `<label\nhtmlFor>` that renders provides the accessible name already in that\ncase, the same way it does for `Input`/`Select`/`Combobox`."
+        },
+        "aria-invalid": {
+          "type": "boolean",
+          "description": "Marks the control invalid, overriding the Form-derived state (touched + schema error). Also usable outside a `<Form>`."
+        },
+        "aria-labelledby": {
+          "type": "string",
+          "description": "Id of the element that names this control. Used instead of the inherited `<FormField>` label when set."
+        },
+        "aria-describedby": {
+          "type": "string",
+          "description": "Ids of elements that describe the control; merged with the field's helper text and error message."
+        },
+        "orientation": {
+          "type": "'horizontal' | 'vertical'",
+          "default": "'horizontal'",
+          "description": "Direction of travel. A vertical slider fills the height of its container\n(give the parent a height) and is 1.25rem wide; arrow keys follow the\norientation."
+        },
+        "getAriaValueText": {
+          "type": "(value: number) => string",
+          "description": "Sets the thumb's spoken value (`aria-valuetext`) from its numeric value, for\nwhen the number alone isn't what a screen reader should say, e.g. a unit:\n`(v) => `${v}ms``. Without it the thumb announces the plain number."
+        },
+        "overrides": {
+          "type": "Partial<SliderSliceState>",
+          "description": "Per-instance overrides for track height, thumb size and shape, and detent ticks."
+        }
+      },
+      "states": [
+        "default",
+        "focused",
+        "disabled",
+        "invalid"
+      ],
+      "guarantees": [
+        "form-contract"
+      ],
+      "category": "Form Controls",
+      "description": "Range input control built on Base UI Slider"
+    },
+    {
+      "name": "SubmitButton",
+      "import": "import { SubmitButton } from '#toolcrib'",
+      "props": {
+        "variant": {
+          "type": "'primary' | 'secondary' | 'outline' | 'danger' | 'ghost'",
+          "default": "'primary'",
+          "description": "Visual style variant.\n- `'primary'` — Filled with primary colour.\n- `'secondary'` — Filled with secondary colour.\n- `'outline'` — Transparent with border.\n- `'danger'` — Filled with error colour.\n- `'ghost'` — No background or border."
+        },
+        "size": {
+          "type": "'sm' | 'md' | 'lg'",
+          "default": "'md'",
+          "description": "Button size controlling padding and font-size."
+        },
+        "paddingMode": {
+          "type": "'compact' | 'normal' | 'spacious'",
+          "description": "Override padding using the theme padding token scale."
+        },
+        "cornerRadiusMode": {
+          "type": "'sharp' | 'subtle' | 'rounded' | 'pill'",
+          "description": "Override corner radius using the theme radius token scale."
+        },
+        "leadingIcon": {
+          "type": "ReactNode",
+          "description": "Icon rendered before the label text. Alias for `icon`."
+        },
+        "trailingIcon": {
+          "type": "ReactNode",
+          "description": "Icon rendered after the label text."
+        },
+        "icon": {
+          "type": "ReactNode",
+          "description": "Shorthand for `leadingIcon`."
+        },
+        "subtheme": {
+          "type": "'error' | 'success' | 'warning' | 'info'",
+          "description": "Apply a subtheme colour. Falls back to the nearest `<StyleDomainProvider>`'s if omitted."
+        },
+        "squareCorners": {
+          "type": "SquareCornerOption",
+          "description": "Explicit corner-squaring override, e.g. for a trigger button whose\ncorner needs to flatten against an open `<Popup>`/`<DropdownMenu>`.\nApplied after the button's own computed radius, so it wins."
+        },
+        "overrides": {
+          "type": "Partial<ButtonSliceState>",
+          "description": "Per-instance overrides for label weight and icon spacing. Separate from\n`subtheme` above (Button already resolves that itself via\n`useResolvedSubtheme`, unrelated to this slice's own two fields)."
+        }
+      },
+      "category": "Form Controls",
+      "description": "`<Button type=\"submit\">` that stays disabled while the enclosing Form is submitting; takes every Button prop, `ref` included"
+    },
+    {
+      "name": "Switch",
+      "import": "import { Switch } from '#toolcrib'",
+      "props": {
+        "name": {
+          "type": "string",
+          "description": "Field name. Auto-inherited from parent `<FormField>` if omitted."
+        },
+        "label": {
+          "type": "ReactNode",
+          "description": "Label text rendered beside the switch."
+        },
+        "checked": {
+          "type": "boolean",
+          "description": "Controlled checked state."
+        },
+        "defaultChecked": {
+          "type": "boolean",
+          "default": "false",
+          "description": "Initial checked state when neither `checked` nor a Form binding is present (uncontrolled)."
+        },
+        "onChange": {
+          "type": "(checked: boolean) => void",
+          "description": "Change handler. Receives the new boolean value directly, like `<Checkbox>`'s."
+        },
+        "overrides": {
+          "type": "Partial<ToggleControlSliceState>",
+          "description": "Per-instance size override. Shared with `<Checkbox>`."
+        },
+        "squareCorners": {
+          "type": "SquareCornerOption",
+          "description": "Explicit corner-squaring override, e.g. for a `<UIGroup>` member.\nSee `<Button>`'s own identical prop for the general pattern."
+        },
+        "disabled": {
+          "type": "boolean",
+          "default": "false",
+          "description": "Ignore user interaction and dim the control. A disabled enclosing `<Fieldset>` disables it too."
+        },
+        "aria-invalid": {
+          "type": "boolean",
+          "description": "Marks the control invalid, overriding the Form-derived state (touched + schema error). Also usable outside a `<Form>`."
+        },
+        "aria-describedby": {
+          "type": "string",
+          "description": "Ids of elements that describe the control; merged with the field's helper text and error message."
+        }
+      },
+      "states": [
+        "default",
+        "focused",
+        "disabled",
+        "invalid"
+      ],
+      "guarantees": [
+        "form-contract"
+      ],
+      "category": "Form Controls",
+      "description": "Boolean on/off switch with a sliding track, bound to Form context; `onChange` receives the new `boolean`; `ref` reaches the focusable switch element"
+    },
+    {
+      "name": "Textarea",
+      "import": "import { Textarea } from '#toolcrib'",
+      "props": {
+        "name": {
+          "type": "string",
+          "description": "Field name. Auto-inherited from parent `<FormField>` if omitted."
+        },
+        "cornerRadiusMode": {
+          "type": "'sharp' | 'subtle' | 'rounded' | 'pill'",
+          "description": "Override corner radius using the theme radius token scale."
+        },
+        "overrides": {
+          "type": "Partial<InputSliceState> & { subtheme?: SubthemeName }",
+          "description": "Per-instance overrides for padding and border width. Shared with `<Input>`. Only applies at the default `size=\"md\"` — see `<Input>`'s own `size` doc."
+        },
+        "size": {
+          "type": "'sm' | 'md' | 'lg'",
+          "default": "'md'",
+          "description": "Control size, standardized with `<Button>` and every other sized control so instances line up in a `<UIGroup>` row."
+        },
+        "font": {
+          "type": "'sans' | 'mono'",
+          "default": "'sans'",
+          "description": "Typeface. `'mono'` uses the theme's monospace token (`--ai-font-family-mono`), for JSON, code and similar; `'sans'` leaves the control's usual font."
+        },
+        "autosize": {
+          "type": "boolean",
+          "default": "false",
+          "description": "Grow with the content between `minRows` and `maxRows`, then scroll. Uses CSS `field-sizing: content` where the browser supports it, else sets the height once per value change. Turns off the manual resize handle."
+        },
+        "minRows": {
+          "type": "number",
+          "default": "the `rows` value",
+          "description": "Smallest height in rows when `autosize` is on."
+        },
+        "maxRows": {
+          "type": "number",
+          "description": "Tallest height in rows when `autosize` is on; the field scrolls beyond it. Unbounded when omitted."
+        },
+        "showCount": {
+          "type": "boolean",
+          "default": "false",
+          "description": "With `maxLength`, shows a \"12 / 280\" counter under the field. It is part of the field's `aria-describedby`, and turns the error color at the limit. A polite live region announces once when the length reaches `countWarningAt` and once at the limit, never per keystroke. Has no effect without `maxLength`."
+        },
+        "countWarningAt": {
+          "type": "number",
+          "default": "0.9",
+          "description": "Fraction of `maxLength` (0 to 1) at which the \"approaching the limit\" announcement fires."
+        }
+      },
+      "states": [
+        "default",
+        "focused",
+        "disabled",
+        "invalid",
+        "read-only"
+      ],
+      "guarantees": [
+        "form-contract"
+      ],
+      "category": "Form Controls",
+      "description": "Multi-line text input bound to Form context, sized and themed like Input, with optional autosize and character count"
+    },
+    {
+      "name": "ThemeEditor",
+      "import": "import { ThemeEditor } from '#toolcrib'",
+      "props": {
+        "themeManagement": {
+          "type": "boolean | ThemeManagementOptions",
+          "default": "true",
+          "description": "Controls which Save & Load Themes commands appear in the header\ntoolbar. Omit (or `true`) for everything enabled — the default. Pass\n`false` to hide the whole toolbar, or an options object to lock out\nspecific commands individually — e.g. an app author shipping a fixed\nbundled theme (via `<ThemeProvider initialParameters={...}>`) who\ndoesn't want end users overriding it with an imported file, or\npersisting their own local variant that outlives an intentional reset.\nIgnored when `themeManagementSlot` is given — see that prop."
+        },
+        "themeManagementSlot": {
+          "type": "ReactNode",
+          "description": "Replaces the entire built-in Save & Load Themes toolbar (presets,\nsave/load library, export/import) with your own UI, in the same\nheader position — for an app that wants different theme-selection/\npersistence UX than the bundled one (e.g. a picker styled to match a\nmarketing site, or backed by the app's own account system instead of\n`localStorage`). `themeManagement` is ignored while this is set: you\nown this area completely, all-or-nothing, rather than mixing built-in\nand custom pieces.\n\nNothing is threaded through as a render prop — every piece the\nbuilt-in toolbar itself is built from is already public API your own\nslot component can call directly: `presetThemes` (`theme/\npresetThemes.ts`) for the bundled swatches, `useTheme()` plus\n`captureThemeSnapshot`/`applyThemeSnapshot` (`theme/\nthemePersistence.ts`) to read/write the live theme, and `theme/\nthemeLibrary.ts`/`theme/themeFileTransfer.ts` for the same\nlocalStorage save/load and file export/import the default toolbar\nuses."
+        },
+        "sliceControls": {
+          "type": "Record<string, (state: any, onChange: (next: any) => void) => ReactNode>",
+          "description": "Editor controls for app-specific slices, keyed by the slice's own `id`:\n`(state, onChange) => ReactNode`, where `onChange` takes a partial state\npatch. A slice registered with `globalThemeSliceRegistry` appears in its\n`category` section when it has a control here or in the built-in set; this\nprop wins over a built-in control with the same id. Nothing global is\nmutated, so the control UI stays out of bundles that never render the editor."
+        }
+      },
+      "category": "Form Controls",
+      "description": "Real-time HSV theme editor content — no overlay chrome of its own;\nhost it inside a `<Drawer>` (or `<Modal>`/`<Popup>`) of your choosing."
+    },
+    {
+      "name": "TimeField",
+      "import": "import { TimeField } from '#toolcrib'",
+      "props": {
+        "name": {
+          "type": "string",
+          "description": "Field name. Auto-inherited from parent `<FormField>` if omitted."
+        },
+        "label": {
+          "type": "ReactNode",
+          "description": "Label rendered above the input."
+        },
+        "value": {
+          "type": "Time | null",
+          "description": "Controlled value, as an `@internationalized/date` `Time` -- never a raw\nJS `Date` at this boundary (timezone/DST correctness is exactly what\nthat type exists to guarantee). Convert to/from a plain `Date` at your\nown call site if your backend needs one."
+        },
+        "defaultValue": {
+          "type": "Time | null",
+          "description": "Initial value (uncontrolled)."
+        },
+        "onChange": {
+          "type": "(value: Time | null) => void",
+          "description": "Change handler. Receives the new `Time`, or `null` if cleared."
+        },
+        "granularity": {
+          "type": "'hour' | 'minute' | 'second'",
+          "default": "'minute'",
+          "description": "Smallest displayed unit."
+        },
+        "hourCycle": {
+          "type": "12 | 24",
+          "description": "12-hour vs. 24-hour display. Defaults to the active locale's own convention."
+        },
+        "isDisabled": {
+          "type": "boolean",
+          "description": "If true, the field is non-interactive."
+        },
+        "locale": {
+          "type": "string",
+          "default": "'en-US'",
+          "description": "BCP 47 locale tag controlling segment order and hour-cycle default.\nFixed, not browser-auto-detected -- an explicit default is what\nprevents an SSR hydration mismatch (server and client disagreeing),\nnot the presence of a provider by itself."
+        },
+        "size": {
+          "type": "'sm' | 'md' | 'lg'",
+          "default": "'md'",
+          "description": "Control size, standardized with `<Button>` and every other sized control so instances line up in a `<UIGroup>` row."
+        },
+        "aria-label": {
+          "type": "string",
+          "description": "Accessible name for the field, for a caller that already shows a\nvisible label some other way and doesn't want `label` above rendering\na second, visually duplicate one — same reasoning as `<DatePicker>`'s\nown identical prop. Ignored if `label` is set. Required for a\nmeaningful accessible name unless `aria-labelledby` or `label` is\ngiven instead — without any of the three, React Aria's own\n`useTimeField` warns and the field has none at all."
+        },
+        "aria-labelledby": {
+          "type": "string",
+          "description": "Same as `aria-label`, but referencing an existing visible label element's id instead of a literal string. Ignored if `label` is set."
+        },
+        "aria-invalid": {
+          "type": "boolean",
+          "description": "Marks the field invalid, overriding the Form-derived state (touched + schema error). Also usable outside a `<Form>`."
+        },
+        "aria-describedby": {
+          "type": "string",
+          "description": "Ids of elements that describe the control; merged with the field's helper text and error message."
+        },
+        "squareCorners": {
+          "type": "SquareCornerOption",
+          "description": "Explicit corner-squaring override, e.g. for a `<UIGroup>` member. See `<Button>`'s own identical prop for the general pattern."
+        }
+      },
+      "states": [
+        "default",
+        "focused",
+        "disabled",
+        "invalid"
+      ],
+      "guarantees": [
+        "form-contract"
+      ],
+      "category": "Form Controls",
+      "antiPatternAvoid": "Hand-roll a segmented time input (separate hour/minute/second `<input>`s with manual tab-order and validation)",
+      "antiPatternInstead": "Use `<TimeField>` with an `@internationalized/date` `Time` value — individually keyboard-editable segments come for free",
+      "description": "Segmented time input (hour/minute/second, individually keyboard-editable) built on React Aria Components"
+    },
+    {
+      "name": "Toggle",
+      "import": "import { Toggle } from '#toolcrib'",
+      "props": {
+        "name": {
+          "type": "string",
+          "description": "Included in the emitted `toggle:changed` event payload."
+        },
+        "pressed": {
+          "type": "boolean",
+          "description": "Controlled pressed state."
+        },
+        "defaultPressed": {
+          "type": "boolean",
+          "default": "false",
+          "description": "Initial pressed state (uncontrolled)."
+        },
+        "onPressedChange": {
+          "type": "(pressed: boolean) => void",
+          "description": "Change handler. Receives the new pressed state."
+        },
+        "disabled": {
+          "type": "boolean",
+          "description": "If true, the toggle is non-interactive."
+        },
+        "overrides": {
+          "type": "Partial<ToggleSliceState>",
+          "description": "Per-instance override for padding density. Shared with `<ToggleGroup>`. Only applies at the default `size=\"md\"` — see `<Input>`'s own `size` doc for why."
+        },
+        "size": {
+          "type": "'sm' | 'md' | 'lg'",
+          "default": "'md'",
+          "description": "Control size, standardized with `<Button>` and every other sized control so instances line up in a `<UIGroup>` row."
+        },
+        "aria-describedby": {
+          "type": "string",
+          "description": "Ids of elements that describe the control; merged with the field's helper text and error message."
+        }
+      },
+      "states": [
+        "default",
+        "focused",
+        "disabled",
+        "invalid"
+      ],
+      "guarantees": [
+        "form-contract"
+      ],
+      "category": "Form Controls",
+      "description": "Two-state pressed/unpressed button, standalone (see ToggleGroup for a connected set)"
+    },
+    {
+      "name": "ToggleGroup",
+      "import": "import { ToggleGroup } from '#toolcrib'",
+      "props": {
+        "name": {
+          "type": "string",
+          "description": "Included in the emitted `togglegroup:changed` event payload."
+        },
+        "type": {
+          "type": "'single' | 'multiple'",
+          "default": "'single'",
+          "description": "`'single'` allows zero or one selected option. `'multiple'` allows any combination."
+        },
+        "value": {
+          "type": "string | string[]",
+          "description": "Controlled selected value(s) — a string for `type=\"single\"`, a string array for `type=\"multiple\"`."
+        },
+        "defaultValue": {
+          "type": "string | string[]",
+          "description": "Initial selected value(s) (uncontrolled)."
+        },
+        "onChange": {
+          "type": "(value: string | string[]) => void",
+          "description": "Change handler. Receives the new value in the same shape as `value`."
+        },
+        "options": {
+          "type": "ToggleGroupOption[]",
+          "required": true,
+          "description": "Data-driven options rendered as connected buttons."
+        },
+        "disabled": {
+          "type": "boolean",
+          "description": "If true, every option is disabled."
+        },
+        "overrides": {
+          "type": "Partial<ToggleSliceState>",
+          "description": "Per-instance override for padding density. Shared with `<Toggle>`. Only applies at the default `size=\"md\"` — see `<Input>`'s own `size` doc for why."
+        },
+        "size": {
+          "type": "'sm' | 'md' | 'lg'",
+          "default": "'md'",
+          "description": "Control size, standardized with `<Button>` and every other sized control so instances line up in a `<UIGroup>` row."
+        },
+        "squareCorners": {
+          "type": "SquareCornerOption",
+          "description": "Explicit corner-squaring override, e.g. when this ToggleGroup is a\n`<UIGroup>` member and an ambient value from context isn't correct\nfor some other reason. Takes precedence over the value `<UIGroup>`\nitself supplies automatically — see `<Button>`'s own identical prop\nfor the general pattern."
+        },
+        "aria-label": {
+          "type": "string",
+          "description": "Accessible name for the whole group (the root's `role=\"radiogroup\"`\nor `role=\"group\"`) — e.g. \"Row density\" for a set of density options. Distinct\nfrom each option's own accessible name (its `label`), the same way a\nnative `<fieldset><legend>` names the group without repeating into\nevery `<input>` inside it."
+        }
+      },
+      "states": [
+        "default",
+        "focused",
+        "disabled",
+        "invalid"
+      ],
+      "guarantees": [
+        "form-contract"
+      ],
+      "category": "Form Controls",
+      "description": "Connected button set for single or multiple selection, data-driven"
+    }
+  ],
+  "$defs": {
+    "CheckboxOption": {
+      "label": {
+        "type": "ReactNode",
+        "required": true,
+        "description": "Display label for this checkbox."
+      },
+      "value": {
+        "type": "string",
+        "required": true,
+        "description": "Value added to the group's array when this box is checked."
+      },
+      "disabled": {
+        "type": "boolean",
+        "description": "If true, this option can't be toggled."
+      },
+      "helperText": {
+        "type": "ReactNode",
+        "description": "Additional help text below the option label."
+      }
+    },
+    "ListboxOptionData": {
+      "label": {
+        "type": "string",
+        "required": true,
+        "description": "Display text for the option, and the text any caller's own filtering matches against. Still rendered as-is when `render` is omitted."
+      },
+      "value": {
+        "type": "string",
+        "required": true,
+        "description": "Value submitted/emitted when this option is selected."
+      },
+      "disabled": {
+        "type": "boolean",
+        "description": "If true, the option is visible but not selectable."
+      },
+      "render": {
+        "type": "(option: ListboxOptionData) => ReactNode",
+        "description": "Custom content for this option, overriding the plain `label` text render. `label` still applies to any caller's own text-based filtering — this only changes what's visually shown."
+      }
+    },
+    "RadioOption": {
+      "label": {
+        "type": "ReactNode",
+        "required": true,
+        "description": "Display label for this radio option."
+      },
+      "value": {
+        "type": "string",
+        "required": true,
+        "description": "Value submitted when this option is selected."
+      },
+      "disabled": {
+        "type": "boolean",
+        "description": "If true, this option is not selectable."
+      },
+      "helperText": {
+        "type": "ReactNode",
+        "description": "Additional help text below the option label."
+      }
+    },
+    "SelectOptionData": {
+      "label": {
+        "type": "ReactNode",
+        "required": true,
+        "description": "Display text for the option."
+      },
+      "value": {
+        "type": "string",
+        "required": true,
+        "description": "Value submitted/emitted when this option is selected."
+      },
+      "disabled": {
+        "type": "boolean",
+        "description": "If true, the option is visible but not selectable."
+      },
+      "textValue": {
+        "type": "string",
+        "description": "Plain text for typeahead matching when `label` isn't a plain string\n(an icon plus text, say). Defaults to the text found in `label`."
+      }
+    },
+    "ToggleGroupOption": {
+      "value": {
+        "type": "string",
+        "required": true,
+        "description": "Unique value for this option — appears in `value`/`togglegroup:changed`."
+      },
+      "label": {
+        "type": "ReactNode",
+        "description": "Display label."
+      },
+      "icon": {
+        "type": "ReactNode",
+        "description": "Optional icon rendered before the label."
+      },
+      "disabled": {
+        "type": "boolean",
+        "description": "If true, this option is not selectable."
+      }
+    }
+  }
+}
