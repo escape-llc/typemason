@@ -70,6 +70,12 @@ Types: `upm` is a length, and a bare number is a ratio. An angle is written as a
 | length × length, ratio ÷ length | error |
 | `min` `max` `clamp` | arguments must share a type |
 | `lerp(a, b, t)` | `a` and `b` share a type, `t` is a ratio |
+| `sin(a)`, `cos(a)` | `a` is a ratio, an angle in degrees (as in `dir`); result is a ratio |
+| `atan2(y, x)` | both lengths or both ratios; result is a ratio, an angle in degrees in (-180, 180]. `atan2(0, 0)` is an error |
+| `hypot(a, b)` | same type; result has that type and is never negative |
+| `sqrt(r)` | `r` is a ratio and not negative; result is a ratio |
+
+Trig results are rounded to 9 decimal places, so `sin(180)` is exactly 0 and every JavaScript engine gives the same bytes.
 
 A literal `0` counts as either type. `at`, `width`, `sides` and `advance` must be lengths.
 

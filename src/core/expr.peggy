@@ -2,7 +2,7 @@
 // Pure arithmetic only: no conditionals, loops or user-defined functions.
 // Names cannot contain "-" (it always means minus): use x_height, not x-height.
 {{
-  const ARITY = { min: [2, Infinity], max: [2, Infinity], clamp: [3, 3], lerp: [3, 3], abs: [1, 1] };
+  const ARITY = { min: [2, Infinity], max: [2, Infinity], clamp: [3, 3], lerp: [3, 3], abs: [1, 1], sin: [1, 1], cos: [1, 1], atan2: [2, 2], hypot: [2, 2], sqrt: [1, 1] };
   const fold = (head, tail) =>
     tail.reduce((left, [op, right]) => ({ type: "bin", op, left, right }), head);
 }}
@@ -23,7 +23,8 @@ Primary
   / "(" _ @Sum _ ")"
 
 Call
-  = fn:Name _ "(" _ args:Args _ ")" {
+  = fn:Name _ "(" _ list:Args? _ ")" {
+      const args = list ?? [];
       if (!Object.hasOwn(ARITY, fn))
         error(`Unknown function "${fn}". Available: ${Object.keys(ARITY).join(", ")}`);
       const [lo, hi] = ARITY[fn];

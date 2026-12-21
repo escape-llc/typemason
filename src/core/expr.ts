@@ -8,7 +8,22 @@ export type Node =
 /** Fully qualified name -> parsed expression, e.g. "s.spine.mid.width". */
 export type Defs = Record<string, Node>;
 
-const FUNCS: Record<string, (...a: number[]) => number> = {
+/** Round to 9 decimals so every JS engine gives the same bytes and sin(180) is exactly 0. */
+export const round9 = (x: number): number => { const r = Math.round(x * 1e9) / 1e9; return r === 0 ? 0 : r; };
+const RAD = Math.PI / 180;
+
+export const FUNCS: Record<string, (...a: number[]) => number> = {
+  sin: (a) => round9(Math.sin(a * RAD)),
+  cos: (a) => round9(Math.cos(a * RAD)),
+  atan2: (y, x) => {
+    if (y === 0 && x === 0) throw new Error("atan2(0, 0): the direction of a zero vector is undefined");
+    return round9(Math.atan2(y, x) / RAD);
+  },
+  hypot: (a, b) => round9(Math.hypot(a, b)),
+  sqrt: (r) => {
+    if (r < 0) throw new Error(`sqrt() of a negative number (${r})`);
+    return round9(Math.sqrt(r));
+  },
   min: Math.min,
   max: Math.max,
   clamp: (v, lo, hi) => Math.min(Math.max(v, lo), hi),
