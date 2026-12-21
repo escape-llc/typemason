@@ -7,6 +7,6 @@ spec:
   params: { width: 1.4 * x_height, head: 0.6 * stem, join: 0.42 * cap_height }
   use:
     - { id: stem, part: stem, with: { height: join + stem / 3 }, at: [(width - stem) / 2, 0] }
-    - { id: left, part: diagonal, with: { run: head - width / 2, rise: cap_height - join }, at: [width / 2, join] }
-    - { id: right, part: diagonal, with: { run: width / 2 - head, rise: cap_height - join }, at: [width / 2, join] }
+    - { id: left, part: diagonal, with: { run: head - width / 2, rise: cap_height - join }, at: [width / 2, join], trim: [{ end: start, sides: left, to: stem.left, reach: line }, { end: start, sides: right, to: stem.right, reach: line }] }
+    - { id: right, part: diagonal, with: { run: width / 2 - head, rise: cap_height - join }, at: [width / 2, join], trim: [{ end: start, sides: left, to: stem.left, reach: line }, { end: start, sides: right, to: stem.right, reach: line }] }
   spacing: { left: diagonal, right: diagonal }
