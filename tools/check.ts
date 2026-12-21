@@ -14,7 +14,7 @@ const validate = new Ajv({ allErrors: true, strict: false }).compile(schema);
 const errors: string[] = [];
 const docs: Doc[] = [];
 const REQUIRED_TOKENS = ["x_height", "cap_height", "ascender", "descender", "line_gap"];
-const FUNCS = ["min", "max", "clamp", "lerp", "abs"];
+const FUNCS = ["min", "max", "clamp", "lerp", "abs", "sin", "cos", "atan2", "hypot", "sqrt"];
 
 const files = ["parts", "filters", "glyphs", "flavors", "fonts"].flatMap((d) => {
   try { return readdirSync(join(root, d)).filter((f) => /\.ya?ml$/.test(f)).map((f) => join(root, d, f)); }
