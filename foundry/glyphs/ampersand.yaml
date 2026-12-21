@@ -1,0 +1,29 @@
+# yaml-language-server: $schema=../schema/typemason.v1alpha1.schema.yaml
+apiVersion: typemason/v1alpha1
+kind: Glyph
+metadata: { name: ampersand, labels: { case: punct, form: spine } }
+spec:
+  unicodes: [U+0026]
+  params: { width: 1.2 * x_height }
+  # One stroke makes the upper bowl and runs down the diagonal to the foot; a second makes the lower bowl and climbs to the arm.
+  use:
+    - id: upper
+      part: spline
+      with:
+        knots:
+          - { name: head, at: [0.66 * width, 0.8 * cap_height], dir: 120, width: hairline }
+          - { name: crown, at: [0.36 * width, cap_height + overshoot - hairline / 2], dir: 180, width: hairline }
+          - { name: left, at: [0.1 * width + stem / 2, 0.76 * cap_height], dir: 270, width: 0.75 * stem }
+          - { name: waist, at: [0.4 * width, 0.5 * cap_height], dir: 320, width: 0.9 * stem }
+          - { name: slope, at: [0.74 * width, 0.2 * cap_height], dir: 305, width: 0.9 * stem }
+          - { name: foot, at: [0.96 * width, 0.02 * cap_height], dir: 305, width: 0.9 * stem }
+    - id: lower
+      part: spline
+      with:
+        knots:
+          - { name: from_waist, at: [0.4 * width, 0.5 * cap_height], dir: 215, width: 0.9 * stem }
+          - { name: side, at: [0.04 * width + stem / 2, 0.22 * cap_height], dir: 270, width: stem }
+          - { name: base, at: [0.4 * width, hairline / 2 - overshoot], dir: 0, width: hairline }
+          - { name: rise, at: [0.8 * width, 0.28 * cap_height], dir: 55, width: 0.8 * stem }
+          - { name: arm, at: [width - stem / 3, 0.44 * cap_height], dir: 60, width: hairline }
+  spacing: { left: round, right: open }

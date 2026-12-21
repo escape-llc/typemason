@@ -1,0 +1,10 @@
+# yaml-language-server: $schema=../schema/typemason.v1alpha1.schema.yaml
+apiVersion: typemason/v1alpha1
+kind: Glyph
+metadata: { name: parenright, labels: { case: punct, form: bar } }
+spec:
+  unicodes: [U+0029]
+  params: { a: 38, top: ascender, bottom: descender, big: (top - bottom) / 2 / sin(a) }
+  use:
+    - { id: arc, part: arc, with: { radius: big, start: 0 - a, sweep: 2 * a, weight: 0.9 * stem }, at: [0.6 * stem - big * cos(a), (top + bottom) / 2] }
+  spacing: { left: open, right: open }

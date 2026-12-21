@@ -1,0 +1,24 @@
+# yaml-language-server: $schema=../schema/typemason.v1alpha1.schema.yaml
+apiVersion: typemason/v1alpha1
+kind: Glyph
+metadata: { name: question, labels: { case: punct, form: round } }
+spec:
+  unicodes: [U+003F]
+  params:
+    width: 0.8 * x_height
+    wt: 0.9 * stem
+    r: (width - wt) / 2
+    cx: r + wt / 2
+    cy: cap_height + overshoot - wt / 2 - r
+    size: 1.3 * stem
+  # A bowl-like arc over the top, then a neck that drops to the centre line above the dot.
+  use:
+    - { id: top, part: arc, with: { radius: r, start: 170, sweep: 0 - 215, weight: wt }, at: [cx, cy] }
+    - id: neck
+      part: spline
+      with:
+        knots:
+          - { name: from_arc, at: [cx + r * cos(45), cy - r * sin(45)], dir: 225, width: wt }
+          - { name: down, at: [cx, 0.3 * cap_height], dir: 270, width: wt }
+    - { id: dot, part: tittle, with: { size: size }, at: [cx - size / 2, 0] }
+  spacing: { left: open, right: open }

@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=../schema/typemason.v1alpha1.schema.yaml
+apiVersion: typemason/v1alpha1
+kind: Glyph
+metadata: { name: asciitilde, labels: { case: punct, form: bar } }
+spec:
+  unicodes: [U+007E]
+  params: { r: 0.26 * x_height, wt: 0.9 * stem, c1x: 0.866 * r + wt / 2, c1y: 0.5 * x_height - 0.5 * r }
+  # Two arcs of the same circle size that meet where their tangents agree (at 30 degrees off horizontal).
+  use:
+    - { id: crest, part: arc, with: { radius: r, start: 150, sweep: 0 - 120, weight: wt }, at: [c1x, c1y] }
+    - { id: trough, part: arc, with: { radius: r, start: 210, sweep: 120, weight: wt }, at: [c1x + 1.732 * r, c1y + r] }
+  spacing: { left: open, right: open }

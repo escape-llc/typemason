@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=../schema/typemason.v1alpha1.schema.yaml
+apiVersion: typemason/v1alpha1
+kind: Glyph
+metadata: { name: f, labels: { case: lower, form: arched } }
+spec:
+  unicodes: [U+0066]
+  params: { width: 0.6 * x_height, r: 0.7 * width }
+  # A hook turned both ways: the stem climbs from the baseline and the top curls right.
+  use:
+    - { id: hook, part: hook, with: { length: ascender - r - hairline / 2 + overshoot, radius: r }, flip: both, at: [stem / 2 + 0.25 * width, 0] }
+    - { id: bar, part: crossbar, with: { length: width + 0.1 * x_height }, at: [0, x_height - hairline / 2] }
+  spacing: { left: open, right: open }
