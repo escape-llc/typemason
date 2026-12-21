@@ -1,6 +1,6 @@
 // Tests for the stacked proof pages written by `tools/proof.ts` (issue #43) and for F01 on the `straight` font.
 // Expected values are derived by hand from foundry/fonts/*.yaml: masters in file order, axis locations as written there,
-// one link per Font in the foundry (first-slice and straight, sorted by file name).
+// one link per Font in the foundry, sorted by file name (the list is read from foundry/fonts, so a new Font needs no edit here).
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -14,6 +14,7 @@ import type { Outline } from "../src/core/contracts.ts";
 import { readFoundry } from "./foundry.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
+const FONTS = readdirSync(fileURLToPath(new URL("../foundry/fonts", import.meta.url))).filter((f) => /\.ya?ml$/.test(f)).map((f) => f.replace(/\.ya?ml$/, "")).sort();
 const MASTERS = ["regular", "bold", "condensed", "bold-condensed"];
 const LOCATIONS = ["wght 400, wdth 100", "wght 700, wdth 100", "wght 400, wdth 75", "wght 700, wdth 75"];
 const run = (cwd: string, args: string[]) => {
@@ -26,7 +27,7 @@ test("default mode writes 4 svgs per font, a stacked page per font and an index 
   try {
     const r = run(cwd, [join(root, "foundry")]);
     assert.equal(r.status, 0, r.out);
-    for (const font of ["first-slice", "straight"]) {
+    for (const font of FONTS) {
       assert.deepEqual(readdirSync(join(cwd, "build", font, "proof")).sort(), MASTERS.map((m) => `${m}.svg`).sort(), font);
       const html = readFileSync(join(cwd, "build", font, "index.html"), "utf8");
       const heads = [...html.matchAll(/<h2>([^<]*) <small>([^<]*)<\/small><\/h2>/g)].map((m) => [m[1], m[2]]);
@@ -34,7 +35,7 @@ test("default mode writes 4 svgs per font, a stacked page per font and an index 
       for (const m of MASTERS) assert.ok(html.includes(`src="proof/${m}.svg"`), `${font}: image for ${m}`);
     }
     const top = readFileSync(join(cwd, "build", "index.html"), "utf8");
-    assert.deepEqual([...top.matchAll(/<a href="([^"]*)">/g)].map((m) => m[1]), ["first-slice/index.html", "straight/index.html"]);
+    assert.deepEqual([...top.matchAll(/<a href="([^"]*)">/g)].map((m) => m[1]), FONTS.map((f) => `${f}/index.html`));
     assert.match(r.out.trim().split("\n").pop()!, /build[\\/]index\.html$/);
   } finally { rmSync(cwd, { recursive: true, force: true }); }
 });
