@@ -6,8 +6,11 @@ All open work, decisions and next steps live in GitHub issues, not in this file:
 
 Scope note: the owner asked for no UI and no packaging work, so M5 (Bun packaging) and M6 (Tauri) are off the table for now. M2 to M4 and M7 are not.
 
+### Workspace manager (issue #47, done)
+- `src/core/workspace.ts` (pure: `Layout`, `Workspace`, `MemoryWorkspace`) and `tools/node-workspace.ts` (`NodeWorkspace`). `tools/foundry.ts` is gone. `check.ts`, `explain.ts` and `proof.ts` take a workspace root (default: the current folder) and read and write only through the workspace; proof output lands under `<root>/build`. An explicit proof outdir is relative to the root. SPEC sections 1 and 14 describe it.
+
 ### Foundry folder (done)
-- The sample YAML moved under `foundry/` (`parts/ filters/ glyphs/ flavors/ fonts/`). `tools/foundry.ts` is the one place that reads a foundry; `tools/check.ts` and `tools/explain.ts` take the foundry folder, default `foundry`. SPEC section 1 describes it. Diagnostic paths are unchanged (`parts/stem.yaml`), since they are relative to the foundry.
+- The sample YAML moved under `foundry/` (`parts/ filters/ glyphs/ flavors/ fonts/`). (Reading it is now done by the workspace, see above.) SPEC section 1 describes it. Diagnostic paths are unchanged (`parts/stem.yaml`), since they are relative to the foundry.
 
 ### Glyphs batch A and the `straight` font (issue #43, done)
 - 29 new glyphs from existing Parts, YAML only: capitals E F I L T A K M N V W X Y Z; lowercase i l k w x y z; digits 1 4 7 (`one four seven`); `. : ! - _` (`period colon exclam hyphen underscore`).

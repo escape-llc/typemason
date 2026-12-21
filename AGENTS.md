@@ -24,8 +24,9 @@ Run both before saying any work is done. Never weaken or delete a test to make i
 | `fixtures/` | Expected values and must-fail cases. The compiler's acceptance tests |
 | `src/core/expr.*` | Peggy grammar and evaluator  |
 | `src/core/contracts.ts` | Types passed between pipeline stages |
-| `tools/check.ts` | Validator: schema plus cross-document checks. Takes a foundry folder (default `foundry`) |
-| `tools/foundry.ts` | `readFoundry(dir)`: how every tool finds the documents |
+| `tools/check.ts` | Validator: schema plus cross-document checks. Takes a workspace root (default: the current folder) |
+| `src/core/workspace.ts` | The workspace manager (pure): `Layout`, `Workspace`, `MemoryWorkspace`. The only place the folder names `foundry` and `build` are spelled |
+| `tools/node-workspace.ts` | `NodeWorkspace(root)`: the only code that reads the foundry and writes build output on disk |
 | `docs/` | Proof images from the throwaway prototype; `LAWS.md`, the register of laws |
 
 ## Rules

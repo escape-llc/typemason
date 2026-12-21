@@ -16,6 +16,8 @@ const run = (args: string[]) => {
   return { status: r.status, out: r.stdout + r.stderr };
 };
 const tmp = () => mkdtempSync(join(tmpdir(), "proof-"));
+// A temp workspace root holding a copy of the sample foundry. The outdir argument is relative to the root, so it is "out".
+const tmpRoot = () => { const r = tmp(); cpSync(join(root, "foundry"), join(r, "foundry"), { recursive: true }); return r; };
 const guideY = (svg: string, name: string): number => {
   const m = svg.match(new RegExp(`<line\\b[^>]*data-guide="${name}"[^>]*>`));
   assert.ok(m, `guide ${name} present`);
@@ -25,50 +27,48 @@ const guideY = (svg: string, name: string): number => {
 };
 
 test("writes one svg per master, nothing else, and exits 0", () => {
-  const out = tmp();
+  const wr = tmpRoot(), out = join(wr, "out");
   try {
-    const r = run([join(root, "foundry"), out]);
+    const r = run([wr, "out"]);
     assert.equal(r.status, 0, r.out);
     assert.deepEqual(readdirSync(out).sort(), MASTERS.map((m) => `${m}.svg`).sort());
     for (const m of MASTERS) assert.ok(readFileSync(join(out, `${m}.svg`), "utf8").trimStart().startsWith("<svg"), `${m}.svg is an svg`);
-  } finally { rmSync(out, { recursive: true, force: true }); }
+  } finally { rmSync(wr, { recursive: true, force: true }); }
 });
 
 test("F02 two runs give byte-identical files", () => {
-  const a = tmp(), b = tmp();
+  const ra = tmpRoot(), rb = tmpRoot(), a = join(ra, "out"), b = join(rb, "out");
   try {
-    assert.equal(run([join(root, "foundry"), a]).status, 0);
-    assert.equal(run([join(root, "foundry"), b]).status, 0);
+    assert.equal(run([ra, "out"]).status, 0);
+    assert.equal(run([rb, "out"]).status, 0);
     for (const m of MASTERS) assert.deepEqual(readFileSync(join(a, `${m}.svg`)), readFileSync(join(b, `${m}.svg`)), m);
-  } finally { rmSync(a, { recursive: true, force: true }); rmSync(b, { recursive: true, force: true }); }
+  } finally { rmSync(ra, { recursive: true, force: true }); rmSync(rb, { recursive: true, force: true }); }
 });
 
 test("guide lines come from the sources, not constants: grotesque x_height 0.52 * upm = 520, edited to 0.6 * upm = 600", () => {
-  const dir = tmp(), a = tmp(), b = tmp();
+  const dir = tmpRoot(), a = join(dir, "a"), b = join(dir, "b");
   try {
-    for (const d of ["parts", "filters", "glyphs", "flavors", "fonts"]) cpSync(join(root, "foundry", d), join(dir, d), { recursive: true });
-    assert.equal(run([dir, a]).status, 0);
-    const f = join(dir, "flavors/grotesque.yaml");
+    assert.equal(run([dir, "a"]).status, 0);
+    const f = join(dir, "foundry/flavors/grotesque.yaml");
     const text = readFileSync(f, "utf8");
     assert.ok(text.includes("x_height: 0.52 * upm"), "stale edit");
     writeFileSync(f, text.replace("x_height: 0.52 * upm", "x_height: 0.6 * upm"));
-    assert.equal(run([dir, b]).status, 0);
+    assert.equal(run([dir, "b"]).status, 0);
     const d = (o: string, n: string) => guideY(readFileSync(join(o, "regular.svg"), "utf8"), "baseline") - guideY(readFileSync(join(o, "regular.svg"), "utf8"), n);
     assert.ok(Math.abs(d(a, "x-height") - 520) <= 0.011, `before: ${d(a, "x-height")}`);
     assert.ok(Math.abs(d(b, "x-height") - 600) <= 0.011, `after: ${d(b, "x-height")}`);
     assert.ok(Math.abs(d(b, "cap-height") - 840) <= 0.011, "cap height follows (1.4 * 600)");
-  } finally { for (const x of [dir, a, b]) rmSync(x, { recursive: true, force: true }); }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
 test("a broken foundry exits non-zero, writes no svg and names the problem", () => {
-  const dir = tmp(), out = tmp();
+  const dir = tmpRoot(), out = join(dir, "out");
   try {
-    for (const d of ["parts", "filters", "glyphs", "flavors", "fonts"]) cpSync(join(root, "foundry", d), join(dir, d), { recursive: true });
-    const f = join(dir, "flavors/base.yaml");
+    const f = join(dir, "foundry/flavors/base.yaml");
     writeFileSync(f, readFileSync(f, "utf8").replace("x_height: 0.5 * upm", "x_height: 0.5 * nosuchtoken"));
-    const r = run([dir, out]);
+    const r = run([dir, "out"]);
     assert.notEqual(r.status, 0);
     assert.match(r.out, /flavors\/base\.yaml/);
     assert.equal(existsSync(join(out, "regular.svg")), false);
-  } finally { for (const x of [dir, out]) rmSync(x, { recursive: true, force: true }); }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });

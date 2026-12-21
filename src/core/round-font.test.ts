@@ -8,16 +8,16 @@ import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
 import { bind, expand, format, load, place } from "./index.ts";
 import type { Outline } from "./contracts.ts";
-import { readFoundry } from "../../tools/foundry.ts";
+import { NodeWorkspace } from "../../tools/node-workspace.ts";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const MASTERS = ["regular", "bold", "condensed", "bold-condensed"];
 const BATCH_B = ["b", "c", "d", "g", "h", "m", "p", "q", "r", "u", "B", "D", "P", "R", "zero", "eight"];
 const shapeOf = (o: Outline) => o.contours.map((c) => `${1 + c.segments.reduce((n, s) => n + (s.type === "line" ? 1 : 3), 0)}:${c.segments.map((s) => s.type).join(",")}`);
 
-test("F01 every glyph of the round font has the same structure in all four masters", () => {
+test("F01 every glyph of the round font has the same structure in all four masters", async () => {
   const schema = parse(readFileSync(join(root, "schema/typemason.v1alpha1.schema.yaml"), "utf8"));
-  const files = readFoundry(join(root, "foundry"));
+  const files = await new NodeWorkspace(root).readDocuments();
   const l = load(files, schema);
   assert.ok(l.project, l.diagnostics.map(format).join("\n"));
   const b = bind(l.project, "round");

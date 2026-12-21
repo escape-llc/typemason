@@ -1,23 +1,21 @@
 // The standard output is the stacked page: build/index.html lists the fonts and build/<font>/index.html stacks every
 // master of one font; the per-master SVGs under build/<font>/proof/ are its supporting files. The last line printed
 // is the path to open. Writes one proof SVG per master: place and expand every glyph, read the guide tokens from the master's merged
-// tokens, and draw. Usage: tsx tools/proof.ts [foundry-dir] [outdir]
-// Defaults: foundry, and build/<font-name>/proof for EVERY Font in the foundry (font-name is the Font document's
-// metadata.name), plus build/<font-name>/index.html (all masters stacked) and build/index.html (the fonts).
-// `--font <name>` renders one Font. An explicit outdir is for one Font (the named one, else the first), writes no
-// index pages and gets <master>.svg directly inside it. Exit code 0 on success; 1 with located diagnostics and nothing written.
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
-import { parse } from "yaml";
+// tokens, and draw. Usage: tsx tools/proof.ts [root] [outdir] [--font <name>]
+// `root` is the workspace root (the folder that holds the foundry; default: the current folder). Everything is written
+// through the workspace, under the root: the layout's proof folder for EVERY Font in the foundry (font-name is the Font
+// document's metadata.name), plus <build>/<font-name>/index.html (all masters stacked) and <build>/index.html (the fonts).
+// `--font <name>` renders one Font. An explicit outdir (relative to the root) is for one Font (the named one, else the first),
+// writes no index pages and gets <master>.svg directly inside it. Exit code 0 on success; 1 with located diagnostics and nothing written.
 import { bindAll, expand, format, load, place, renderProof, resolveGlyph, type Diagnostic, type ProofGlyph } from "../src/core/index.ts";
-import { DEFAULT_FOUNDRY, readFoundry } from "./foundry.ts";
+import { NodeWorkspace, readDocumentsOrExit, readSchema } from "./node-workspace.ts";
 
-const schema = parse(readFileSync(new URL("../schema/typemason.v1alpha1.schema.yaml", import.meta.url), "utf8"));
 const args = process.argv.slice(2);
 const fi = args.indexOf("--font");
 const onlyFont = fi >= 0 ? args[fi + 1] : undefined;
 if (fi >= 0) args.splice(fi, 2);
-const loaded = load(readFoundry(args[0] ?? DEFAULT_FOUNDRY), schema);
+const ws = new NodeWorkspace(args[0] ?? ".");
+const loaded = load(await readDocumentsOrExit(ws), readSchema());
 const bound = bindAll(loaded.project);
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -44,7 +42,7 @@ if (problems.length === 0) {
   for (const { font, bound: b } of fonts) {
     if (!b) continue;
     const fontDoc = b.docs[`Font/${font}`]!;
-    const dir = explicitOut ? resolve(args[1]!) : resolve("build", font, "proof");
+    const dir = explicitOut ? args[1]!.replace(/[\\/]+$/, "") : ws.layout.proofDir(font);
     const stack: string[] = [];
     for (const m of fontDoc.spec.masters as { name: string }[]) {
       const where = `${fontDoc.file}: font ${font}, master ${m.name}`;
@@ -70,23 +68,25 @@ if (problems.length === 0) {
         guides: { xHeight: t.x_height!.v, capHeight: t.cap_height!.v, ascender: t.ascender!.v, descender: t.descender!.v, overshoot: t.overshoot!.v },
         glyphs,
       });
-      files.push({ path: join(dir, `${m.name}.svg`), svg });
+      files.push({ path: `${dir}/${m.name}.svg`, svg });
       const loc = Object.entries((m as unknown as { location: Record<string, number> }).location).map(([k, v]) => `${k} ${v}`).join(", ");
       stack.push(`<h2>${esc(m.name)} <small>${esc(loc)}</small></h2>\n<img src="proof/${esc(m.name)}.svg" alt="${esc(font)} ${esc(m.name)}">`);
     }
     if (!explicitOut) {
       const family = String(fontDoc.spec.family ?? font);
       built.push({ font, family });
-      pages.push({ path: resolve("build", font, "index.html"), text: page(`${family} (${font})`, `<p><a href="../index.html">All fonts</a></p>\n${stack.join("\n")}`) });
+      pages.push({ path: `${ws.layout.buildDir}/${font}/index.html`, text: page(`${family} (${font})`, `<p><a href="../index.html">All fonts</a></p>\n${stack.join("\n")}`) });
     }
   }
   if (!explicitOut && built.length) {
     const items = built.map((f) => `<li><a href="${esc(f.font)}/index.html">${esc(f.family)}</a> <small>${esc(f.font)}</small></li>`).join("\n");
-    pages.push({ path: resolve("build", "index.html"), text: page("Typemason proofs", `<ul>\n${items}\n</ul>`) });
+    pages.push({ path: `${ws.layout.buildDir}/index.html`, text: page("Typemason proofs", `<ul>\n${items}\n</ul>`) });
   }
 }
 
 if (problems.length) { console.error([...new Set(problems)].join("\n")); console.error(`\n${new Set(problems).size} problem(s)`); process.exit(1); }
-for (const f of files) { mkdirSync(resolve(f.path, ".."), { recursive: true }); writeFileSync(f.path, f.svg); console.log(f.path); }
-for (const f of pages) { mkdirSync(resolve(f.path, ".."), { recursive: true }); writeFileSync(f.path, f.text); console.log(f.path); }
-if (pages.length) console.log(`\nOpen this: ${resolve("build", "index.html")}`);
+try {
+  for (const f of files) { await ws.write(f.path, f.svg); console.log(ws.locate(f.path)); }
+  for (const f of pages) { await ws.write(f.path, f.text); console.log(ws.locate(f.path)); }
+} catch (e) { console.error((e as Error).message); process.exit(1); }
+if (pages.length) console.log(`\nOpen this: ${ws.locate(`${ws.layout.buildDir}/index.html`)}`);
