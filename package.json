@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "tsx --test src/core/*.test.ts tools/check.test.ts tools/proof.test.ts tools/proof-index.test.ts",
+    "test": "tsx --test src/core/*.test.ts tools/check.test.ts tools/proof.test.ts tools/proof-index.test.ts tools/node-workspace.test.ts",
     "check": "tsx tools/check.ts",
     "proof": "tsx tools/proof.ts",
     "typecheck": "tsc"

@@ -16,7 +16,7 @@ If the two disagree with the code, the code is wrong.
 - A document is identified by `kind` plus `metadata.name`. Filenames carry no meaning.
 - Parse as YAML 1.2. Quote any expression containing a comma when it sits inside `[ ]` or `{ }`.
 - The compiler never writes to source documents.
-- **The foundry** is the user's workspace folder, one subfolder per kind: `parts/`, `filters/`, `glyphs/`, `flavors/`, `fonts/`. Every operation takes the foundry folder (default `foundry`) and finds everything from there; no tool takes a list of files. A document's path is reported relative to the foundry (`parts/stem.yaml`). A missing subfolder counts as empty. The repository's own sample is `foundry/`; `schema/`, `fixtures/` and `src/` belong to the compiler, not the foundry. A foundry may hold several Fonts; they share its glyph documents (a Font lists the glyphs it includes).
+- **The foundry** is the user's workspace folder, one subfolder per kind: `parts/`, `filters/`, `glyphs/`, `flavors/`, `fonts/`. Every operation is given a workspace (section 14) and finds everything through it; the foundry is the folder the workspace's layout names (default `foundry`, under the workspace root); no tool takes a list of files. A document's path is reported relative to the foundry (`parts/stem.yaml`). A missing subfolder counts as empty. The repository's own sample is `foundry/`; `schema/`, `fixtures/` and `src/` belong to the compiler, not the foundry. A foundry may hold several Fonts; they share its glyph documents (a Font lists the glyphs it includes).
 - Reserved for later: `Kerning`, `Features`, `Proof`.
 
 ## 2. Pipeline
@@ -264,6 +264,7 @@ Slanting moves a curve's extreme points, so slanted output is a draft until that
     fontc      UFO + designspace → .ttf / variable .ttf
 
 Rules:
+- **The workspace manager.** The caller of the engine builds a `Workspace` over a root folder it controls and passes it in; the engine has no hard-coded paths. `Workspace` has a `layout` (`foundryDir`, `buildDir`, `proofDir(font)`; defaults `foundry`, `build`, `build/<font>/proof`, spelled only in `src/core/workspace.ts`), `readDocuments()` (every `.yaml`/`.yml` file of the foundry's five folders, sorted by folder in the order parts, filters, glyphs, flavors, fonts then by name in code-unit order, paths relative to the foundry; a missing folder is empty) and `write(path, data)` (path relative to the root, folders created; an empty path, an absolute path, a drive, or any `..` segment is an error naming the path). `MemoryWorkspace` (pure) records writes in `written`; `NodeWorkspace` (`tools/node-workspace.ts`) is the only code that touches disk for the foundry and build output. The schema ships with the engine and is not read through the workspace. The CLIs take the workspace root (default: the current folder); a root with no foundry is an error naming the expected folder.
 - `src/core/` uses no Node, Bun, Tauri or DOM APIs. It takes strings and returns data, so it runs in all three places.
 - Rust holds no font logic. If it passes a few hundred lines, stop and say so.
 - The user's fonts are plain YAML in a folder they own. The app never hides them in a database.

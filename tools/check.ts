@@ -1,15 +1,13 @@
 // Validates every document against the schema, then binds every Font and checks the documents no Font reaches:
 // references between documents, ports, parameters, units and names used in expressions. All the checks live in
-// src/core (load and bind); this file only reads the folder and prints what they report.
-// Usage: tsx tools/check.ts [foundry-dir]  (default: foundry)      Exit code: 0 with no errors (warnings are printed), 1 with any error.
-import { readFileSync } from "node:fs";
-import { parse } from "yaml";
+// src/core (load and bind); this file only reads the workspace and prints what they report.
+// Usage: tsx tools/check.ts [root]  (the workspace root, the folder that holds the foundry; default: the current folder)
+// Exit code: 0 with no errors (warnings are printed), 1 with any error.
 import { bindAll, format, load } from "../src/core/index.ts";
-import { DEFAULT_FOUNDRY, readFoundry } from "./foundry.ts";
+import { NodeWorkspace, readDocumentsOrExit, readSchema } from "./node-workspace.ts";
 
-const schema = parse(readFileSync(new URL("../schema/typemason.v1alpha1.schema.yaml", import.meta.url), "utf8"));
-
-const loaded = load(readFoundry(process.argv[2] ?? DEFAULT_FOUNDRY), schema);
+const ws = new NodeWorkspace(process.argv[2] ?? ".");
+const loaded = load(await readDocumentsOrExit(ws), readSchema());
 const bound = bindAll(loaded.project);
 const seen = new Set<string>();
 const all = [...loaded.diagnostics, ...bound.diagnostics].filter((d) => { const k = format(d); return !seen.has(k) && !!seen.add(k); });

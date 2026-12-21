@@ -24,7 +24,7 @@ import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
 import { bind, load, place, expand, resolveGlyph, format, type Bound } from "./index.ts";
 import type { Outline, Contour, Segment } from "./contracts.ts";
-import { readFoundry } from "../../tools/foundry.ts";
+import { NodeWorkspace } from "../../tools/node-workspace.ts";
 import * as proofModule from "./proof.ts";
 
 interface ProofInput {
@@ -219,7 +219,7 @@ test("no hard-coded guides: changing only the descender moves only that line", (
 });
 
 // ---------------------------------------------------------------- the sample font through load, bind, place, expand
-const SAMPLE = readFoundry(join(ROOT, "foundry"));
+const SAMPLE = await new NodeWorkspace(ROOT).readDocuments();
 const fontDoc = parse(SAMPLE.find((f) => f.path === "fonts/first-slice.yaml")!.text).spec as { glyphs: string[]; masters: { name: string }[]; upm: number };
 const GLYPHS = fontDoc.glyphs, MASTERS = fontDoc.masters.map((m) => m.name);
 const TALL = { path: "flavors/tall.yaml", text: "apiVersion: typemason/v1alpha1\nkind: Flavor\nmetadata: { name: tall }\nspec:\n  type: Tuning\n  tokens:\n    x_height: 0.6 * upm\n" };
