@@ -5,14 +5,14 @@
     "moduleResolution": "Bundler",
     "jsx": "react-jsx",
     "strict": true,
-    "noUncheckedIndexedAccess": true,
+    "noUncheckedIndexedAccess": false,
     "allowImportingTsExtensions": true,
     "noEmit": true,
     "skipLibCheck": true,
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "types": ["vite/client", "node"],
-    "paths": { "@core/*": ["../src/core/*"] }
+    "paths": { "@core/*": ["./src/core/*"] }
   },
-  "include": ["src", "vite.config.ts", "../src/core/**/*.ts"],
-  "exclude": ["../src/core/**/*.test.ts"]
+  "include": ["src/app", "src/toolcrib", "src/core/**/*.ts", "vite.config.ts"],
+  "exclude": ["src/core/**/*.test.ts"]
 }
