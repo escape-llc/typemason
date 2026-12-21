@@ -39,7 +39,7 @@ Run both before saying any work is done. Never weaken or delete a test to make i
 6. **Nothing absolute in sources** except `upm`. No raw coordinates in glyph files.
 7. **Errors are an interface.** Name the file, document and value, and say what was expected. Report all problems, not just the first.
 8. **Output must be deterministic.** Same input, byte-identical output.
-9. **Schema changes** need a SPEC.md update, a fixture, and a note in PROGRESS.md. Don't bump `apiVersion` without asking.
+9. **Schema changes** need a SPEC.md update, a fixture, and a note on the issue. Don't bump `apiVersion` without asking.
 10. **Look at your work.** After geometry changes, render the proof and view the image before reporting.
 
 ## Worktrees
@@ -56,7 +56,7 @@ Give the agent that path as its working directory and tell it to stay inside it.
 
 ## Progress
 
-Keep `PROGRESS.md` current with what is done. **Work still to do, open questions and decisions live in GitHub issues** (`gh issue list`), never in markdown files. Start each session by reading `PROGRESS.md` and the open issues.
+Work done, work still to do, open questions and decisions all live in GitHub issues (`gh issue list`), never in markdown files. There is no progress file. Start each session by reading the open issues.
 
 ## Standing policy: test-first by independent authors
 
@@ -71,7 +71,7 @@ Adapting it to this repo (the copy still names toolcrib things; this is the tran
   and the laws register is `docs/LAWS.md` (SPEC.md section 11 is its source for done-means).
 - Roles are subagents (arbiter, test author, implementer). Use them for new work as the policy says.
 - Mutation proofs (step 5) apply: break the code, confirm the tests fail, restore.
-- Record what a step produced as a comment on the issue; `PROGRESS.md` gets only what is done.
+- Record what a step produced as a comment on the issue.
 
 ## Standing policy: contributor workflow
 
@@ -86,7 +86,7 @@ Adapting it (the copy still names toolcrib things):
   Skip those steps until the repo has them. Check `gh pr checks` instead of `npm run ci-complete`.
 - Keep the per-issue checklist file in the scratchpad, not the repo.
 - Commit messages and PR bodies end with the attribution lines the session gives.
-- This repo's SPEC.md milestone replaces the issue's contract; `PROGRESS.md` stays current.
+- This repo's SPEC.md milestone replaces the issue's contract.
 
 ## Standing policy: session summaries
 
