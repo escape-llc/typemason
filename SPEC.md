@@ -17,6 +17,7 @@ If the two disagree with the code, the code is wrong.
 - Parse as YAML 1.2. Quote any expression containing a comma when it sits inside `[ ]` or `{ }`.
 - The compiler never writes to source documents.
 - **The foundry** is the user's workspace folder, one subfolder per kind: `parts/`, `filters/`, `glyphs/`, `flavors/`, `fonts/`. Every operation is given a workspace (section 14) and finds everything through it; the foundry is the folder the workspace's layout names (default `foundry`, under the workspace root); no tool takes a list of files. A document's path is reported relative to the foundry (`parts/stem.yaml`). A missing subfolder counts as empty. The repository's own sample is `foundry/`; `schema/`, `fixtures/` and `src/` belong to the compiler, not the foundry. A foundry may hold several Fonts; they share its glyph documents (a Font lists the glyphs it includes).
+- A Font `spec` may carry optional plain-text metadata: `copyright`, `trademark`, `description`, `designer`, `designerUrl`, `manufacturer`, `license`, `licenseUrl` and a four-character `vendorId`. They are shipped in the UFO `fontinfo.plist` (section 9 has the key for each). An empty string is an error; leave a field out instead.
 - Reserved for later: `Kerning`, `Features`, `Proof`.
 
 ## 2. Pipeline
@@ -211,7 +212,22 @@ Randomness depends only on `seed`, glyph name and point index, never on the mast
 - File set, per master `ufo/<master>.ufo/`: `metainfo.plist` (creator, formatVersion 3), `fontinfo.plist`, `layercontents.plist`, `lib.plist` (`public.glyphOrder` = the Font's glyph order), `glyphs/contents.plist`, one `glyphs/<file>.glif` per glyph. Nothing else. Plus `<font>.designspace`. Files are sorted by path.
 - Text: plists indent with a tab, glifs and the designspace with two spaces; `\n` line ends, one trailing newline, no BOM; plist keys sorted.
 - Glifs (format 2): `advance`, `unicode` (uppercase hex, at least four digits), `anchor` (sorted by name), `outline`, in that order. A glyph with no contours writes no `outline`. One run of points per segment in model order: line is `line`; curve is `offcurve`, `offcurve`, `curve`; the last point is the contour start and is not written twice. Off-curve points carry `type="offcurve"`; no `smooth`. File names follow the UFO 3 rules; two names giving the same file (ignoring case) are an error on `Font/<name>`, `spec.glyphs[n]` of the later glyph.
-- `fontinfo.plist` holds exactly: `familyName`, `styleName` (the master name), `unitsPerEm`, `ascender`, `descender`, `xHeight`, `capHeight`, `openTypeHheaLineGap` (from the master's tokens, half up, integers), `openTypeOS2VendorID` (when the Font has `vendorId`), `versionMajor`, `versionMinor` (`"1.234"` is 1 and 234; the minor has three digits, else an error at `spec.version`).
+- `fontinfo.plist` holds exactly: `familyName`, `styleName` (the master name), `unitsPerEm`, `ascender`, `descender`, `xHeight`, `capHeight`, `openTypeHheaLineGap` (from the master's tokens, half up, integers), `openTypeOS2VendorID` (when the Font has `vendorId`), `versionMajor`, `versionMinor` (`"1.234"` is 1 and 234; the minor has three digits, else an error at `spec.version`), plus the optional metadata keys below when the Font has the matching field.
+- Font metadata (issue #41): these optional Font `spec` fields are plain text and are copied unchanged into every master's `fontinfo.plist` (XML-escaped, keys sorted like all others). A field that is absent writes nothing, so a Font without them exports exactly as before.
+
+  | Font field | fontinfo key |
+  |---|---|
+  | `copyright` | `copyright` |
+  | `trademark` | `trademark` |
+  | `description` | `openTypeNameDescription` |
+  | `designer` | `openTypeNameDesigner` |
+  | `designerUrl` | `openTypeNameDesignerURL` |
+  | `manufacturer` | `openTypeNameManufacturer` |
+  | `license` | `openTypeNameLicense` |
+  | `licenseUrl` | `openTypeNameLicenseURL` |
+  | `vendorId` | `openTypeOS2VendorID` |
+
+  A field written as an empty string is an error naming the Font file, document and field (write nothing to leave it out). `vendorId` must be exactly four printable ASCII characters (space to `~`). Any other Font field is still an error.
 - Designspace: format 4.1, sections `axes`, `sources`, `instances`. `<dimension name>` is the axis name. The default master is not marked; it is the source whose location equals the axis defaults. Instances carry `name` and a style name. fontTools reads the lowercase attributes `familyname` and `stylename` (without them the variable build fails for instances), so sources and instances write only those lowercase spellings (arbiter ruling on #55).
 - Compile (`npm run compile -- [root] [--font name]`, issue #59): export, then run `uvx --python 3.12 fontc <build>/<font>/<font>.designspace --output-file <build>/<font>/<font>.ttf` (hard-coded until settings, #58; fontc output passes through), then regenerate the proof pages. A failing Font is named, the others still run, the exit code is non-zero. Static fonts keep overlaps.
 - Specimen: when `<font>.ttf` exists, `<build>/<font>/index.html` gets a Specimen section above the masters (pure builder `renderSpecimen` in `src/core/specimen.ts`; the tool only says whether the file exists): `@font-face` with a relative url and `font-weight`/`font-stretch` ranges from the `wght`/`wdth` axes, an editable text area (default text: every character the Font has, then words spelled only from them), a slider per axis (Font min, max, default) setting `font-variation-settings`, and a size slider. No network, no libraries. `<build>/index.html` marks such Fonts with "specimen". Without a TTF the pages are unchanged.

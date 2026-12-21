@@ -86,6 +86,7 @@ Started 2026-12-20 from SPEC.md, AGENTS.md and the contracts of issues #11 and #
 | E03 | export | Glif file names follow UFO 3 `userNameToFileName` (`A` to `A_.glif`, `.notdef` to `_notdef.glif`, `con` to `_con.glif`); names that collide (ignoring case) are an error on the Font naming both | UFO 3 specification; issue #55 ruling 6, 12 | `export.test.ts` (E-name 5, E-err 8) | |
 | E04 | export | The same input gives byte-identical files: sorted paths, sorted plist keys, fixed indentation, `\n`, one trailing newline, no BOM | AGENTS rule 8; issue #55 item 2 and ruling 1, 2 | `export.test.ts` (E-out 2) | |
 | E05 | export | Every master of a Font has the same contours, point types and glif files in the same order | AGENTS rule 5; F01 | `export.test.ts` (the sample foundry test) | |
+| E15 | export | The optional Font fields `copyright`, `trademark`, `description`, `designer`, `designerUrl`, `manufacturer`, `license`, `licenseUrl` and `vendorId` are written to every master's `fontinfo.plist` under their UFO keys, XML-escaped, keys sorted; an absent field writes nothing; an empty string, or a `vendorId` that is not 4 printable ASCII characters, is an error naming the Font file, document and field | UFO 3 fontinfo key names; SPEC §9; issue #41 | `font-metadata.test.ts`, `fixtures/font-metadata-invalid.yaml` | |
 
 ## Fonts as a whole
 
