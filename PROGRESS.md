@@ -80,6 +80,9 @@ Scope note: the owner asked for no UI and no packaging work, so M5 (Bun packagin
 ### Glyph polish (issue #49 owner review, done in foundry YAML only)
 - `four`, `seven`: the diagonal's run is solved from the flat cap's width so its outer top corner lands exactly on the stem's right edge (4) or the bar's right end (7). `u`, `c`: now one spline each (continuous curve at the bottom left; short turned terminal instead of a slab). `g`: spline link buried in the loop top, short tapered ear. `i`: the dot stays at or below the ascender.
 
+### Specimen and compile (issue #59, done)
+- `npm run compile` (`tools/compile.ts`, `tools/compile-lib.ts`): export (now shared as `tools/export-lib.ts`), fontc via `uvx`, then the proof pages. Per-font page gets a Specimen (text area, axis and size sliders) set in the compiled variable font; the font index marks it. Builder: `src/core/specimen.ts`. Checked in Edge headless for straight and round, and bold outlines compared with the UFO masters through fontTools. No schema change.
+
 ### Notes
 - Contract change: `Source` gained `usesPrev`, and `below` now always points at the layer underneath (used by `explain`). No schema change.
 

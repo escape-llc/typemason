@@ -3,10 +3,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "tsx --test src/core/*.test.ts tools/check.test.ts tools/proof.test.ts tools/proof-index.test.ts tools/export.test.ts tools/node-workspace.test.ts tools/settings-node.test.ts tools/settings-backend.test.ts",
+    "test": "tsx --test src/core/*.test.ts tools/check.test.ts tools/proof.test.ts tools/proof-index.test.ts tools/export.test.ts tools/compile.test.ts tools/node-workspace.test.ts tools/settings-node.test.ts tools/settings-backend.test.ts",
     "check": "tsx tools/check.ts",
     "proof": "tsx tools/proof.ts",
     "export": "tsx tools/export.ts",
+    "compile": "tsx tools/compile.ts",
     "typecheck": "tsc"
   },
   "dependencies": {

@@ -18,6 +18,7 @@ export { place } from "./place.ts";
 export { space } from "./space.ts";
 export { buildFont } from "./build.ts";
 export { exportFont, type OutFile } from "./export.ts";
+export { renderSpecimen, specimenText, type SpecimenInput, type SpecimenAxis } from "./specimen.ts";
 export { renderProof, type ProofInput, type ProofGlyph, type ProofGuides } from "./proof.ts";
 
 /** Merge and evaluate one glyph in one master. */
