@@ -7,7 +7,15 @@ import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join, resolve as resolvePath } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse, stringify } from "yaml";
-import { load, merge, resolveGlyph, explain, format } from "./index.ts";
+import * as raw from "./index.ts";
+
+// Issue #11: every run function takes a Bound. Load, then bind, then run. `core` is untyped here;
+// bind.test.ts and spans.test.ts carry the typed description of the API.
+const core: any = raw;
+const { load, format } = core;
+const merge = (b: any, _font: string, g: string, m: string) => core.merge(b, g, m);
+const resolveGlyph = (b: any, _font: string, g: string, m: string) => core.resolveGlyph(b, g, m);
+const explain = (b: any, _font: string, g: string, v: string, m: string) => core.explain(b, g, v, m);
 
 // ---------------------------------------------------------------- helpers
 
@@ -42,11 +50,22 @@ function loadFiles(files: F[]) {
   return { project, diagnostics };
 }
 
+/** Bind one Font. Returns the Bound (if there are no errors) and bind's diagnostics. */
+function bindFont(project: any, font: string): { bound: any; diagnostics: any[] } {
+  const r = core.bind(project, font);
+  return { bound: r.bound, diagnostics: r.diagnostics };
+}
+
 let samplePair: any;
+/** The sample font, bound. Warnings (an unused Part or Flavor) are allowed; errors are not. */
 function sample() {
-  samplePair ??= loadFiles(SAMPLE);
-  assert.ok(samplePair.project, "sample project should load: " + textOf(errorsOf(samplePair.diagnostics)));
-  return samplePair.project;
+  if (!samplePair) {
+    const l = loadFiles(SAMPLE);
+    assert.ok(l.project, "sample project should load: " + textOf(errorsOf(l.diagnostics)));
+    samplePair = { ...l, ...bindFont(l.project, FONT) };
+  }
+  assert.ok(samplePair.bound, "sample font should bind: " + textOf(errorsOf(samplePair.diagnostics)));
+  return samplePair.bound;
 }
 
 /** Look a value up in tokens, then params. */
@@ -85,7 +104,8 @@ function synthFiles(s: Synth): F[] {
   files.push({ path: flavorPath("vm"), text: stringify(doc("Flavor", "vm", flavor("Style", { tokens: {
     x_height: "0.5 * upm", cap_height: "0.7 * upm", ascender: "0.75 * upm", descender: "-0.2 * upm", line_gap: "0 * upm",
   } }))) });
-  const glyphs: GlyphDef[] = s.glyphs;
+  // A Font needs .notdef first (SPEC 9; bind checks it), so every synthetic font gets one.
+  const glyphs: GlyphDef[] = [{ name: ".notdef" }, ...s.glyphs];
   for (const g of glyphs) {
     const spec: any = { use: [], advance: "0.5 * upm", ...(g.extra ?? {}) };
     if (g.params) spec.params = g.params;
@@ -106,16 +126,20 @@ const plain = (s: Partial<Synth> & { flavors: Record<string, object>; glyphs: Gl
   fontLayers: Object.keys(s.flavors),
   ...s,
 });
+// Only the sample's Filters are shared: the sample's .notdef glyph would clash with the synthetic one.
+const SAMPLE_FILTERS = SAMPLE.filter((f) => f.path.startsWith("filters/"));
+/** Load and bind the synthetic font. `bound` exists only when bind found no errors. */
 function synth(s: Synth) {
-  const { project, diagnostics } = loadFiles([...SAMPLE, ...synthFiles(s)]);
-  return { project, loadDiags: diagnostics };
+  const { project, diagnostics } = loadFiles([...SAMPLE_FILTERS, ...synthFiles(s)]);
+  const b = project ? bindFont(project, "synth") : { bound: undefined, diagnostics: [] as any[] };
+  return { project, bound: b.bound, loadDiags: diagnostics, bindDiags: b.diagnostics };
 }
-/** Resolve one synthetic glyph; collects every diagnostic from load and resolve. */
+/** Resolve one synthetic glyph; collects every diagnostic from load, bind and resolve. Resolve runs only on a Bound. */
 function run(s: Synth, glyph: string, master = s.masters[0]!.name) {
-  const { project, loadDiags } = synth(s);
-  if (!project) return { r: { diagnostics: [] as any[], values: undefined as any, merged: undefined as any }, diags: loadDiags, project };
-  const r: any = resolveGlyph(project, "synth", glyph, master);
-  return { r, diags: [...loadDiags, ...r.diagnostics], project };
+  const { project, bound, loadDiags, bindDiags } = synth(s);
+  if (!bound) return { r: { diagnostics: [] as any[], values: undefined as any, merged: undefined as any }, diags: [...loadDiags, ...bindDiags], project };
+  const r: any = resolveGlyph(bound, "synth", glyph, master);
+  return { r, diags: [...loadDiags, ...bindDiags, ...r.diagnostics], project };
 }
 function okRun(s: Synth, glyph: string, master?: string) {
   const x = run(s, glyph, master);
@@ -230,9 +254,10 @@ test("law: all 10 glyphs x 4 masters resolve without errors and match the hand-d
 
 // ================================================================ 8. determinism
 test("SPEC 11.3: two independent loads give identical merged and values for all 40 pairs", () => {
-  const a = loadFiles(SAMPLE).project;
-  const b = loadFiles(SAMPLE.map((f) => ({ ...f }))).project;
-  assert.ok(a && b);
+  const pa = loadFiles(SAMPLE).project, pb = loadFiles(SAMPLE.map((f) => ({ ...f }))).project;
+  assert.ok(pa && pb);
+  const a = bindFont(pa, FONT).bound, b = bindFont(pb, FONT).bound;
+  assert.ok(a && b, "both loads bind");
   const pairs = GLYPHS.flatMap((g) => MASTERS.map((m) => [g, m] as const));
   forAll(pairs, "pairs", ([g, m]) => {
     const x: any = resolveGlyph(a, FONT, g, m);
@@ -304,11 +329,13 @@ test("SPEC 3: a matchNames rule with label conditions belongs to the name pass",
   assert.equal(stemOf(s, "g"), 9);
   assert.equal(stemOf(s, "h"), 300);
   // all conditions must hold: name g with label lower does not select g (upper)
+  // (the selector also names k, which is lower, so the rule matches something: a rule that matches no glyph is a bind error)
   const t = plain({
-    flavors: { A: flavor("Style", { tokens: { stem: 1 }, rules: [{ selector: { matchNames: ["g"], matchLabels: { case: "lower" } }, tokens: { stem: 9 } }] }) },
+    flavors: { A: flavor("Style", { tokens: { stem: 1 }, rules: [{ selector: { matchNames: ["g", "k"], matchLabels: { case: "lower" } }, tokens: { stem: 9 } }] }) },
     glyphs: GH,
   });
   assert.equal(stemOf(t, "g"), 1);
+  assert.equal(stemOf(t, "k"), 9);
 });
 
 test("SPEC 3: a label rule using prev survives a later layer replacing the token", () => {
@@ -383,11 +410,26 @@ test("SPEC 3: prev with nothing below is an error that names file, flavor and va
   });
 });
 
-// Open question: SPEC 3 says prev is an error where there is none, but does not say whether a rule may
-// introduce a param the glyph never declared. The implementation silently ignores such a rule param
-// (no error, no value), so `prev` in it is never diagnosed. Not decided by the SPEC.
-test.todo("SPEC 3 (open): rule param using prev where the glyph declares no such param");
-test.todo("SPEC 3 (open): a rule param naming a param the glyph does not declare");
+// Owner decision (issue #11): a rule that sets a param the glyph never declares is an error at bind.
+// These replace the two open-question todos that used to stand here.
+test("owner decision: a rule param naming a param the glyph does not declare is an error", () => {
+  const s = plain({
+    flavors: { A: flavor("Style", { rules: [{ selector: { matchNames: ["g"] }, params: { ghost_param: 3 } }] }) },
+    glyphs: [{ name: "g", params: { width: 3 } }],
+  });
+  const errs = errorsOf(run(s, "g").diags);
+  assert.ok(errs.length >= 1);
+  assert.ok(textOf(errs).includes("ghost_param"), textOf(errs));
+});
+test("owner decision: a rule param using prev where the glyph declares no such param is an error", () => {
+  const s = plain({
+    flavors: { A: flavor("Style", { rules: [{ selector: { matchNames: ["g"] }, params: { ghost_param: "prev * 2" } }] }) },
+    glyphs: [{ name: "g", params: { width: 3 } }],
+  });
+  const errs = errorsOf(run(s, "g").diags);
+  assert.ok(errs.length >= 1);
+  assert.ok(textOf(errs).includes("ghost_param"), textOf(errs));
+});
 
 // ================================================================ 2. expressions merged before evaluation
 test("SPEC 3: hairline defined as a multiple of stem follows the final stem", () => {
@@ -463,10 +505,11 @@ test("SPEC 3: filters merge by name and keep the position where they were added"
   const fs: any[] = r.merged.filters;
   assert.deepEqual(fs.map((f) => f.name), ["f1", "f2", "f3"], "positions kept despite T listing f2 first");
   assert.deepEqual(fs.map((f) => f.use), ["slant", "scale", "slant"]);
-  assert.ok(fs[0].with.angle.source.file.endsWith("T.yaml"), "f1.angle adjusted by T");
-  assert.ok(fs[1].with.x.source.file.endsWith("T.yaml"), "f2.x adjusted by T");
-  assert.ok(fs[1].with.y.source.file.endsWith("S.yaml"), "f2.y keeps S value");
-  assert.ok(fs[2].with.angle.source.file.endsWith("S.yaml"), "f3 untouched");
+  // a value's Source carries its span (issue #11), and the span names the file
+  assert.ok(fs[0].with.angle.source.span.file.endsWith("T.yaml"), "f1.angle adjusted by T");
+  assert.ok(fs[1].with.x.source.span.file.endsWith("T.yaml"), "f2.x adjusted by T");
+  assert.ok(fs[1].with.y.source.span.file.endsWith("S.yaml"), "f2.y keeps S value");
+  assert.ok(fs[2].with.angle.source.span.file.endsWith("S.yaml"), "f3 untouched");
 });
 
 // ================================================================ 4. types
@@ -697,9 +740,9 @@ test("SPEC 11.5: explain for a synthetic chain lists each layer once in order", 
     },
     glyphs: GH, fontLayers: ["first_l", "second_l", "third_l", "unrelated_l"],
   });
-  const { project } = synth(s);
-  assert.ok(project);
-  const e = explain(project, "synth", "k", "t", "m");
+  const { bound } = synth(s);
+  assert.ok(bound, "the synthetic font binds");
+  const e = explain(bound, "synth", "k", "t", "m");
   assert.equal(e.ok, true, e.text);
   const at = ["first_l", "second_l", "third_l"].map((n) => e.text.indexOf(n));
   at.forEach((i) => assert.ok(i >= 0, e.text));
