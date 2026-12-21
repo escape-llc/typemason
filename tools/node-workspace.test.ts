@@ -42,7 +42,7 @@ test("readDocuments: sorted by folder then name, only yaml/yml, paths relative t
     // Created in scrambled order; the folder order is parts, filters, glyphs, flavors, fonts (today's behaviour).
     put(root, "foundry/fonts/z.yaml", "z");
     put(root, "foundry/glyphs/b.yaml", "b");
-    put(root, "foundry/glyphs/B.yaml", "B");
+    put(root, "foundry/glyphs/Z.yaml", "Z");
     put(root, "foundry/glyphs/a.yaml", "a");
     put(root, "foundry/parts/stem.yml", "stem");
     put(root, "foundry/parts/notes.txt", "ignored");
@@ -53,7 +53,7 @@ test("readDocuments: sorted by folder then name, only yaml/yml, paths relative t
     put(root, "build/parts/y.yaml", "ignored");
     const docs = await new NodeWorkspace(root).readDocuments();
     assert.deepEqual(docs.map((d) => [d.path, d.text]), [
-      ["parts/stem.yml", "stem"], ["glyphs/B.yaml", "B"], ["glyphs/a.yaml", "a"], ["glyphs/b.yaml", "b"], ["fonts/z.yaml", "z"],
+      ["parts/stem.yml", "stem"], ["glyphs/Z.yaml", "Z"], ["glyphs/a.yaml", "a"], ["glyphs/b.yaml", "b"], ["fonts/z.yaml", "z"],
     ]);
   } finally { cleanup(root); }
 });
