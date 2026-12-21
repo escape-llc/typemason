@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Minimum a window needs: core defaults only. No filesystem, shell or network access yet.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}
