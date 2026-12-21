@@ -9,6 +9,12 @@ Scope note: the owner asked for no UI and no packaging work, so M5 (Bun packagin
 ### Foundry folder (done)
 - The sample YAML moved under `foundry/` (`parts/ filters/ glyphs/ flavors/ fonts/`). `tools/foundry.ts` is the one place that reads a foundry; `tools/check.ts` and `tools/explain.ts` take the foundry folder, default `foundry`. SPEC section 1 describes it. Diagnostic paths are unchanged (`parts/stem.yaml`), since they are relative to the foundry.
 
+### Glyphs batch A and the `straight` font (issue #43, done)
+- 29 new glyphs from existing Parts, YAML only: capitals E F I L T A K M N V W X Y Z; lowercase i l k w x y z; digits 1 4 7 (`one four seven`); `. : ! - _` (`period colon exclam hyphen underscore`).
+- New Font `foundry/fonts/straight.yaml` ("Typemason Straight"): `.notdef`, `space`, H, v, those 29, plus `e`. It shares the glyph documents with `first-slice` (`first-slice.yaml` is unchanged). `e` is only there because the shared `bold` and `bold-condensed` flavors have rules that must match some glyph in each Font.
+- `tools/proof.ts` renders every Font (`--font <name>` for one). The standard output is the stacked page `build/<font>/index.html` (all masters one under another) plus `build/index.html`; the per-master SVGs are its supporting files. An explicit outdir still means one Font's `<master>.svg` files. Tests in `tools/proof-index.test.ts`, including F01 for the straight font.
+- Weak shapes: see the PR description (`K`/`k` joint, `1` flag, `y`).
+
 ### M0 (done)
 - Expression files moved to `src/core/`; `npm run typecheck` is clean under strict TypeScript.
 - The Peggy grammar test runs and passes.

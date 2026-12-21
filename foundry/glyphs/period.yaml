@@ -1,0 +1,10 @@
+# yaml-language-server: $schema=../schema/typemason.v1alpha1.schema.yaml
+apiVersion: typemason/v1alpha1
+kind: Glyph
+metadata: { name: period, labels: { case: punct, form: bar } }
+spec:
+  unicodes: [U+002E]
+  params: { size: 1.3 * stem }
+  use:
+    - { id: dot, part: tittle, with: { size: size } }
+  spacing: { left: straight, right: straight }

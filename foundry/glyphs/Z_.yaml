@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=../schema/typemason.v1alpha1.schema.yaml
+apiVersion: typemason/v1alpha1
+kind: Glyph
+metadata: { name: Z, labels: { case: upper, form: straight } }
+spec:
+  unicodes: [U+005A]
+  params: { width: 1.2 * x_height, foot: 0.6 * stem }
+  use:
+    - { id: top, part: crossbar, with: { length: width }, at: [0, cap_height - hairline / 2] }
+    - { id: base, part: crossbar, with: { length: width }, at: [0, hairline / 2] }
+    - { id: slant, part: diagonal, with: { run: width - 2 * foot, rise: cap_height }, at: [foot, 0] }
+  spacing: { left: straight, right: straight }
