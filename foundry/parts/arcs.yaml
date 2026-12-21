@@ -4,24 +4,30 @@ apiVersion: typemason/v1alpha1
 kind: Part
 metadata: { name: arc }
 spec:
-  # A circular arc centred on the Part's origin. `start` is where it begins on the circle (0 = rightmost, counterclockwise);
-  # `sweep` is how far it travels (positive counterclockwise, negative clockwise, at most 360). Always 5 knots.
-  # Sweep 0 fails on the division in `dir`; a sweep beyond 360 fails on the sqrt of a negative number in k0.
+  # An arc of an ellipse centred on the Part's origin: horizontal radius squash * radius, vertical radius radius (squash 1 is a circle).
+  # `start` is where it begins (0 = rightmost, counterclockwise); `sweep` is how far it travels (positive counterclockwise,
+  # negative clockwise, at most 360). `tail` is the width at the end: the width runs evenly from `weight` to `tail` (default
+  # tail = weight, no taper). Always 5 knots.
+  # Sweep 0 fails on the division in `dir`; a sweep beyond 360 fails on the sqrt in k0; squash 0 fails on the division
+  # and a negative squash on the sqrt, both in k0, so the error names this Part.
   params:
     radius: { type: length }
     start:  { type: angle, default: 0 }
     sweep:  { type: angle }
     weight: { type: length, default: stem }
+    tail:   { type: length, default: weight, description: Width at the end }
+    squash: { type: ratio, default: 1, description: "Horizontal over vertical radius (above 0)" }
   curve:
     # Exact circle: a segment of angle a has handles 4/3*tan(a/4)*radius, and the tangent corner is radius*tan(a/2) away,
-    # so tension = 4/3 * tan(a/4) / tan(a/2) with a = sweep / 4 (written with sin and cos).
+    # so tension = 4/3 * tan(a/4) / tan(a/2) with a = sweep / 4 (written with sin and cos). A squash only stretches x, which
+    # keeps that fit exact. The knot direction is the ellipse tangent; the last term adds 180 for a clockwise sweep.
     tension: 4 / 3 * sin(sweep / 16) * cos(sweep / 8) / (cos(sweep / 16) * sin(sweep / 8))
     knots:
-      - { name: k0, at: [radius * (cos(start) + 0 * sqrt(360 - abs(sweep))), radius * sin(start)], dir: start + 90 * sweep / abs(sweep), width: weight }
-      - { name: k1, at: [radius * cos(start + sweep / 4), radius * sin(start + sweep / 4)], dir: start + sweep / 4 + 90 * sweep / abs(sweep), width: weight }
-      - { name: k2, at: [radius * cos(start + sweep / 2), radius * sin(start + sweep / 2)], dir: start + sweep / 2 + 90 * sweep / abs(sweep), width: weight }
-      - { name: k3, at: [radius * cos(start + 3 * sweep / 4), radius * sin(start + 3 * sweep / 4)], dir: start + 3 * sweep / 4 + 90 * sweep / abs(sweep), width: weight }
-      - { name: k4, at: [radius * cos(start + sweep), radius * sin(start + sweep)], dir: start + sweep + 90 * sweep / abs(sweep), width: weight }
+      - { name: k0, at: [squash * radius * (cos(start) + 0 * sqrt(360 - abs(sweep)) + 0 * sqrt(squash) + 0 / squash), radius * sin(start)], dir: "atan2(cos(start), 0 - squash * sin(start)) + 90 * (1 - sweep / abs(sweep))", width: weight + (tail - weight) * 0 / 4 }
+      - { name: k1, at: [squash * radius * cos(start + sweep / 4), radius * sin(start + sweep / 4)], dir: "atan2(cos(start + sweep / 4), 0 - squash * sin(start + sweep / 4)) + 90 * (1 - sweep / abs(sweep))", width: weight + (tail - weight) * 1 / 4 }
+      - { name: k2, at: [squash * radius * cos(start + sweep / 2), radius * sin(start + sweep / 2)], dir: "atan2(cos(start + sweep / 2), 0 - squash * sin(start + sweep / 2)) + 90 * (1 - sweep / abs(sweep))", width: weight + (tail - weight) * 2 / 4 }
+      - { name: k3, at: [squash * radius * cos(start + 3 * sweep / 4), radius * sin(start + 3 * sweep / 4)], dir: "atan2(cos(start + 3 * sweep / 4), 0 - squash * sin(start + 3 * sweep / 4)) + 90 * (1 - sweep / abs(sweep))", width: weight + (tail - weight) * 3 / 4 }
+      - { name: k4, at: [squash * radius * cos(start + sweep), radius * sin(start + sweep)], dir: "atan2(cos(start + sweep), 0 - squash * sin(start + sweep)) + 90 * (1 - sweep / abs(sweep))", width: weight + (tail - weight) * 4 / 4 }
   ports:
     centre: { at: [0, 0] }
 ---
