@@ -32,6 +32,13 @@ test("progress stays within [0,1] and never decreases", async () => {
   for (let i = 1; i < ps.length; i++) assert.ok(ps[i]! >= ps[i - 1]!, `progress went down at ${i}`);
 });
 
+// Arbiter addition (recorded on #84): the contract says progress never decreases and stays in [0,1], so the runner repairs a handler that goes backwards or out of range.
+test("progress is repaired: a value lower than an earlier one is raised to it, and values outside [0,1] are clamped", async () => {
+  const run = createJobRunner({ work: async (_r, ctx) => { for (const p of [0.5, 0.8, 0.2, 1.5, -1]) ctx.emit("p", "step", p); return {}; } });
+  const { events } = split(await drain(run.run(req("j"))));
+  assert.deepEqual(events.map((e) => e.progress), [0.5, 0.8, 0.8, 1, 1]);
+});
+
 test("exactly one result, and it is last; ok with empty diagnostics for a quiet handler", async () => {
   const run = createJobRunner({ work: async (_r, ctx) => { ctx.emit("a", "x"); return { outputs: ["a.txt"] }; } });
   const items = await drain(run.run(req("j")));
