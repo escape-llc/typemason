@@ -108,3 +108,6 @@ Scope note: the owner asked for no UI and no packaging work, so M5 (Bun packagin
 
 ### Font metadata (issue #41, done)
 - Optional Font fields `copyright`, `trademark`, `description`, `designer`, `designerUrl`, `manufacturer`, `license`, `licenseUrl` (and the existing `vendorId`) are written to every master's `fontinfo.plist`. Empty strings are schema errors (`minLength: 1`). SPEC sections 1 and 9, LAWS E15, tests `src/core/font-metadata.test.ts`, fixture `fixtures/font-metadata-invalid.yaml`. No `apiVersion` change.
+
+### Z and z miters (issue #49, done)
+- `Z` and `z` (font `straight`): the diagonal's `run` and `foot` are solved from the bar width so its outer top-right and bottom-left corners land exactly on the bars' end corners (the 7's technique, mirrored), and both ends are trimmed flush to the bars with `trim`. The notch at the bar ends is gone in all four masters. Glyph YAML only; no schema, Part or test change.
