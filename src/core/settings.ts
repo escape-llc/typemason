@@ -69,7 +69,7 @@ export function enabledStages(settings: Settings): StageName[] {
 function validUnicodes(u: string): boolean {
   if (!/^[0-9a-f]+(-[0-9a-f]+)?(,[0-9a-f]+(-[0-9a-f]+)?)*$/.test(u)) return false;
   for (const item of u.split(",")) {
-    const [lo = 0, hi] = item.split("-").map((h) => (h.length > 6 ? Infinity : parseInt(h, 16)));
+    const [lo = 0, hi] = item.split("-").map((h) => { const s = h.replace(/^0+(?=.)/, ""); return s.length > 6 ? Infinity : parseInt(s, 16); });
     if (lo > 0x10ffff || (hi !== undefined && (hi > 0x10ffff || lo > hi))) return false;
   }
   return true;
