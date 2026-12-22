@@ -16,12 +16,114 @@ const schema = z.object({
   version: z.literal(1),
   defaultBackend: z.string().min(1),
   backends: z.record(z.string(), backend),
+  stages: z.unknown().optional(), // checked by hand in checkStages, so every problem gets its own path
 }).strict();
 
-export type Settings = z.infer<typeof schema>;
+export type StageName = "hint" | "subset" | "compress";
+/** Pipeline order. */
+export const stageNames: readonly StageName[] = ["hint", "subset", "compress"];
+export interface StageConfig {
+  enabled: boolean;
+  kind: string;
+  command: string[];
+  args?: string[];
+  unicodes?: string;
+  quality?: number;
+}
+export type Stages = { [K in StageName]?: StageConfig };
+export type Settings = Omit<z.infer<typeof schema>, "stages"> & { stages: Stages };
 export type SettingsResult = { settings: Settings; diagnostics: Diagnostic[] };
 
+const stageKinds: Record<StageName, readonly string[]> = {
+  hint: ["ttfautohint", "tilvisan"],
+  subset: ["fonttools", "skera"],
+  compress: ["fonttools", "ttf2woff2"],
+};
+
+/** The measured default command words for each stage and kind. */
+export const defaultStageCommands: {
+  hint: { ttfautohint: string[]; tilvisan: string[] };
+  subset: { fonttools: string[]; skera: string[] };
+  compress: { fonttools: string[]; ttf2woff2: string[] };
+} = {
+  hint: {
+    ttfautohint: ["uvx", "--python", "3.12", "--from", "ttfautohint-py", "python", "-m", "ttfautohint"],
+    tilvisan: ["tilvisan"],
+  },
+  subset: {
+    fonttools: ["uvx", "--python", "3.12", "--from", "fonttools", "fonttools", "subset"],
+    skera: ["skera"],
+  },
+  compress: {
+    fonttools: ["uvx", "--python", "3.12", "--from", "fonttools[woff]", "fonttools", "ttLib.woff2", "compress"],
+    ttf2woff2: ["ttf2woff2"],
+  },
+};
+
+/** The enabled stages, in pipeline order whatever the order in the file. */
+export function enabledStages(settings: Settings): StageName[] {
+  return stageNames.filter((n) => settings.stages[n]?.enabled === true);
+}
+
+/** Lowercase hex code points or ranges, comma separated, no spaces, each at most 10ffff, lo <= hi. */
+function validUnicodes(u: string): boolean {
+  if (!/^[0-9a-f]+(-[0-9a-f]+)?(,[0-9a-f]+(-[0-9a-f]+)?)*$/.test(u)) return false;
+  for (const item of u.split(",")) {
+    const [lo = 0, hi] = item.split("-").map((h) => { const s = h.replace(/^0+(?=.)/, ""); return s.length > 6 ? Infinity : parseInt(s, 16); });
+    if (lo > 0x10ffff || (hi !== undefined && (hi > 0x10ffff || lo > hi))) return false;
+  }
+  return true;
+}
+
+const isObj = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
+
+function checkStages(raw: unknown, err: (p: string, t: string, message: string) => void): void {
+  if (raw === undefined) return;
+  if (!isObj(raw)) { err("stages", show(raw), `stages: expected an object keyed by stage name (${stageNames.join(", ")})`); return; }
+  for (const [name, st] of Object.entries(raw)) {
+    const base = `stages.${name}`;
+    if (!(stageNames as readonly string[]).includes(name)) {
+      err(base, show(st), `unknown key "${name}" at ${base}; expected only these stages: ${stageNames.join(", ")}`);
+      continue;
+    }
+    const stage = name as StageName;
+    if (!isObj(st)) { err(base, show(st), `${base}: expected an object with enabled, kind and command`); continue; }
+    const known = ["enabled", "kind", "command", "args", ...(stage === "subset" ? ["unicodes"] : []), ...(stage === "compress" ? ["quality"] : [])];
+    for (const key of Object.keys(st)) {
+      if (!known.includes(key)) err(`${base}.${key}`, show(st[key]), `unknown key "${key}" at ${base}.${key}; expected only: ${known.join(", ")}`);
+    }
+    if (typeof st["enabled"] !== "boolean")
+      err(`${base}.enabled`, show(st["enabled"]), st["enabled"] === undefined ? `missing required value at ${base}.enabled; expected true or false` : `${base}.enabled: expected true or false`);
+    const kind = st["kind"];
+    const allowed = stageKinds[stage];
+    if (typeof kind !== "string" || !allowed.includes(kind))
+      err(`${base}.kind`, show(kind), kind === undefined ? `missing required value at ${base}.kind; expected one of: ${allowed.join(", ")}` : `${base}.kind: expected one of: ${allowed.join(", ")}`);
+    const cmd = st["command"];
+    if (cmd === undefined) err(`${base}.command`, show(cmd), `missing required value at ${base}.command; expected an array of words, the first being the executable`);
+    else if (!Array.isArray(cmd)) err(`${base}.command`, show(cmd), `${base}.command: expected an array of words`);
+    else if (cmd.length === 0) err(`${base}.command`, show(cmd), `${base}.command must have at least one word (the executable)`);
+    else cmd.forEach((w, i) => { if (typeof w !== "string" || w === "") err(`${base}.command[${i}]`, show(w), `${base}.command[${i}]: expected a non-empty string word`); });
+    const args = st["args"];
+    if (args !== undefined) {
+      if (!Array.isArray(args)) err(`${base}.args`, show(args), `${base}.args: expected an array of strings`);
+      else args.forEach((w, i) => { if (typeof w !== "string") err(`${base}.args[${i}]`, show(w), `${base}.args[${i}]: expected a string`); });
+    }
+    if (stage === "subset") {
+      const u = st["unicodes"];
+      if (u === undefined) err(`${base}.unicodes`, show(u), `missing required value at ${base}.unicodes; expected lowercase hex code points or ranges, e.g. "20-7e,a0-ff"`);
+      else if (typeof u !== "string" || !validUnicodes(u))
+        err(`${base}.unicodes`, show(u), `${base}.unicodes: expected comma-separated lowercase hex code points or lo-hi ranges up to 10ffff, no spaces, e.g. "20-7e,a0-ff,2019"`);
+    }
+    if (stage === "compress" && "quality" in st) {
+      const q = st["quality"];
+      if (kind !== "ttf2woff2") err(`${base}.quality`, show(q), `${base}.quality is only allowed with kind "ttf2woff2"`);
+      else if (typeof q !== "number" || !Number.isInteger(q) || q < 0 || q > 11) err(`${base}.quality`, show(q), `${base}.quality: expected an integer from 0 to 11`);
+    }
+  }
+}
+
 export const defaultSettings: Settings = {
+  stages: {},
   version: 1,
   defaultBackend: "fontc",
   backends: {
@@ -85,6 +187,9 @@ export function parseSettings(text: string, path: string): SettingsResult {
       err("defaultBackend", JSON.stringify(o.defaultBackend), `defaultBackend names no back-end; expected one of: ${names.join(", ")}`);
   }
 
+  checkStages((json as { stages?: unknown } | null)?.stages, err);
+
   if (diagnostics.length > 0) return { settings: fresh(), diagnostics };
-  return { settings: r.data!, diagnostics };
+  const { stages, ...rest } = r.data!;
+  return { settings: { ...rest, stages: (stages ?? {}) as Stages }, diagnostics };
 }

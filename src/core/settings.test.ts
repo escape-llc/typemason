@@ -80,7 +80,7 @@ test("defaultSettings are themselves valid settings", () => {
 test("parseSettings: a valid file gives its values and no diagnostics", () => {
   const r = parse(good());
   assert.deepEqual(r.diagnostics, []);
-  assert.deepEqual(r.settings, good());
+  assert.deepEqual(r.settings, { ...good(), stages: {} });
 });
 
 test("parseSettings: custom backends, args, kind none and the three outputs are accepted as written", () => {
@@ -95,7 +95,7 @@ test("parseSettings: custom backends, args, kind none and the three outputs are 
   };
   const r = parse(v);
   assert.deepEqual(r.diagnostics, []);
-  assert.deepEqual(r.settings, v);
+  assert.deepEqual(r.settings, { ...v, stages: {} });
 });
 
 test("parseSettings: whitespace and key order in the text do not matter", () => {
@@ -317,7 +317,7 @@ test("parseSettings (arbiter): a partial file is an error naming each missing to
 test("parseSettings (arbiter): a leading UTF-8 byte order mark is accepted", () => {
   const r = parseSettings("\uFEFF" + JSON.stringify(good()), FILE);
   assert.deepEqual(r.diagnostics, []);
-  assert.deepEqual(r.settings, good());
+  assert.deepEqual(r.settings, { ...good(), stages: {} });
 });
 
 test("parseSettings (arbiter): an empty-string command word is an error at that item", () => {

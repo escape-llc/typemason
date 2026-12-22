@@ -178,7 +178,7 @@ describe.each(Object.entries(makers))("Workspace conformance: %s", (_name, make)
     const text = JSON.stringify({ version: 1, defaultBackend: "mine", backends: { mine: { kind: "none", command: ["tool"], output: "static" } } });
     const r = await make({ "typemason.settings.json": text }).ws.readSettings();
     expect(r.diagnostics).toEqual([]);
-    expect(r.settings).toEqual({ version: 1, defaultBackend: "mine", backends: { mine: { kind: "none", command: ["tool"], output: "static" } } });
+    expect(r.settings).toEqual({ version: 1, defaultBackend: "mine", backends: { mine: { kind: "none", command: ["tool"], output: "static" } }, stages: {} });
   });
 
   it("reports invalid JSON as diagnostics naming the settings file", async () => {

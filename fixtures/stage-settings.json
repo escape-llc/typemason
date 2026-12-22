@@ -1,0 +1,122 @@
+{
+  "about": "Fixture for #105 slice 1 (stage settings). Expected values come from the issue contract (comments 7968574838 and 7968616185) and SPEC.md section 14, never from running code. Each `stages` object sits under a fixed base settings file (version 1, defaultBackend fontc, one fontc back-end).",
+  "defaultStageCommands": {
+    "hint": {
+      "ttfautohint": ["uvx", "--python", "3.12", "--from", "ttfautohint-py", "python", "-m", "ttfautohint"],
+      "tilvisan": ["tilvisan"]
+    },
+    "subset": {
+      "fonttools": ["uvx", "--python", "3.12", "--from", "fonttools", "fonttools", "subset"],
+      "skera": ["skera"]
+    },
+    "compress": {
+      "fonttools": ["uvx", "--python", "3.12", "--from", "fonttools[woff]", "fonttools", "ttLib.woff2", "compress"],
+      "ttf2woff2": ["ttf2woff2"]
+    }
+  },
+  "valid": [
+    { "name": "hint ttfautohint, enabled", "stages": { "hint": { "enabled": true, "kind": "ttfautohint", "command": ["ttfautohint"] } } },
+    { "name": "hint tilvisan, disabled, with args", "stages": { "hint": { "enabled": false, "kind": "tilvisan", "command": ["tilvisan"], "args": ["-v"] } } },
+    { "name": "hint with empty args", "stages": { "hint": { "enabled": true, "kind": "tilvisan", "command": ["tilvisan"], "args": [] } } },
+    { "name": "subset fonttools", "stages": { "subset": { "enabled": true, "kind": "fonttools", "command": ["fonttools", "subset"], "unicodes": "20-7e,a0-ff,2019" } } },
+    { "name": "subset skera, disabled", "stages": { "subset": { "enabled": false, "kind": "skera", "command": ["skera"], "unicodes": "41" } } },
+    { "name": "compress fonttools without quality", "stages": { "compress": { "enabled": true, "kind": "fonttools", "command": ["fonttools", "ttLib.woff2", "compress"] } } },
+    { "name": "compress ttf2woff2 without quality", "stages": { "compress": { "enabled": true, "kind": "ttf2woff2", "command": ["ttf2woff2"] } } },
+    { "name": "compress ttf2woff2 quality 0", "stages": { "compress": { "enabled": true, "kind": "ttf2woff2", "command": ["ttf2woff2"], "quality": 0 } } },
+    { "name": "compress ttf2woff2 quality 11", "stages": { "compress": { "enabled": false, "kind": "ttf2woff2", "command": ["ttf2woff2"], "quality": 11 } } },
+    { "name": "all three stages", "stages": {
+      "hint": { "enabled": true, "kind": "ttfautohint", "command": ["a"] },
+      "subset": { "enabled": true, "kind": "skera", "command": ["b"], "unicodes": "20-7e" },
+      "compress": { "enabled": true, "kind": "ttf2woff2", "command": ["c"], "quality": 5 } } },
+    { "name": "empty stages object", "stages": {} }
+  ],
+  "unicodes": {
+    "valid": ["20-7e", "20-7e,a0-ff,2019", "0", "41", "0041", "10ffff", "0-10ffff", "20-20", "a0-ff", "1f600-1f64f", "ffff,10000,10ffff", "7e-7e,20", "0000041", "00000000041", "0000000-0000041", "00000010ffff"],
+    "invalid": [
+      "", "U+20", "u+20", "20-7E", "2A", "A0-FF", "20, 7e", " 20", "20 ", "20 -7e", ",20", "20,", "20,,7e", ",", "110000", "20-110000", "fffffff",
+      "7e-20", "10ffff-0", "-20", "20-", "20-30-40", "g", "0x20", "20;7e", "20..7e", "20_7e", "20-7e,", "20-7e,110000", "2019,7e-20", "00110000", "0000000-00110000", "0000041-0000040"
+    ]
+  },
+  "mustFail": [
+    { "name": "stages is not an object", "stages": "x", "path": "stages", "value": "x" },
+    { "name": "stages is an array", "stages": [], "path": "stages", "value": [] },
+    { "name": "stage is not an object", "stages": { "hint": 5 }, "path": "stages.hint", "value": 5 },
+    { "name": "enabled is a string", "stages": { "hint": { "enabled": "yes", "kind": "ttfautohint", "command": ["a"] } }, "path": "stages.hint.enabled", "value": "yes" },
+    { "name": "enabled missing", "stages": { "hint": { "kind": "ttfautohint", "command": ["a"] } }, "path": "stages.hint.enabled" },
+    { "name": "kind missing", "stages": { "hint": { "enabled": true, "command": ["a"] } }, "path": "stages.hint.kind" },
+    { "name": "command missing", "stages": { "hint": { "enabled": true, "kind": "ttfautohint" } }, "path": "stages.hint.command" },
+    { "name": "command missing on a disabled stage", "stages": { "compress": { "enabled": false, "kind": "fonttools" } }, "path": "stages.compress.command" },
+    { "name": "kind missing on a disabled stage", "stages": { "hint": { "enabled": false, "command": ["a"] } }, "path": "stages.hint.kind" },
+    { "name": "unicodes missing on an enabled subset", "stages": { "subset": { "enabled": true, "kind": "skera", "command": ["skera"] } }, "path": "stages.subset.unicodes" },
+    { "name": "unicodes missing on a disabled subset", "stages": { "subset": { "enabled": false, "kind": "fonttools", "command": ["fonttools"] } }, "path": "stages.subset.unicodes" },
+    { "name": "hint kind from another stage", "stages": { "hint": { "enabled": true, "kind": "fonttools", "command": ["a"] } }, "path": "stages.hint.kind", "value": "fonttools", "allowedKinds": ["ttfautohint", "tilvisan"] },
+    { "name": "hint kind unknown", "stages": { "hint": { "enabled": true, "kind": "nope", "command": ["a"] } }, "path": "stages.hint.kind", "value": "nope", "allowedKinds": ["ttfautohint", "tilvisan"] },
+    { "name": "subset kind from another stage", "stages": { "subset": { "enabled": true, "kind": "ttf2woff2", "command": ["a"], "unicodes": "20" } }, "path": "stages.subset.kind", "value": "ttf2woff2", "allowedKinds": ["fonttools", "skera"] },
+    { "name": "compress kind from another stage, disabled", "stages": { "compress": { "enabled": false, "kind": "skera", "command": ["a"] } }, "path": "stages.compress.kind", "value": "skera", "allowedKinds": ["fonttools", "ttf2woff2"] },
+    { "name": "kind is not a string", "stages": { "hint": { "enabled": true, "kind": 3, "command": ["a"] } }, "path": "stages.hint.kind", "value": 3 },
+    { "name": "command is empty", "stages": { "hint": { "enabled": true, "kind": "tilvisan", "command": [] } }, "path": "stages.hint.command", "value": [] },
+    { "name": "command is a string", "stages": { "hint": { "enabled": true, "kind": "tilvisan", "command": "tilvisan" } }, "path": "stages.hint.command", "value": "tilvisan" },
+    { "name": "command has an empty word", "stages": { "hint": { "enabled": true, "kind": "tilvisan", "command": ["a", ""] } }, "path": "stages.hint.command[1]", "value": "" },
+    { "name": "command first word empty", "stages": { "hint": { "enabled": true, "kind": "tilvisan", "command": [""] } }, "path": "stages.hint.command[0]", "value": "" },
+    { "name": "command word is a number", "stages": { "subset": { "enabled": true, "kind": "skera", "command": ["skera", 4], "unicodes": "20" } }, "path": "stages.subset.command[1]", "value": 4 },
+    { "name": "args is a string", "stages": { "hint": { "enabled": true, "kind": "tilvisan", "command": ["a"], "args": "-v" } }, "path": "stages.hint.args", "value": "-v" },
+    { "name": "args word is a number", "stages": { "hint": { "enabled": true, "kind": "tilvisan", "command": ["a"], "args": ["-v", 1] } }, "path": "stages.hint.args[1]", "value": 1 },
+    { "name": "unicodes is a number", "stages": { "subset": { "enabled": true, "kind": "skera", "command": ["skera"], "unicodes": 20 } }, "path": "stages.subset.unicodes", "value": 20 },
+    { "name": "unicodes uppercase", "stages": { "subset": { "enabled": true, "kind": "skera", "command": ["skera"], "unicodes": "20-7E" } }, "path": "stages.subset.unicodes", "value": "20-7E" },
+    { "name": "unicodes with U+ prefix on a disabled stage", "stages": { "subset": { "enabled": false, "kind": "fonttools", "command": ["f"], "unicodes": "U+20" } }, "path": "stages.subset.unicodes", "value": "U+20" },
+    { "name": "unicodes empty", "stages": { "subset": { "enabled": true, "kind": "fonttools", "command": ["f"], "unicodes": "" } }, "path": "stages.subset.unicodes", "value": "" },
+    { "name": "unicodes beyond the codespace", "stages": { "subset": { "enabled": true, "kind": "fonttools", "command": ["f"], "unicodes": "110000" } }, "path": "stages.subset.unicodes", "value": "110000" },
+    { "name": "unicodes reversed range", "stages": { "subset": { "enabled": true, "kind": "fonttools", "command": ["f"], "unicodes": "7e-20" } }, "path": "stages.subset.unicodes", "value": "7e-20" },
+    { "name": "quality with fonttools", "stages": { "compress": { "enabled": true, "kind": "fonttools", "command": ["f"], "quality": 5 } }, "path": "stages.compress.quality", "value": 5 },
+    { "name": "quality with fonttools on a disabled stage", "stages": { "compress": { "enabled": false, "kind": "fonttools", "command": ["f"], "quality": 0 } }, "path": "stages.compress.quality", "value": 0 },
+    { "name": "quality 12", "stages": { "compress": { "enabled": true, "kind": "ttf2woff2", "command": ["c"], "quality": 12 } }, "path": "stages.compress.quality", "value": 12 },
+    { "name": "quality -1", "stages": { "compress": { "enabled": true, "kind": "ttf2woff2", "command": ["c"], "quality": -1 } }, "path": "stages.compress.quality", "value": -1 },
+    { "name": "quality 1.5", "stages": { "compress": { "enabled": true, "kind": "ttf2woff2", "command": ["c"], "quality": 1.5 } }, "path": "stages.compress.quality", "value": 1.5 },
+    { "name": "quality as a string", "stages": { "compress": { "enabled": true, "kind": "ttf2woff2", "command": ["c"], "quality": "5" } }, "path": "stages.compress.quality", "value": "5" }
+  ],
+  "unknownKeys": [
+    { "name": "unknown stage name", "stages": { "audit": { "enabled": true, "kind": "x", "command": ["a"] } }, "key": "audit", "under": "stages" },
+    { "name": "unicodes on hint", "stages": { "hint": { "enabled": true, "kind": "tilvisan", "command": ["a"], "unicodes": "20" } }, "key": "unicodes", "under": "stages.hint" },
+    { "name": "unicodes on compress", "stages": { "compress": { "enabled": true, "kind": "ttf2woff2", "command": ["a"], "unicodes": "20" } }, "key": "unicodes", "under": "stages.compress" },
+    { "name": "quality on hint", "stages": { "hint": { "enabled": true, "kind": "tilvisan", "command": ["a"], "quality": 3 } }, "key": "quality", "under": "stages.hint" },
+    { "name": "quality on subset", "stages": { "subset": { "enabled": true, "kind": "skera", "command": ["a"], "unicodes": "20", "quality": 3 } }, "key": "quality", "under": "stages.subset" },
+    { "name": "unknown key on a disabled stage", "stages": { "hint": { "enabled": false, "kind": "tilvisan", "command": ["a"], "colour": "red" } }, "key": "colour", "under": "stages.hint" },
+    { "name": "output key (belongs to back-ends)", "stages": { "compress": { "enabled": true, "kind": "fonttools", "command": ["a"], "output": "static" } }, "key": "output", "under": "stages.compress" }
+  ],
+  "argv": [
+    { "name": "ttfautohint", "stage": "hint", "config": { "enabled": true, "kind": "ttfautohint", "command": ["ttfautohint"] }, "input": "b/in.ttf", "output": "b/out.ttf",
+      "expected": ["ttfautohint", "b/in.ttf", "b/out.ttf"] },
+    { "name": "ttfautohint, default command words and args", "stage": "hint", "config": { "enabled": true, "kind": "ttfautohint", "command": ["uvx", "--python", "3.12", "--from", "ttfautohint-py", "python", "-m", "ttfautohint"], "args": ["--no-info", "-v"] }, "input": "b/in.ttf", "output": "b/out.ttf",
+      "expected": ["uvx", "--python", "3.12", "--from", "ttfautohint-py", "python", "-m", "ttfautohint", "--no-info", "-v", "b/in.ttf", "b/out.ttf"] },
+    { "name": "tilvisan", "stage": "hint", "config": { "enabled": true, "kind": "tilvisan", "command": ["tilvisan"] }, "input": "b/in.ttf", "output": "b/out.ttf",
+      "expected": ["tilvisan", "b/in.ttf", "b/out.ttf"] },
+    { "name": "tilvisan with args", "stage": "hint", "config": { "enabled": true, "kind": "tilvisan", "command": ["tilvisan"], "args": ["-q"] }, "input": "b/in.ttf", "output": "b/out.ttf",
+      "expected": ["tilvisan", "-q", "b/in.ttf", "b/out.ttf"] },
+    { "name": "tilvisan with empty args", "stage": "hint", "config": { "enabled": true, "kind": "tilvisan", "command": ["tilvisan"], "args": [] }, "input": "b/in.ttf", "output": "b/out.ttf",
+      "expected": ["tilvisan", "b/in.ttf", "b/out.ttf"] },
+    { "name": "subset fonttools", "stage": "subset", "config": { "enabled": true, "kind": "fonttools", "command": ["uvx", "--python", "3.12", "--from", "fonttools", "fonttools", "subset"], "unicodes": "20-7e,a0-ff,2019" }, "input": "b/in.ttf", "output": "b/out.ttf",
+      "expected": ["uvx", "--python", "3.12", "--from", "fonttools", "fonttools", "subset", "b/in.ttf", "--unicodes=20-7e,a0-ff,2019", "--output-file=b/out.ttf"] },
+    { "name": "subset fonttools with args", "stage": "subset", "config": { "enabled": true, "kind": "fonttools", "command": ["fonttools", "subset"], "args": ["--layout-features=*"], "unicodes": "41" }, "input": "in.ttf", "output": "out.ttf",
+      "expected": ["fonttools", "subset", "--layout-features=*", "in.ttf", "--unicodes=41", "--output-file=out.ttf"] },
+    { "name": "subset skera", "stage": "subset", "config": { "enabled": true, "kind": "skera", "command": ["skera"], "unicodes": "20-7e,a0-ff,2019" }, "input": "b/in.ttf", "output": "b/out.ttf",
+      "expected": ["skera", "-p", "b/in.ttf", "-u", "20-7e,a0-ff,2019", "-o", "b/out.ttf"] },
+    { "name": "subset skera with args", "stage": "subset", "config": { "enabled": true, "kind": "skera", "command": ["skera"], "args": ["--verbose"], "unicodes": "0-10ffff" }, "input": "in.ttf", "output": "out.ttf",
+      "expected": ["skera", "--verbose", "-p", "in.ttf", "-u", "0-10ffff", "-o", "out.ttf"] },
+    { "name": "compress fonttools", "stage": "compress", "config": { "enabled": true, "kind": "fonttools", "command": ["uvx", "--python", "3.12", "--from", "fonttools[woff]", "fonttools", "ttLib.woff2", "compress"] }, "input": "b/in.ttf", "output": "b/out.woff2",
+      "expected": ["uvx", "--python", "3.12", "--from", "fonttools[woff]", "fonttools", "ttLib.woff2", "compress", "-o", "b/out.woff2", "b/in.ttf"] },
+    { "name": "compress fonttools with args", "stage": "compress", "config": { "enabled": true, "kind": "fonttools", "command": ["fonttools", "ttLib.woff2", "compress"], "args": ["--x"] }, "input": "in.ttf", "output": "out.woff2",
+      "expected": ["fonttools", "ttLib.woff2", "compress", "--x", "-o", "out.woff2", "in.ttf"] },
+    { "name": "compress ttf2woff2 without quality", "stage": "compress", "config": { "enabled": true, "kind": "ttf2woff2", "command": ["ttf2woff2"] }, "input": "b/in.ttf", "output": "b/out.woff2",
+      "expected": ["ttf2woff2", "b/in.ttf", "-o", "b/out.woff2"] },
+    { "name": "compress ttf2woff2 with quality 5", "stage": "compress", "config": { "enabled": true, "kind": "ttf2woff2", "command": ["ttf2woff2"], "quality": 5 }, "input": "b/in.ttf", "output": "b/out.woff2",
+      "expected": ["ttf2woff2", "b/in.ttf", "-o", "b/out.woff2", "-q", "5"] },
+    { "name": "compress ttf2woff2 with quality 0 (zero is set)", "stage": "compress", "config": { "enabled": true, "kind": "ttf2woff2", "command": ["ttf2woff2"], "quality": 0 }, "input": "b/in.ttf", "output": "b/out.woff2",
+      "expected": ["ttf2woff2", "b/in.ttf", "-o", "b/out.woff2", "-q", "0"] },
+    { "name": "compress ttf2woff2 with quality 11 and args", "stage": "compress", "config": { "enabled": true, "kind": "ttf2woff2", "command": ["ttf2woff2"], "args": ["-v"], "quality": 11 }, "input": "b/in.ttf", "output": "b/out.woff2",
+      "expected": ["ttf2woff2", "-v", "b/in.ttf", "-o", "b/out.woff2", "-q", "11"] },
+    { "name": "paths with spaces stay single words", "stage": "subset", "config": { "enabled": true, "kind": "fonttools", "command": ["fonttools", "subset"], "unicodes": "20-7e" }, "input": "my build/in file.ttf", "output": "my build/out file.ttf",
+      "expected": ["fonttools", "subset", "my build/in file.ttf", "--unicodes=20-7e", "--output-file=my build/out file.ttf"] },
+    { "name": "a disabled stage still builds (enabled is not looked at)", "stage": "hint", "config": { "enabled": false, "kind": "tilvisan", "command": ["tilvisan"] }, "input": "a", "output": "b",
+      "expected": ["tilvisan", "a", "b"] }
+  ]
+}
