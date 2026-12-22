@@ -124,6 +124,7 @@ describe.each(Object.entries(makers))("Workspace conformance: %s", (_name, make)
       "foundry/parts/upper.YAML": "no",
       "foundry/parts/ok.yaml.bak": "no",
       "foundry/parts/sub/deep.yaml": "no",
+      "foundry/parts/dir.yaml/inner.yaml": "no", // a FOLDER whose name ends in .yaml is not a document (arbiter addition, #91)
       "foundry/other/x.yaml": "no",
       "foundry/top.yaml": "no",
       "parts/outside.yaml": "no",

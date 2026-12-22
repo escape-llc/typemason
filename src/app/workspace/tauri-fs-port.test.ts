@@ -56,7 +56,9 @@ describe("tauriFsPort joins a relative path under the root", () => {
       install();
       await op(tauriFsPort(ROOT), "foundry/parts/stem.yaml").catch(() => undefined); // the mock's reply shape is unknown; only the request matters
       expect(calls.length).toBeGreaterThan(0);
-      expect(calls.some((c) => slashes(c.payload).includes(`${ROOT}/foundry/parts/stem.yaml`))).toBe(true);
+      // The plugin sends a write path in an IPC header, which mockIPC cannot see (arbiter ruling, #91): for a write, a write call is all that is observable here.
+      if (opName === "writeFile") expect(calls.some((c) => c.cmd.includes("write_file"))).toBe(true);
+      else expect(calls.some((c) => slashes(c.payload).includes(`${ROOT}/foundry/parts/stem.yaml`))).toBe(true);
     });
   }
 });
