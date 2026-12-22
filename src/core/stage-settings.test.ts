@@ -120,7 +120,7 @@ test("parseSettings: values are kept as written (command, args, unicodes, qualit
 });
 
 test("parseSettings: stages does not disturb the back-ends", () => {
-  const r = parse(withStages(fx.valid[0].stages));
+  const r = parse(withStages(fx.valid[0]!.stages));
   assert.deepEqual(r.settings.backends, base().backends);
   assert.equal(r.settings.defaultBackend, "fontc");
   assert.equal(r.settings.version, 1);
@@ -201,7 +201,7 @@ test("unicodes: invalid strings are errors at stages.subset.unicodes carrying th
     const r = parse(subsetWith(u));
     const at = errors(r).filter((d) => d.path === "stages.subset.unicodes");
     assert.ok(at.length >= 1, `rejected: ${JSON.stringify(u)}`);
-    assert.equal(at[0].text, JSON.stringify(u));
+    assert.equal(at[0]!.text, JSON.stringify(u));
     assert.deepEqual(r.settings, defaultSettings);
   }
 });

@@ -32,7 +32,7 @@ test("NodeWorkspace.readSettings: reads a real file at the workspace root", asyn
     put(root, FILE, JSON.stringify(valid, null, 2));
     const r = await new NodeWorkspace(root).readSettings();
     assert.deepEqual(r.diagnostics, []);
-    assert.deepEqual(r.settings, valid);
+    assert.deepEqual(r.settings, { ...valid, stages: {} });
   } finally { cleanup(root); }
 });
 
@@ -88,7 +88,7 @@ test("NodeWorkspace.readSettings: honours a settingsFile override in a subfolder
     const ws = new NodeWorkspace(root, makeLayout({ settingsFile: "cfg/tm.json" }));
     const r = await ws.readSettings();
     assert.deepEqual(r.diagnostics, []);
-    assert.deepEqual(r.settings, valid);
+    assert.deepEqual(r.settings, { ...valid, stages: {} });
   } finally { cleanup(root); }
 });
 
