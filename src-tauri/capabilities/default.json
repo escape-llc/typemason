@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Minimum a window needs: core defaults only. No filesystem, shell or network access yet.",
+  "description": "Core defaults plus filesystem read/write. No static scope: the app adds the opened workspace folder at runtime (open_workspace).",
   "windows": ["main"],
-  "permissions": ["core:default"]
+  "permissions": ["core:default", "fs:allow-exists", "fs:allow-read-dir", "fs:allow-read-text-file", "fs:allow-write-file", "fs:allow-mkdir"]
 }
