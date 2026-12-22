@@ -31,5 +31,5 @@ export function resolveGlyph(bound: Bound, glyph: string, master: string):
   const r = resolve(b, m.merged);
   return { merged: m.merged, values: r.values, diagnostics: [...m.diagnostics, ...r.diagnostics] };
 }
-export { parseSettings, defaultSettings, type Settings, type SettingsResult } from "./settings.ts";
+export { parseSettings, defaultSettings, stageNames, enabledStages, defaultStageCommands, type Settings, type SettingsResult, type StageName, type StageConfig, type Stages } from "./settings.ts";
 export { createJobRunner, type JobRequest, type JobEvent, type JobResult, type JobHandler, type JobContext, type JobRunner } from "./jobs.ts";
