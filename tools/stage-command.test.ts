@@ -95,7 +95,7 @@ test("stageCommand: a kind that does not belong to the stage throws, naming the 
     ["compress", "skera", ["fonttools", "ttf2woff2"]],
     ["compress", "nope", ["fonttools", "ttf2woff2"]],
   ];
-  for (const [stage, kind, allowed] of cases) {
+  for (const [stage, kind] of cases) {
     let msg = "";
     try { call(stage, { enabled: true, kind, command: ["x"], unicodes: "20" }, "i", "o"); } catch (e) { msg = (e as Error).message; }
     assert.ok(msg.length > 0, `${stage}/${kind} throws`);
