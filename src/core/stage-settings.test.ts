@@ -147,7 +147,7 @@ for (const c of fx.mustFail) {
 for (const c of fx.unknownKeys) {
   test(`parseSettings: unknown key is an error naming it: ${c.name}`, () => {
     const r = parse(withStages(c.stages));
-    const named = errors(r).filter((d) => (d.path === `${c.under}.${c.key}` || d.path === c.under) && `${d.path} ${d.text} ${d.message}`.includes(c.key));
+    const named = errors(r).filter((d) => d.path === `${c.under}.${c.key}`);
     assert.ok(named.length >= 1, `expected an error under ${c.under} naming ${c.key}; got ${JSON.stringify(r.diagnostics.map((d) => [d.path, d.message]))}`);
     assert.deepEqual(r.settings, defaultSettings);
   });
@@ -172,7 +172,7 @@ test("parseSettings: all problems are reported together, across stages and keys"
   for (const p of ["stages.hint.enabled", "stages.hint.kind", "stages.hint.command[0]", "stages.subset.unicodes", "stages.compress.quality"]) {
     assert.ok(paths.includes(p), `${p} reported; got ${JSON.stringify(paths)}`);
   }
-  assert.ok(errors(r).some((d) => d.path.startsWith("stages.subset") && `${d.path} ${d.message}`.includes("quality")), "unknown quality on subset reported");
+  assert.ok(errors(r).some((d) => d.path === "stages.subset.quality"),"unknown quality on subset reported");
   assert.deepEqual(r.settings, defaultSettings);
 });
 
