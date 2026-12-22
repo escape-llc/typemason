@@ -33,6 +33,8 @@ class FakePort implements FsPort {
     return [...seen.values()];
   }
   async readText(path: string): Promise<string | undefined> {
+    // like the real plugin, reading a FOLDER is an error, not an absent file (arbiter edit, #91)
+    if ([...this.store.keys()].some((k) => k.startsWith(`${path}/`))) throw new Error(`${path} is a directory`);
     const b = this.store.get(path);
     return b === undefined ? undefined : new TextDecoder().decode(b);
   }
