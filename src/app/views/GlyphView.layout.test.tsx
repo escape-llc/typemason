@@ -42,7 +42,8 @@ function show(o: { ins?: Ins; locked?: Record<string, string>; editKnot?: Edit }
   );
 }
 const SECTIONS = ["Layers", "Parts", "Details", "Diagnostics"] as const;
-const header = (n: string) => screen.getByRole("button", { name: n });
+// The vendored Accordion trigger renders a text chevron inside the button, so the accessible name is "Layers ▼": match the name at the start.
+const header = (n: string) => screen.getByRole("button", { name: new RegExp("^" + n + "\\b") });
 const panel = (n: string) => document.getElementById(header(n).getAttribute("aria-controls")!)!;
 const area = () => screen.getByTestId("drawing-area");
 const svg = () => screen.getByRole("img", { name: "C regular" });
@@ -145,7 +146,7 @@ describe("4. collapsing removes only that section's content", () => {
     await waitFor(() => expect(screen.queryByTestId("parts-list")).toBeNull());
     drawingIntact();
     expect(screen.getByTestId("details")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Layers" }).getAttribute("aria-expanded")).toBe("true");
+    expect(header("Layers").getAttribute("aria-expanded")).toBe("true");
   });
 
   it("collapsing Layers removes the switches and legend; drawing and parts remain", async () => {
