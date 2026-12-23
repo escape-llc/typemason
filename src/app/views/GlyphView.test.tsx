@@ -125,11 +125,10 @@ describe("GlyphView", () => {
     expect(t).toMatch(/advance 640/);
     expect(t).toMatch(/lsb 50/);
     expect(t).toMatch(/rsb 30/);
-    expect(t).toMatch(/s1/);
-    expect(t).toMatch(/bar/);
-    expect(t).toMatch(/12 points/);
-    expect(t).toMatch(/sh1/);
-    expect(t).toMatch(/6 points/);
+    // The per-instance text lines became the Parts list (refactor contract on #96): rows hold id, part and points.
+    const row = (id: string) => screen.getByTestId(`part-row-${id}`).textContent ?? "";
+    expect(row("s1")).toMatch(/s1/); expect(row("s1")).toMatch(/bar/); expect(row("s1")).toMatch(/12 points/);
+    expect(row("sh1")).toMatch(/sh1/); expect(row("sh1")).toMatch(/dot/); expect(row("sh1")).toMatch(/6 points/);
   });
 
   it("says No problems when there are no diagnostics", () => {
@@ -139,7 +138,7 @@ describe("GlyphView", () => {
 
   it("lists diagnostic messages when the diagnostics layer is on, and hides them when off", () => {
     show({ ins: make([diag("first thing"), diag("second thing")]) });
-    const list = screen.getByRole("list");
+    const list = screen.getByTestId("diagnostics");
     expect(within(list).getAllByRole("listitem").map((li) => li.textContent)).toEqual([expect.stringContaining("first thing"), expect.stringContaining("second thing")]);
     expect(screen.queryByText(/No problems/)).toBeNull();
     fireEvent.click(sw("Diagnostics"));
