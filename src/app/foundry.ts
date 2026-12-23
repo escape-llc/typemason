@@ -53,3 +53,10 @@ export function summarize(files: SourceFile[]): Summary {
   return { counts, diagnostics: all.map(format), errors: all.filter((d) => d.severity === "error").length };
 }
 
+
+/** The source file that defines a Glyph (by `metadata.name`), or undefined. */
+export function glyphSource(files: SourceFile[], glyph: string): SourceFile | undefined {
+  return files.find((f) => {
+    try { const d = parse(f.text); return d?.kind === "Glyph" && d?.metadata?.name === glyph; } catch { return false; }
+  });
+}

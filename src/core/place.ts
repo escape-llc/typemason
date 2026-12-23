@@ -100,7 +100,7 @@ export function place(bound: Bound, glyph: string, master: string): { skeleton?:
  * place, keeping what it can: the Skeleton of the instances that were placed (even when others failed) and the
  * per-instance facts (`info`). Same evaluation as `place`; `place` is this with the partial result dropped on error.
  */
-export function placeDetailed(bound: Bound, glyph: string, master: string): { skeleton?: Skeleton; info: PlacedInfo[]; diagnostics: Diagnostic[] } {
+export function placeDetailed(bound: Bound, glyph: string, master: string): { skeleton?: Skeleton; info: PlacedInfo[]; diagnostics: Diagnostic[]; scope?: Record<string, number> } {
   const info: PlacedInfo[] = [];
   const b = assertBound(bound);
   const find = findIn(b);
@@ -172,7 +172,11 @@ export function placeDetailed(bound: Bound, glyph: string, master: string): { sk
     for (const [n, p] of ps) o[n] = { at: p.at, ...(p.dir !== undefined ? { dir: p.dir } : {}), ...(p.width !== undefined ? { width: p.width } : {}) };
     portsOut[id] = o;
   }
-  return { skeleton: { glyph: merged.glyph, master: merged.master, items, ports: portsOut, failed: [...failed] }, info, diagnostics };
+  // The glyph scope as plain numbers (tokens, then params, which win): what an editor needs to turn a drop into a ratio.
+  const scope: Record<string, number> = {};
+  for (const [k, v] of Object.entries(values.tokens)) scope[k] = v.v;
+  for (const [k, v] of Object.entries(values.params)) scope[k] = v.v;
+  return { skeleton: { glyph: merged.glyph, master: merged.master, items, ports: portsOut, failed: [...failed] }, info, diagnostics, scope };
 }
 
 /** Evaluate one instance's Part with the arguments given by the glyph. Part coordinates, no flip yet. */

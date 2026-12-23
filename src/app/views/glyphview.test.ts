@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LAYERS, centreLinePath, contourPath, glyphBox, layersKey, parseLayers } from "./glyphview.ts";
+import { LAYERS, centreLinePath, contourPath, glyphBox, glyphColors, layersKey, parseLayers, wheelHues } from "./glyphview.ts";
 
 // Expected answers: the slice A contract on issue #96 and hand arithmetic. Inputs are small literal objects.
 type Any = Parameters<typeof contourPath>[0];
@@ -119,4 +119,56 @@ describe("layersKey", () => {
     expect(layersKey("C:/work/foundry")).toBe("typemason.layers:C:/work/foundry");
     expect(layersKey("")).toBe("typemason.layers:");
   });
+});
+
+// Colour wheel (amendment on #96). Exports: wheelHues(n): number[]; glyphColors(partCount) ->
+// { guides: { baseline, left, advance, right }, handles, parts: { fill, stroke }[] }, every colour a string
+// "hsl(H, S%, L%)" (H a number, integer or decimal, in [0,360)); a part's fill has the same H as its stroke and a higher L.
+const hue = (c: string): number => {
+  const m = /^hsl\(\s*(-?[\d.]+)\s*,\s*[\d.]+%\s*,\s*[\d.]+%\s*\)$/.exec(c);
+  if (!m) throw new Error("not an hsl() string: " + c);
+  return Number(m[1]);
+};
+const lightness = (c: string): number => Number(/,\s*([\d.]+)%\s*\)$/.exec(c)![1]);
+
+describe("wheelHues", () => {
+  it("is i * 360 / n: n=4 gives 0, 90, 180, 270", () => expect(wheelHues(4)).toEqual([0, 90, 180, 270]));
+  it("n=8 gives steps of 45", () => expect(wheelHues(8)).toEqual([0, 45, 90, 135, 180, 225, 270, 315]));
+  it("n=1 gives [0]; n=6 has first hue 0 and last 300", () => {
+    expect(wheelHues(1)).toEqual([0]);
+    const h = wheelHues(6);
+    expect(h).toHaveLength(6);
+    expect(h[0]).toBe(0);
+    expect(h[5]).toBe(300);
+  });
+});
+
+describe("glyphColors", () => {
+  it("hands out slots in order: guides 0..3, handles 4, part k is 5 + k, all from wheelHues(5 + P)", () => {
+    const P = 3, w = wheelHues(5 + P), c = glyphColors(P); // 8 slots, 45 degrees apart
+    expect([c.guides.baseline, c.guides.left, c.guides.advance, c.guides.right].map(hue)).toEqual([w[0], w[1], w[2], w[3]]);
+    expect(hue(c.handles)).toBe(w[4]);
+    expect(c.parts.map((p) => hue(p.stroke))).toEqual([w[5], w[6], w[7]]);
+    expect(c.parts).toHaveLength(3);
+  });
+
+  it("the fill is a lighter tint of the same hue as the stroke", () => {
+    for (const p of glyphColors(4).parts) {
+      expect(hue(p.fill)).toBe(hue(p.stroke));
+      expect(lightness(p.fill)).toBeGreaterThan(lightness(p.stroke));
+    }
+  });
+
+  it("no two slots share a hue, and the colour strings are all distinct, for P = 1, 3, 8, 20", () => {
+    for (const P of [1, 3, 8, 20]) {
+      const c = glyphColors(P);
+      const strokes = [c.guides.baseline, c.guides.left, c.guides.advance, c.guides.right, c.handles, ...c.parts.map((p) => p.stroke)];
+      expect(strokes).toHaveLength(5 + P);
+      expect(new Set(strokes.map(hue)).size, "P=" + P).toBe(5 + P);
+      expect(new Set(strokes).size).toBe(5 + P);
+      expect(c.parts).toHaveLength(P);
+    }
+  });
+
+  it("is deterministic", () => expect(glyphColors(6)).toEqual(glyphColors(6)));
 });

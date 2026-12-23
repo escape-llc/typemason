@@ -5,6 +5,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { exists, mkdir, readTextFile, writeFile } from "@tauri-apps/plugin-fs";
 import { foundryFiles } from "../foundry.ts";
 import type { Launcher } from "../App.tsx";
+import { defaultLayout } from "../../core/workspace.ts";
 import { openFolder, seedFiles, seedWorkspace, startup, type LaunchDeps } from "./launch.ts";
 import { TauriWorkspace, openWorkspace, tauriFsPort } from "./tauri-workspace.ts";
 
@@ -44,6 +45,7 @@ export function tauriLauncher(): Launcher & { workspacePath(): string } {
 
   return {
     workspacePath: () => current,
+    writeSource: (path, text) => tauriFsPort(current).writeFile(`${defaultLayout.foundryDir}/${path}`, enc.encode(text)),
     start: () => startup(deps),
     async openFolder() {
       const picked = await open({ directory: true, multiple: false });

@@ -41,6 +41,8 @@ export interface Inspected {
   lsb: number;
   rsb: number;
   anchors: Record<string, Point>;
+  /** The glyph scope (tokens and params) as numbers for this master. Empty when the glyph could not be placed. */
+  scope: Record<string, number>;
 }
 
 const EMPTY: Box = { minX: 0, minY: 0, maxX: 0, maxY: 0 };
@@ -99,7 +101,7 @@ export function inspectGlyph(bound: Bound, glyph: string, master: string): Inspe
   const b = assertBound(bound);
   const pl = placeDetailed(b, glyph, master);
   const diagnostics: Diagnostic[] = [...pl.diagnostics];
-  const none: Inspected = { instances: [], trims: [], attaches: [], diagnostics, bbox: { ...EMPTY }, advance: 0, lsb: 0, rsb: 0, anchors: {} };
+  const none: Inspected = { instances: [], trims: [], attaches: [], diagnostics, bbox: { ...EMPTY }, advance: 0, lsb: 0, rsb: 0, anchors: {}, scope: {} };
   if (!pl.skeleton) return none;
   const ex = expandDetailed(pl.skeleton);
   diagnostics.push(...ex.diagnostics);
@@ -124,7 +126,7 @@ export function inspectGlyph(bound: Bound, glyph: string, master: string): Inspe
     for (const a of info.attaches) attaches.push({ instance: info.id, ...a });
   }
   const bbox = union(instances.filter((i) => i.outline.length > 0).map((i) => i.bbox));
-  const result: Inspected = { instances, trims: ex.trims, attaches, diagnostics, bbox, advance: 0, lsb: 0, rsb: 0, anchors: {} };
+  const result: Inspected = { instances, trims: ex.trims, attaches, diagnostics, bbox, advance: 0, lsb: 0, rsb: 0, anchors: {}, scope: pl.scope ?? {} };
 
   if (diagnostics.some((d) => d.severity === "error")) return result;
   const outline: Outline = { glyph: pl.skeleton.glyph, master: pl.skeleton.master, contours: ex.contours };
