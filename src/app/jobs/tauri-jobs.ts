@@ -1,5 +1,6 @@
 // The real process port for jobs (issue #93 slice B): starts `node --import tsx tools/job-cli.ts <workspace>` from the repo root.
 // Thin on purpose; the protocol lives in `client.ts`, which is tested. Dev only until the back-end is packaged (issue #114).
+import { readTextFile } from "@tauri-apps/plugin-fs";
 import { Command } from "@tauri-apps/plugin-shell";
 import type { JobProcessPort } from "./client.ts";
 
@@ -19,3 +20,5 @@ export function tauriJobPort(workspace: () => string): JobProcessPort {
     },
   };
 }
+/** Reads one job output (a workspace-relative path) as text. The workspace folder is already in the fs scope. */
+export const readWorkspaceText = (workspace: string, path: string): Promise<string> => readTextFile(workspace + "/" + path);
