@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "Core defaults plus filesystem read/write. No static scope: the app adds the opened workspace folder at runtime (open_workspace).",
   "windows": ["main"],
-  "permissions": ["core:default", "fs:allow-exists", "fs:allow-read-dir", "fs:allow-read-text-file", "fs:allow-write-file", "fs:allow-mkdir"]
+  "permissions": ["core:default", "fs:allow-exists", "fs:allow-read-dir", "fs:allow-read-text-file", "fs:allow-write-file", "fs:allow-mkdir", "dialog:allow-open"]
 }
