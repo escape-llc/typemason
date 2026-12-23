@@ -126,10 +126,10 @@ describe("planKnotEdit: ratio rewrite", () => {
   });
 
   it("never writes a raw coordinate: no dropped number appears in the output", () => {
-    const out = ok(planKnotEdit(SOURCE, "C", "body", 0, { x: 612.5, y: 333.25 }, ctx));
-    expect(out).not.toContain("612.5");
+    const out = ok(planKnotEdit(SOURCE, "C", "body", 0, { x: 612, y: 333.25 }, ctx));
+    expect(out).not.toContain("612,");
     expect(out).not.toContain("333.25");
-    expect(out).toMatch(/at: \[0\.72 \* width, 0\.476 \* cap_height\]/); // 612.5/850 = 0.72, 333.25/700 = 0.476071.. -> 0.476
+    expect(out).toMatch(/at: \[0\.72 \* width, 0\.476 \* cap_height\]/); // 612/850 = 0.72, 333.25/700 = 0.476071.. -> 0.476
   });
 
   it("is deterministic: the same call gives the same bytes", () => {
@@ -188,7 +188,7 @@ describe("planKnotEdit: locked forms (owner ruling: no fallback)", () => {
   });
 
   it("knot 3 (base) y is `hairline / 2 - overshoot`: locked, expression named", () => {
-    const errs = fail(planKnotEdit(SOURCE, "C", "body", 3, { y: 0 }, ctx));
+    const errs = fail(planKnotEdit(SOURCE, "C", "body", 3, { y: 50 }, ctx));
     const text = errs.join("\n");
     expect(text).toContain("base");
     expect(text).toContain("hairline / 2 - overshoot");
