@@ -343,3 +343,24 @@ describe("Job outputs in the app", () => {
     expect(pv.querySelector("img")!.getAttribute("alt")).toBe("build/p.svg");
   });
 });
+
+// Open glyph (issue #96 slice A): the Unicode detail opens the layered glyph view; Back returns to Unicode.
+describe("Open glyph", () => {
+  const openUnicode = () => { render(<App />); navTo(/Unicode/); };
+
+  it("a built codepoint shows Open glyph; clicking opens the glyph view; Back returns to Unicode", () => {
+    openUnicode();
+    fireEvent.click(screen.getByRole("button", { name: "C U+0043 built" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open glyph" }));
+    expect(screen.getByRole("heading", { name: "Glyph C (arcs)" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(screen.getByRole("heading", { name: "Unicode (arcs)" })).toBeTruthy();
+  });
+
+  it("has no Open glyph button before anything is picked or for a missing codepoint", () => {
+    openUnicode();
+    expect(screen.queryByRole("button", { name: "Open glyph" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "A U+0041 missing" }));
+    expect(screen.queryByRole("button", { name: "Open glyph" })).toBeNull();
+  });
+});

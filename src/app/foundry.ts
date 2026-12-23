@@ -1,6 +1,6 @@
 // Loads the bundled sample foundry through the pure core. Strings in, data out; no file access beyond Vite's build-time glob.
 import { parse } from "yaml";
-import { bindAll, format, listCodepoints, load, type CodepointEntry, type Diagnostic, type SourceFile } from "@core/index.ts";
+import { bindAll, format, inspectFont, inspectGlyph, listCodepoints, load, type Bound, type CodepointEntry, type Diagnostic, type Inspected, type SourceFile } from "@core/index.ts";
 import schemaText from "../../schema/typemason.v1alpha1.schema.yaml?raw";
 
 const raw = import.meta.glob("../../foundry/**/*.yaml", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
@@ -14,7 +14,13 @@ export function foundryFiles(): SourceFile[] {
 
 export interface Summary { counts: Record<string, number>; diagnostics: string[]; errors: number }
 
-export interface Loaded { counts: Record<string, number>; diagnostics: Diagnostic[]; fonts: string[]; codepoints: Record<string, CodepointEntry[]> }
+export interface Loaded {
+  counts: Record<string, number>; diagnostics: Diagnostic[]; fonts: string[]; codepoints: Record<string, CodepointEntry[]>;
+  /** Each Font's master names, in the Font's order. */
+  masters: Record<string, string[]>;
+  /** The numbers an editor draws for one glyph in one master; null for an unknown Font. */
+  inspect(font: string, glyph: string, master: string): Inspected | null;
+}
 
 /** Like `summarize`, but keeps the raw (de-duplicated) diagnostics for the Diagnostics view. */
 export function loadFoundry(files: SourceFile[]): Loaded {
@@ -26,8 +32,15 @@ export function loadFoundry(files: SourceFile[]): Loaded {
   for (const d of loaded.project.docs) counts[d.kind] = (counts[d.kind] ?? 0) + 1;
   const fonts = bound.results.map((r) => r.font).sort();
   const codepoints: Record<string, CodepointEntry[]> = {};
-  for (const f of fonts) { const b = bound.results.find((r) => r.font === f)?.bound; codepoints[f] = b ? listCodepoints(b, f) : []; }
-  return { counts, diagnostics, fonts, codepoints };
+  const bounds: Record<string, Bound> = {};
+  const masters: Record<string, string[]> = {};
+  for (const f of fonts) {
+    const b = bound.results.find((r) => r.font === f)?.bound;
+    codepoints[f] = b ? listCodepoints(b, f) : [];
+    if (b) { bounds[f] = b; masters[f] = inspectFont(b, f).glyphs[0]?.masters.map((m) => m.master) ?? []; } else masters[f] = [];
+  }
+  const inspect = (font: string, glyph: string, master: string): Inspected | null => (bounds[font] ? inspectGlyph(bounds[font], glyph, master) : null);
+  return { counts, diagnostics, fonts, codepoints, masters, inspect };
 }
 
 export function summarize(files: SourceFile[]): Summary {

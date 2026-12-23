@@ -7,6 +7,7 @@ import { OverviewView } from "./views/OverviewView.tsx";
 import { DiagnosticsView } from "./views/DiagnosticsView.tsx";
 import { UnicodeView } from "./views/UnicodeView.tsx";
 import { JobsView } from "./views/JobsView.tsx";
+import { GlyphView } from "./views/GlyphView.tsx";
 import type { JobClient } from "./jobs/client.ts";
 import type { LaunchResult } from "./workspace/launch.ts";
 
@@ -19,6 +20,7 @@ export function App({ launcher, jobs, readOutput }: { launcher?: Launcher; jobs?
   // Without a launcher the bundled foundry shows at once (browser and tests). With one, the workspace arrives asynchronously.
   const [ws, setWs] = useState<LaunchResult | null>(() => (launcher ? null : { path: "", files: foundryFiles() }));
   const [error, setError] = useState<string | null>(null);
+  const [open, setOpen] = useState<{ font: string; glyph: string } | null>(null);
 
   useEffect(() => {
     if (!launcher) return;
@@ -31,7 +33,7 @@ export function App({ launcher, jobs, readOutput }: { launcher?: Launcher; jobs?
     if (!launcher) return;
     try {
       const r = await launcher.openFolder();
-      if (r) { setWs({ path: r.path, files: r.files }); setError(null); }
+      if (r) { setWs({ path: r.path, files: r.files }); setError(null); setOpen(null); }
     } catch (e) { setError(message(e)); }
   };
 
@@ -55,7 +57,7 @@ export function App({ launcher, jobs, readOutput }: { launcher?: Launcher; jobs?
         <AppShell.Sidebar>
           <Sidebar
             aria-label="Views" activeId={view}
-            onItemClick={(id) => setView(id === "diagnostics" || id === "unicode" || id === "jobs" ? id : "overview")}
+            onItemClick={(id) => { setOpen(null); setView(id === "diagnostics" || id === "unicode" || id === "jobs" ? id : "overview"); }}
             items={[{ id: "overview", label: "Overview" }, { id: "unicode", label: "Unicode" }, ...(jobs ? [{ id: "jobs", label: "Jobs" }] : []), { id: "diagnostics", label: `Diagnostics (${t.total})` }]}
           />
         </AppShell.Sidebar>
@@ -64,7 +66,13 @@ export function App({ launcher, jobs, readOutput }: { launcher?: Launcher; jobs?
           {ws?.notice && <Alert subtheme="warning"><Alert.Description>{ws.notice}</Alert.Description></Alert>}
           {!ws ? (error ? null : <div role="status"><Text as="p">Loading workspace…</Text></div>)
             : view === "overview" ? <OverviewView counts={loaded.counts} errors={t.errors} warnings={t.warnings} />
-            : view === "unicode" ? <UnicodeView fonts={loaded.fonts} codepoints={loaded.codepoints} />
+            : open ? (
+              <>
+                <div><Button variant="outline" size="sm" onClick={() => setOpen(null)}>Back</Button></div>
+                <GlyphView key={`${open.font}/${open.glyph}`} font={open.font} glyph={open.glyph} masters={loaded.masters[open.font] ?? []} inspect={(m) => loaded.inspect(open.font, open.glyph, m)!} workspace={ws?.path ?? ""} />
+              </>
+            )
+            : view === "unicode" ? <UnicodeView fonts={loaded.fonts} codepoints={loaded.codepoints} onOpenGlyph={(font, glyph) => setOpen({ font, glyph })} />
             : view === "jobs" && jobs ? <JobsView client={jobs} readOutput={readOutput} />
             : <DiagnosticsView rows={rows} />}
         </AppShell.Main>
