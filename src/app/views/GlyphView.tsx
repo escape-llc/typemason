@@ -1,5 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
+import { Shapes } from "lucide-react";
+import { PageHeading } from "./PageHeading.tsx";
 import { Alert, Checkbox, Content, HStack, Switch, Text, Toggle, ToggleGroup, VStack } from "#toolcrib";
 import type { Inspected } from "@core/index.ts";
 import { LAYERS, centreLinePath, contourPath, glyphBox, glyphColors, layersKey, parseLayers, type GuideId, type LayerId } from "./glyphview.ts";
@@ -63,7 +65,7 @@ export function GlyphView({ font, glyph, masters, inspect, workspace, storage, e
   const guide = (x1: number, y1: number, x2: number, y2: number, id: GuideId) => <line key={id} data-guide={id} x1={x1} y1={y1} x2={x2} y2={y2} stroke={colors.guides[id]} strokeWidth={2} vectorEffect="non-scaling-stroke" />;
   return (
     <Content gap="md">
-      <h2>Glyph {glyph} ({font})</h2>
+      <PageHeading icon={Shapes}>Glyph {glyph} ({font})</PageHeading>
       {masters.length > 1 && (
         <ToggleGroup aria-label="Master" type="single" value={master} onChange={(v) => { const n = Array.isArray(v) ? v[0] : v; if (n) { setMaster(n); setSelected(null); } }} options={masters.map((m) => ({ value: m, label: m }))} />
       )}

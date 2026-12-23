@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { Alert, AppShell, Button, HStack, Sidebar, Text, ToolcribProvider } from "#toolcrib";
+import { FolderOpen, LayoutDashboard, Languages, ListChecks, Stethoscope } from "lucide-react";
+import { Alert, AppShell, Breadcrumb, Button, HStack, Sidebar, Text, ToolcribProvider } from "#toolcrib";
 import { format, knotLocks, planKnotEdit } from "@core/index.ts";
 import { foundryFiles, glyphSource, loadFoundry } from "./foundry.ts";
 import { diagnosticRows, totals } from "./views/diagnostics.ts";
@@ -18,6 +19,7 @@ export interface Launcher {
   writeSource?(path: string, text: string): Promise<void>;
 }
 
+const PAGE = { overview: "Overview", unicode: "Unicode", jobs: "Jobs", diagnostics: "Diagnostics" } as const;
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export function App({ launcher, jobs, readOutput }: { launcher?: Launcher; jobs?: JobClient; readOutput?: (path: string) => Promise<string> }) {
@@ -26,6 +28,7 @@ export function App({ launcher, jobs, readOutput }: { launcher?: Launcher; jobs?
   const [ws, setWs] = useState<LaunchResult | null>(() => (launcher ? null : { path: "", files: foundryFiles() }));
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<{ font: string; glyph: string } | null>(null);
+  const [uniFont, setUniFont] = useState<string | undefined>(undefined);
 
   useEffect(() => {
     if (!launcher) return;
@@ -70,7 +73,7 @@ export function App({ launcher, jobs, readOutput }: { launcher?: Launcher; jobs?
             {launcher && (
               <HStack gap="md" align="center">
                 {ws && <Text as="span" size="sm" tone="secondary" mono data-testid="workspace-path">{ws.path}</Text>}
-                <Button variant="outline" size="sm" onClick={onOpenFolder}>Open folder</Button>
+                <Button variant="outline" size="sm" leadingIcon={<FolderOpen aria-hidden size={14} />} onClick={onOpenFolder}>Open folder</Button>
               </HStack>
             )}
           </HStack>
@@ -79,23 +82,32 @@ export function App({ launcher, jobs, readOutput }: { launcher?: Launcher; jobs?
           <Sidebar
             aria-label="Views" activeId={view}
             onItemClick={(id) => { setOpen(null); setView(id === "diagnostics" || id === "unicode" || id === "jobs" ? id : "overview"); }}
-            items={[{ id: "overview", label: "Overview" }, { id: "unicode", label: "Unicode" }, ...(jobs ? [{ id: "jobs", label: "Jobs" }] : []), { id: "diagnostics", label: `Diagnostics (${t.total})` }]}
+            items={[
+              { id: "overview", label: "Overview", icon: <LayoutDashboard aria-hidden size={16} /> },
+              { id: "unicode", label: "Unicode", icon: <Languages aria-hidden size={16} /> },
+              ...(jobs ? [{ id: "jobs", label: "Jobs", icon: <ListChecks aria-hidden size={16} /> }] : []),
+              { id: "diagnostics", label: `Diagnostics (${t.total})`, icon: <Stethoscope aria-hidden size={16} /> },
+            ]}
           />
         </AppShell.Sidebar>
         <AppShell.Main>
+          {/* AppShell.Main clips its content, so every page scrolls inside this box. Raw element: toolcrib's ScrollArea
+              puts the overflow on an inner viewport, and the page needs one plain scroll container to reset on navigation. */}
+          <div key={open ? `glyph/${open.font}/${open.glyph}` : view} data-testid="page-scroll" style={{ height: "100%", overflowY: "auto", overflowX: "hidden" }}>
+          <Breadcrumb>
+            {open ? <Breadcrumb.Item onClick={() => setOpen(null)}>Unicode</Breadcrumb.Item> : <Breadcrumb.Item>{PAGE[view]}</Breadcrumb.Item>}
+            {open && <Breadcrumb.Item onClick={() => setOpen(null)}>{open.font}</Breadcrumb.Item>}
+            {open && <Breadcrumb.Item>Glyph {open.glyph}</Breadcrumb.Item>}
+          </Breadcrumb>
           {error && <Alert subtheme="error"><Alert.Description>{error}</Alert.Description></Alert>}
           {ws?.notice && <Alert subtheme="warning"><Alert.Description>{ws.notice}</Alert.Description></Alert>}
           {!ws ? (error ? null : <div role="status"><Text as="p">Loading workspace…</Text></div>)
             : view === "overview" ? <OverviewView counts={loaded.counts} errors={t.errors} warnings={t.warnings} />
-            : open ? (
-              <>
-                <div><Button variant="outline" size="sm" onClick={() => setOpen(null)}>Back</Button></div>
-                <GlyphView key={`${open.font}/${open.glyph}`} font={open.font} glyph={open.glyph} masters={loaded.masters[open.font] ?? []} inspect={(m) => loaded.inspect(open.font, open.glyph, m)!} workspace={ws?.path ?? ""} editKnot={editKnot} lockedKnots={locks} />
-              </>
-            )
-            : view === "unicode" ? <UnicodeView fonts={loaded.fonts} codepoints={loaded.codepoints} onOpenGlyph={(font, glyph) => setOpen({ font, glyph })} />
+            : open ? <GlyphView key={`${open.font}/${open.glyph}`} font={open.font} glyph={open.glyph} masters={loaded.masters[open.font] ?? []} inspect={(m) => loaded.inspect(open.font, open.glyph, m)!} workspace={ws?.path ?? ""} editKnot={editKnot} lockedKnots={locks} />
+            : view === "unicode" ? <UnicodeView fonts={loaded.fonts} codepoints={loaded.codepoints} font={uniFont} onFontChange={setUniFont} onOpenGlyph={(font, glyph) => setOpen({ font, glyph })} />
             : view === "jobs" && jobs ? <JobsView client={jobs} readOutput={readOutput} />
             : <DiagnosticsView rows={rows} />}
+          </div>
         </AppShell.Main>
       </AppShell>
     </ToolcribProvider>

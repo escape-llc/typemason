@@ -1,4 +1,6 @@
 "use client";
+import { Stethoscope } from "lucide-react";
+import { PageHeading } from "./PageHeading.tsx";
 import { useMemo, useState } from "react";
 import { Badge, Block, Content, EmptyState, HStack, Input, ScrollArea, Text, ToggleGroup, VStack } from "#toolcrib";
 import { filterRows, totals, type DiagnosticRow } from "./diagnostics.ts";
@@ -36,7 +38,7 @@ export function DiagnosticsView({ rows }: { rows: DiagnosticRow[] }) {
 
   return (
     <Content gap="md">
-      <h2><Text as="span" size="xl" weight="bold">Diagnostics ({all.total}, {all.errors} error)</Text></h2>
+      <PageHeading icon={Stethoscope}>Diagnostics ({all.total}, {all.errors} error)</PageHeading>
       <HStack gap="md" align="center" wrap>
         <Input
           type="search" aria-label="Filter diagnostics" placeholder="Filter by file, document, path or message"

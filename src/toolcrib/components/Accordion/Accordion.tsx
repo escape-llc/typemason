@@ -94,8 +94,8 @@ export interface AccordionProps extends DataAttributes {
    * @default 'single'
    */
   type?: 'single' | 'multiple';
-  /** Value of the initially expanded panel (for `type='single'`). */
-  defaultValue?: string;
+  /** Value of the initially expanded panel, or a list of them (several only make sense for `type='multiple'`). */
+  defaultValue?: string | string[];
   /** Per-instance overrides for header padding, item gap, variant, and panel animation. */
   overrides?: Partial<AccordionSliceState>;
 }
@@ -121,18 +121,19 @@ export const Accordion: React.FC<AccordionProps> = ({
     injectAccordionStyles(targetDocument, nonce);
   }, [targetDocument, nonce]);
 
+  const initiallyOpen = defaultValue === undefined ? [] : Array.isArray(defaultValue) ? defaultValue : [defaultValue];
   // Tracks which item values are currently open so onValueChange can emit
   // one accordion:opened/closed per item that actually changed state —
   // onValueChange only reports the new open values, not a diff, so it
   // can't tell which item closed when switching between single-mode panels
   // or toggling one item in multi-mode while others stay open.
-  const previousOpenRef = useRef<Set<string>>(new Set(defaultValue ? [defaultValue] : []));
+  const previousOpenRef = useRef<Set<string>>(new Set(initiallyOpen));
 
   return (
     <BaseAccordion.Root
       {...pickDataAttributes(rest)}
       multiple={type === 'multiple'}
-      defaultValue={defaultValue ? [defaultValue] : undefined}
+      defaultValue={initiallyOpen.length > 0 ? initiallyOpen : undefined}
       onValueChange={(val) => {
         const nextOpen = new Set<string>(val as string[]);
         const previousOpen = previousOpenRef.current;

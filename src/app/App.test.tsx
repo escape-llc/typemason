@@ -39,6 +39,10 @@ function chooseSeverity(name: RegExp) {
   fireEvent.click(item);
 }
 
+/** The breadcrumb trail. Assumption: toolcrib's Breadcrumb is labelled "Breadcrumbs" (react-aria default) or "Breadcrumb". */
+const trail = () => screen.getAllByLabelText(/^breadcrumbs?$/i)[0]!;
+const crumbs = () => Array.from(trail().querySelectorAll("li")).map((li) => (li.textContent ?? "").trim());
+
 describe("Overview", () => {
   it("is the default view and shows the same document counts as npm run check", () => {
     render(<App />);
@@ -174,18 +178,19 @@ describe("Unicode view", () => {
     expect(cp("z U+007A missing")).toBeTruthy();
   });
 
-  it("clicking a built codepoint fills the detail", () => {
+  // Issue #94 refactor: the detail line is gone; a built cell opens its glyph page at once, a missing cell is disabled.
+  it("clicking a built codepoint opens its glyph page in one click; there is no detail line", () => {
     openUnicode();
     fireEvent.click(cp("C U+0043 built"));
-    expect(screen.getByTestId("unicode-detail").textContent).toBe("U+0043 C · glyph C · built");
-    fireEvent.click(cp("~ U+007E built"));
-    expect(screen.getByTestId("unicode-detail").textContent).toBe("U+007E ~ · glyph asciitilde · built");
+    expect(screen.getByRole("heading", { name: "Glyph C (arcs)" })).toBeTruthy();
+    expect(screen.queryByTestId("unicode-detail")).toBeNull();
   });
 
-  it("clicking a missing codepoint shows glyph none", () => {
+  it("a missing codepoint is disabled and clicking it does not leave the list", () => {
     openUnicode();
+    expect((cp("A U+0041 missing") as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(cp("A U+0041 missing"));
-    expect(screen.getByTestId("unicode-detail").textContent).toBe("U+0041 A · glyph none · missing");
+    expect(screen.getByRole("heading", { name: "Unicode (arcs)" })).toBeTruthy();
   });
 
   it("picking another Font changes the heading", () => {
@@ -344,24 +349,24 @@ describe("Job outputs in the app", () => {
   });
 });
 
-// Open glyph (issue #96 slice A): the Unicode detail opens the layered glyph view; Back returns to Unicode.
+// Open glyph (issue #96 slice A, reworked by #94): one click on a built cell opens the glyph view; the breadcrumb returns.
 describe("Open glyph", () => {
   const openUnicode = () => { render(<App />); navTo(/Unicode/); };
 
-  it("a built codepoint shows Open glyph; clicking opens the glyph view; Back returns to Unicode", () => {
+  it("one click on a built codepoint opens the glyph view, and the Unicode crumb returns to the list", () => {
     openUnicode();
     fireEvent.click(screen.getByRole("button", { name: "C U+0043 built" }));
-    fireEvent.click(screen.getByRole("button", { name: "Open glyph" }));
     expect(screen.getByRole("heading", { name: "Glyph C (arcs)" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    fireEvent.click(within(trail()).getByRole("link", { name: "Unicode" }));
     expect(screen.getByRole("heading", { name: "Unicode (arcs)" })).toBeTruthy();
   });
 
-  it("has no Open glyph button before anything is picked or for a missing codepoint", () => {
+  it("has no Open glyph and no Back button anywhere", () => {
     openUnicode();
     expect(screen.queryByRole("button", { name: "Open glyph" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "A U+0041 missing" }));
+    fireEvent.click(screen.getByRole("button", { name: "C U+0043 built" }));
     expect(screen.queryByRole("button", { name: "Open glyph" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
   });
 });
 
@@ -500,5 +505,122 @@ describe("Knot editing in the app", () => {
     expect(text("alert").map((a) => a.textContent).join(" ")).toContain("cannot read this expression");
     expect(writeSource).not.toHaveBeenCalled();
     expect(pos(0)).toEqual(before);
+  });
+});
+
+// App chrome (issue #94 refactor). Expected values are the contract text: lucide icons, one scroll container per page,
+// a Breadcrumb trail instead of Back. Assumptions: crumbs are <li>s of one labelled list (trail above); a clickable crumb has
+// role link, the current one has aria-current="page" and is not a link; icons are <svg class="lucide ...">.
+describe("App chrome", () => {
+  const item = (name: RegExp) => { for (const role of ["link", "button", "menuitem", "tab"]) { const h = screen.queryAllByRole(role, { name })[0]; if (h) return h; } throw new Error(`no item ${name}`); };
+  const stubJobs = (): JobClient => ({ jobs: () => [{ id: "j1", kind: "check", status: "running" as const, phase: "", progress: 0, log: [], diagnostics: [], outputs: [] }], notices: () => [], subscribe: () => () => {}, run: async () => "x", cancel: () => {}, dispose: () => {} });
+  const overflowY = (el: Element) => getComputedStyle(el).overflowY;
+
+  it("every sidebar item contains a lucide icon", () => {
+    render(<App jobs={stubJobs()} />);
+    for (const n of [/Overview/, /Unicode/, /^Jobs$/, /Diagnostics/]) expect(item(n).querySelector("svg.lucide"), String(n)).not.toBeNull();
+  });
+
+  it("each page renders in one scroll container (page-scroll) with overflow-y auto or scroll", () => {
+    render(<App jobs={stubJobs()} />);
+    for (const n of [/Overview/, /Unicode/, /^Jobs$/, /Diagnostics/]) {
+      fireEvent.click(item(n));
+      const page = screen.getByTestId("page-scroll");
+      expect(["auto", "scroll"], String(n)).toContain(overflowY(page));
+    }
+    fireEvent.click(item(/Unicode/));
+    fireEvent.click(screen.getByRole("button", { name: "C U+0043 built" }));
+    expect(["auto", "scroll"]).toContain(overflowY(screen.getByTestId("page-scroll")));
+  });
+
+  it("page headings carry an icon", () => {
+    render(<App jobs={stubJobs()} />);
+    const lead = () => within(screen.getByTestId("page-scroll"));
+    // Overview has no heading element: its title text "Overview" sits next to an svg.lucide.
+    // "Overview" appears twice (the breadcrumb's current crumb and the page title); the title is the match outside the breadcrumb.
+    const title = lead().getAllByText(/^Overview$/).find((el) => !trail().contains(el))!;
+    expect(title.parentElement!.querySelector("svg.lucide") ?? title.querySelector("svg.lucide")).not.toBeNull();
+    for (const [n, h] of [[/Unicode/, /^Unicode \(arcs\)$/], [/^Jobs$/, /^Jobs$/], [/Diagnostics/, /^Diagnostics/]] as const) {
+      fireEvent.click(item(n));
+      expect(lead().getByRole("heading", { name: h }).querySelector("svg.lucide"), String(n)).not.toBeNull();
+    }
+    fireEvent.click(item(/Unicode/));
+    fireEvent.click(screen.getByRole("button", { name: "C U+0043 built" }));
+    expect(lead().getByRole("heading", { name: "Glyph C (arcs)" }).querySelector("svg.lucide")).not.toBeNull();
+  });
+
+  it("top pages show a single current crumb that is not a link", () => {
+    render(<App jobs={stubJobs()} />);
+    for (const [n, label] of [[/Overview/, "Overview"], [/Unicode/, "Unicode"], [/^Jobs$/, "Jobs"], [/Diagnostics/, "Diagnostics"]] as const) {
+      fireEvent.click(item(n));
+      expect(crumbs(), label).toHaveLength(1);
+      expect(crumbs()[0]).toContain(label);
+      expect(trail().querySelector("[aria-current=\"page\"]")).not.toBeNull();
+      expect(within(trail()).queryAllByRole("link")).toHaveLength(0);
+    }
+  });
+
+  it("the glyph page trail is Unicode, font, Glyph name: the first two are links, the last is current", () => {
+    render(<App />);
+    navTo(/Unicode/);
+    fireEvent.click(screen.getByRole("button", { name: "C U+0043 built" }));
+    const c = crumbs();
+    expect(c).toHaveLength(3);
+    expect(c[0]).toContain("Unicode");
+    expect(c[1]).toContain("arcs");
+    expect(c[2]).toContain("Glyph C");
+    expect(within(trail()).getByRole("link", { name: "Unicode" })).toBeTruthy();
+    expect(within(trail()).getByRole("link", { name: "arcs" })).toBeTruthy();
+    expect(within(trail()).queryByRole("link", { name: /Glyph C/ })).toBeNull();
+    expect(trail().querySelector("[aria-current=\"page\"]")!.textContent).toContain("Glyph C");
+    expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
+  });
+
+  it("the font crumb returns to the Unicode list with that font selected", () => {
+    render(<App />);
+    navTo(/Unicode/);
+    const group = ["group", "radiogroup", "toolbar"].map((r) => screen.queryAllByRole(r, { name: /^font$/i })[0]).find(Boolean)!;
+    fireEvent.click(["radio", "button"].map((r) => within(group).queryAllByRole(r, { name: "straight" })[0]).find(Boolean)!);
+    expect(screen.getByRole("heading", { name: "Unicode (straight)" })).toBeTruthy();
+    const builtCell = screen.getAllByRole("button", { name: /U\+[0-9A-F]{4} built$/ })[0]!;
+    fireEvent.click(builtCell);
+    expect(crumbs()[1]).toContain("straight");
+    fireEvent.click(within(trail()).getByRole("link", { name: "straight" }));
+    expect(screen.getByRole("heading", { name: "Unicode (straight)" })).toBeTruthy();
+  });
+
+  it("each page starts at the top: navigating gives a page-scroll that is not scrolled", () => {
+    render(<App jobs={stubJobs()} />);
+    navTo(/Unicode/);
+    const before = screen.getByTestId("page-scroll");
+    before.scrollTop = 120;
+    expect(before.scrollTop).toBe(120);
+    navTo(/Diagnostics/);
+    const after = screen.getByTestId("page-scroll");
+    expect(after.scrollTop).toBe(0);
+    expect(after === before && before.scrollTop !== 0).toBe(false);
+  });
+
+  it("a sidebar click still closes an open glyph", () => {
+    render(<App />);
+    navTo(/Unicode/);
+    fireEvent.click(screen.getByRole("button", { name: "C U+0043 built" }));
+    navTo(/Diagnostics/);
+    expect(screen.queryByRole("heading", { name: "Glyph C (arcs)" })).toBeNull();
+    expect(screen.getByRole("heading", { name: /^Diagnostics/ })).toBeTruthy();
+  });
+
+  it("Jobs run buttons have a Play icon and Cancel has a Square icon", () => {
+    render(<App jobs={stubJobs()} />);
+    fireEvent.click(item(/^Jobs$/));
+    for (const k of ["check", "export", "compile"]) expect(screen.getByRole("button", { name: `Run ${k}` }).querySelector("svg.lucide-play"), k).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Cancel" }).querySelector("svg.lucide-square")).not.toBeNull();
+  });
+
+  it("Open folder has a FolderOpen icon", async () => {
+    const launcher = { start: async () => ({ path: "C:/ws", files: foundryFiles() }), openFolder: async () => null };
+    render(<App launcher={launcher} />);
+    await screen.findByTestId("count-Part");
+    expect(screen.getByRole("button", { name: "Open folder" }).querySelector("svg.lucide-folder-open")).not.toBeNull();
   });
 });

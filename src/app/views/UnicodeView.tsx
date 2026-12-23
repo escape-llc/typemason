@@ -1,45 +1,60 @@
 "use client";
 import { useState } from "react";
-import { Button, CardSimple, Content, Grid, ToggleGroup, VStack } from "#toolcrib";
+import { CaseLower, CaseUpper, Check, CircleAlert, CircleDashed, Ellipsis, Hash, Languages, Pilcrow, Sigma, Type, type LucideIcon } from "lucide-react";
+import { Accordion, Button, Content, Grid, HStack, Text, ToggleGroup } from "#toolcrib";
 import type { CodepointEntry } from "@core/index.ts";
 import { codepointLabel, groupCodepoints } from "./unicode.ts";
+import { PageHeading } from "./PageHeading.tsx";
 
-const SUBTHEME = { built: undefined, error: "error", missing: "warning" } as const;
+// Three looks that differ in fill, icon and enabled state, never in colour alone.
+const LOOK = {
+  built: { variant: "primary", icon: <Check aria-hidden size={14} /> },
+  error: { variant: "danger", icon: <CircleAlert aria-hidden size={14} /> },
+  missing: { variant: "ghost", icon: <CircleDashed aria-hidden size={14} /> },
+} as const;
 
-export function UnicodeView({ fonts, codepoints, onOpenGlyph }: { fonts: string[]; codepoints: Record<string, CodepointEntry[]>; onOpenGlyph?: (font: string, glyph: string) => void }) {
-  const [font, setFont] = useState(fonts[0] ?? "");
-  const [picked, setPicked] = useState<CodepointEntry | null>(null);
+const GROUP_ICON: Record<string, LucideIcon> = { "letter-upper": CaseUpper, "letter-lower": CaseLower, digit: Hash, punctuation: Pilcrow, symbol: Sigma, mark: Type, other: Ellipsis };
+
+export function UnicodeView({ fonts, codepoints, onOpenGlyph, font: controlled, onFontChange }: {
+  fonts: string[]; codepoints: Record<string, CodepointEntry[]>; onOpenGlyph?: (font: string, glyph: string) => void;
+  /** Controlled Font (the breadcrumb returns here with a Font chosen). Omit to let the view keep it. */
+  font?: string; onFontChange?: (font: string) => void;
+}) {
+  const [own, setOwn] = useState(fonts[0] ?? "");
+  const font = controlled ?? own;
+  const choose = (f: string) => { setOwn(f); onFontChange?.(f); };
   const groups = groupCodepoints(codepoints[font] ?? []);
   return (
     <Content gap="md">
-      <h2>Unicode ({font})</h2>
+      <PageHeading icon={Languages}>Unicode ({font})</PageHeading>
       {fonts.length > 1 && (
         <ToggleGroup
           aria-label="Font" type="single" value={font}
-          onChange={(v) => { const n = Array.isArray(v) ? v[0] : v; if (n) { setFont(n); setPicked(null); } }}
+          onChange={(v) => { const n = Array.isArray(v) ? v[0] : v; if (n) choose(n); }}
           options={fonts.map((f) => ({ value: f, label: f }))}
         />
       )}
-      <div data-testid="unicode-detail">
-        {picked ? `${codepointLabel(picked.codepoint)} ${picked.char} · glyph ${picked.glyph || "none"} · ${picked.status}` : ""}
-      </div>
-      {picked && picked.glyph && onOpenGlyph && <div><Button variant="outline" size="sm" onClick={() => onOpenGlyph(font, picked.glyph)}>Open glyph</Button></div>}
-      <VStack gap="md">
-        {groups.map((g) => (
-          <CardSimple key={g.class} title={g.label} subtitle={`${g.built} built, ${g.error} error, ${g.missing} missing`}>
-            <Grid columns="auto-fill" minColWidth="4.5rem" gap="sm">
+      <Accordion
+        key={font} type="multiple" defaultValue={groups.map((g) => g.class)}
+        items={groups.map((g) => ({
+          value: g.class,
+          title: <HStack gap="md" align="center">{(() => { const Icon = GROUP_ICON[g.class] ?? Ellipsis; return <Icon aria-hidden size={18} />; })()}<Text as="span" weight="bold">{g.label}</Text><Text as="span" size="sm" tone="secondary">{`${g.built} built, ${g.error} error, ${g.missing} missing`}</Text></HStack>,
+          content: (
+            <Grid columns="auto-fill" minColWidth="5.5rem" gap="sm">
               {g.entries.map((e) => (
                 <Button
-                  key={e.codepoint} variant="outline" size="sm" subtheme={SUBTHEME[e.status]} onClick={() => setPicked(e)}
+                  key={e.codepoint} size="sm" variant={LOOK[e.status].variant} leadingIcon={LOOK[e.status].icon}
+                  disabled={e.status === "missing" || !e.glyph}
+                  onClick={() => { if (e.glyph) onOpenGlyph?.(font, e.glyph); }}
                   aria-label={`${e.char} ${codepointLabel(e.codepoint)} ${e.status}`}
                 >
                   {e.char} {codepointLabel(e.codepoint)}
                 </Button>
               ))}
             </Grid>
-          </CardSimple>
-        ))}
-      </VStack>
+          ),
+        }))}
+      />
     </Content>
   );
 }
