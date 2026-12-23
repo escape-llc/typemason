@@ -14,7 +14,7 @@ export interface Launcher { start(): Promise<LaunchResult>; openFolder(): Promis
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-export function App({ launcher, jobs }: { launcher?: Launcher; jobs?: JobClient }) {
+export function App({ launcher, jobs, readOutput }: { launcher?: Launcher; jobs?: JobClient; readOutput?: (path: string) => Promise<string> }) {
   const [view, setView] = useState<"overview" | "unicode" | "jobs" | "diagnostics">("overview");
   // Without a launcher the bundled foundry shows at once (browser and tests). With one, the workspace arrives asynchronously.
   const [ws, setWs] = useState<LaunchResult | null>(() => (launcher ? null : { path: "", files: foundryFiles() }));
@@ -65,7 +65,7 @@ export function App({ launcher, jobs }: { launcher?: Launcher; jobs?: JobClient 
           {!ws ? (error ? null : <div role="status"><Text as="p">Loading workspace…</Text></div>)
             : view === "overview" ? <OverviewView counts={loaded.counts} errors={t.errors} warnings={t.warnings} />
             : view === "unicode" ? <UnicodeView fonts={loaded.fonts} codepoints={loaded.codepoints} />
-            : view === "jobs" && jobs ? <JobsView client={jobs} />
+            : view === "jobs" && jobs ? <JobsView client={jobs} readOutput={readOutput} />
             : <DiagnosticsView rows={rows} />}
         </AppShell.Main>
       </AppShell>

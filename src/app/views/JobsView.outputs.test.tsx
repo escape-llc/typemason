@@ -107,3 +107,38 @@ describe("Job outputs", () => {
     expect(img.getAttribute("src")).toBe(dataUrl("<svg>B</svg>"));
   });
 });
+
+describe("Job outputs, extra cases", () => {
+  it("clicking an svg with no readOutput raises no error event and shows nothing", async () => {
+    const errors: unknown[] = [];
+    const onError = (e: ErrorEvent) => { errors.push(e.error ?? e.message); e.preventDefault(); };
+    window.addEventListener("error", onError);
+    try {
+      show([job({ id: "j1", kind: "export", outputs: ["a.svg"] })]);
+      click("a.svg");
+      await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+    } finally { window.removeEventListener("error", onError); }
+    expect(errors).toEqual([]);
+    expect(screen.queryByTestId("output-preview")).toBeNull();
+    expect(screen.queryAllByRole("alert")).toHaveLength(0);
+  });
+
+  it("a rejected read after a good preview removes that preview and shows the error", async () => {
+    show([job({ id: "j1", kind: "export", outputs: ["a.svg", "b.svg"] })], async (p) => { if (p === "b.svg") throw new Error("nope"); return "<svg>A</svg>"; });
+    click("a.svg");
+    await screen.findByTestId("output-preview");
+    click("b.svg");
+    await waitFor(() => expect(screen.queryByTestId("output-preview")).toBeNull());
+    expect(screen.queryAllByRole("alert").some((e) => (e.textContent ?? "").includes("b.svg") && (e.textContent ?? "").includes("nope"))).toBe(true);
+  });
+
+  it("a good read after an error clears the error alert and shows the preview", async () => {
+    show([job({ id: "j1", kind: "export", outputs: ["bad.svg", "ok.svg"] })], async (p) => { if (p === "bad.svg") throw new Error("kaput"); return "<svg>ok</svg>"; });
+    click("bad.svg");
+    await waitFor(() => expect(screen.queryAllByRole("alert").some((e) => (e.textContent ?? "").includes("kaput"))).toBe(true));
+    click("ok.svg");
+    const pv = await screen.findByTestId("output-preview");
+    expect(pv.querySelector("img")!.getAttribute("alt")).toBe("ok.svg");
+    expect(screen.queryAllByRole("alert").some((e) => (e.textContent ?? "").includes("kaput"))).toBe(false);
+  });
+});
