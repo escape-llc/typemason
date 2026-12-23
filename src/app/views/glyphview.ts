@@ -54,3 +54,28 @@ export function parseLayers(json: string | null): Record<LayerId, boolean> {
   for (const l of LAYERS) { const x = (v as Record<string, unknown>)[l.id]; if (typeof x === "boolean") out[l.id] = x; }
   return out;
 }
+/** `n` hues in degrees, evenly spaced round the colour wheel, starting at 0. */
+export const wheelHues = (n: number): number[] => Array.from({ length: n }, (_, i) => (i * 360) / n);
+
+export type GuideId = "baseline" | "left" | "advance" | "right";
+export interface GlyphColors {
+  guides: Record<GuideId, string>;
+  handles: string;
+  parts: { fill: string; stroke: string }[];
+}
+
+const stroke = (h: number) => `hsl(${h}, 70%, 40%)`;
+const tint = (h: number) => `hsl(${h}, 70%, 85%)`;
+
+/**
+ * Every colour in the glyph view, all from one wheel of `5 + partCount` hues: the four guides take the first four,
+ * the handles the fifth, then one per part in instance order. No two things share a hue.
+ */
+export function glyphColors(partCount: number): GlyphColors {
+  const h = wheelHues(5 + partCount);
+  return {
+    guides: { baseline: stroke(h[0]!), left: stroke(h[1]!), advance: stroke(h[2]!), right: stroke(h[3]!) },
+    handles: stroke(h[4]!),
+    parts: h.slice(5).map((x) => ({ fill: tint(x), stroke: stroke(x) })),
+  };
+}

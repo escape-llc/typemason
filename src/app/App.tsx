@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { Alert, AppShell, Button, HStack, Sidebar, Text, ToolcribProvider } from "#toolcrib";
-import { foundryFiles, loadFoundry } from "./foundry.ts";
+import { format, knotLocks, planKnotEdit } from "@core/index.ts";
+import { foundryFiles, glyphSource, loadFoundry } from "./foundry.ts";
 import { diagnosticRows, totals } from "./views/diagnostics.ts";
 import { OverviewView } from "./views/OverviewView.tsx";
 import { DiagnosticsView } from "./views/DiagnosticsView.tsx";
@@ -11,7 +12,11 @@ import { GlyphView } from "./views/GlyphView.tsx";
 import type { JobClient } from "./jobs/client.ts";
 import type { LaunchResult } from "./workspace/launch.ts";
 
-export interface Launcher { start(): Promise<LaunchResult>; openFolder(): Promise<LaunchResult | null> }
+export interface Launcher {
+  start(): Promise<LaunchResult>; openFolder(): Promise<LaunchResult | null>;
+  /** Save one foundry source file (path relative to the foundry folder). Without it edits stay in memory. */
+  writeSource?(path: string, text: string): Promise<void>;
+}
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -40,6 +45,22 @@ export function App({ launcher, jobs, readOutput }: { launcher?: Launcher; jobs?
   const loaded = useMemo(() => loadFoundry(ws?.files ?? []), [ws]);
   const rows = useMemo(() => diagnosticRows(loaded.diagnostics), [loaded]);
   const t = totals(rows);
+  const glyphFile = open && ws ? glyphSource(ws.files, open.glyph) : undefined;
+  const locks = useMemo(() => (glyphFile && open ? knotLocks(glyphFile.text, open.glyph) : {}), [glyphFile, open]);
+  // Drag a knot: plan the YAML edit, refuse it if it adds an error, save it, then re-inspect through the new files.
+  const editKnot = async (instance: string, index: number, drop: { x: number; y: number }, master?: string) => {
+    if (!open || !ws || !glyphFile) return { ok: false as const, errors: ["No source file found for this glyph."] };
+    const ins = loaded.inspect(open.font, open.glyph, master ?? loaded.masters[open.font]?.[0] ?? "");
+    const plan = planKnotEdit(glyphFile.text, open.glyph, instance, index, drop, { values: ins?.scope ?? {} });
+    if (!plan.ok) return plan;
+    const files = ws.files.map((f) => (f === glyphFile ? { ...f, text: plan.source } : f));
+    const before = new Set(loaded.diagnostics.filter((d) => d.severity === "error").map(format));
+    const added = loadFoundry(files).diagnostics.filter((d) => d.severity === "error").map(format).filter((m) => !before.has(m));
+    if (added.length > 0) return { ok: false as const, errors: added };
+    try { await launcher?.writeSource?.(glyphFile.path, plan.source); } catch (e) { return { ok: false as const, errors: [`Could not save ${glyphFile.path}: ${message(e)}`] }; }
+    setWs({ ...ws, files });
+    return { ok: true as const };
+  };
   return (
     <ToolcribProvider>
       <AppShell layout="sidebar-left">
@@ -69,7 +90,7 @@ export function App({ launcher, jobs, readOutput }: { launcher?: Launcher; jobs?
             : open ? (
               <>
                 <div><Button variant="outline" size="sm" onClick={() => setOpen(null)}>Back</Button></div>
-                <GlyphView key={`${open.font}/${open.glyph}`} font={open.font} glyph={open.glyph} masters={loaded.masters[open.font] ?? []} inspect={(m) => loaded.inspect(open.font, open.glyph, m)!} workspace={ws?.path ?? ""} />
+                <GlyphView key={`${open.font}/${open.glyph}`} font={open.font} glyph={open.glyph} masters={loaded.masters[open.font] ?? []} inspect={(m) => loaded.inspect(open.font, open.glyph, m)!} workspace={ws?.path ?? ""} editKnot={editKnot} lockedKnots={locks} />
               </>
             )
             : view === "unicode" ? <UnicodeView fonts={loaded.fonts} codepoints={loaded.codepoints} onOpenGlyph={(font, glyph) => setOpen({ font, glyph })} />

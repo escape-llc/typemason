@@ -82,3 +82,33 @@ export function planKnotEdit(source: string, glyph: string, instance: string, kn
   for (const p of patches.sort((a, b) => b.start - a.start)) out = out.slice(0, p.start) + p.text + out.slice(p.end);
   return { ok: true, source: out };
 }
+
+/**
+ * The knots of one Glyph that cannot be dragged, as `${instance}:${knotIndex}` -> reason. A knot is locked when either
+ * coordinate is not `<ratio> * <name>`. The reason names the glyph, instance, knot and the expression.
+ */
+export function knotLocks(source: string, glyph: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  const doc = parseDocument(source);
+  if (doc.errors.length > 0) return out;
+  const name = get(get(doc.contents, "metadata"), "name");
+  if (!isScalar(name) || name.value !== glyph) return out;
+  const use = get(get(doc.contents, "spec"), "use");
+  if (!isSeq(use)) return out;
+  for (const inst of use.items) {
+    if (!isMap(inst)) continue;
+    const id = String(inst.get("id"));
+    const knots = get(get(inst, "with"), "knots");
+    if (!isSeq(knots)) continue;
+    knots.items.forEach((knot, n) => {
+      const nm = get(knot, "name");
+      const at = get(knot, "at");
+      const exprs = isSeq(at) ? at.items.map((i) => (isScalar(i) ? String(i.value).trim() : "")) : [];
+      const bad = (["x", "y"] as const).map((axis, k) => [axis, exprs[k] ?? ""] as const).filter(([, e]) => !RATIO.test(e));
+      if (bad.length === 0) return;
+      const what = bad.map(([axis, e]) => `${axis} is \`${e}\``).join(" and ");
+      out[`${id}:${n}`] = `Glyph ${glyph}, instance ${id}, knot ${isScalar(nm) ? String(nm.value) : n} (#${n}): ${what}, not <ratio> * <name>, so it is locked. Edit it in the YAML.`;
+    });
+  }
+  return out;
+}

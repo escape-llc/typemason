@@ -34,3 +34,4 @@ export function resolveGlyph(bound: Bound, glyph: string, master: string):
 export { parseSettings, defaultSettings, stageNames, enabledStages, defaultStageCommands, type Settings, type SettingsResult, type StageName, type StageConfig, type Stages } from "./settings.ts";
 export { createJobRunner, type JobRequest, type JobEvent, type JobResult, type JobHandler, type JobContext, type JobRunner } from "./jobs.ts";
 export { encodeCommand, encodeItem, parseCommand, parseItem, type JobCommand } from "./jobwire.ts";
+export * from "./knotedit.ts";
