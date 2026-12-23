@@ -1,7 +1,15 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Core defaults plus filesystem read/write. No static scope: the app adds the opened workspace folder at runtime (open_workspace).",
+  "description": "Core defaults plus filesystem read/write and the one job process. No static fs scope: the app adds the opened workspace folder at runtime (open_workspace). The only program it may start is node running tools/job-cli.ts (dev only; packaging is issue 114).",
   "windows": ["main"],
-  "permissions": ["core:default", "fs:allow-exists", "fs:allow-read-dir", "fs:allow-read-text-file", "fs:allow-write-file", "fs:allow-mkdir", "dialog:allow-open"]
+  "permissions": [
+    "core:default", "fs:allow-exists", "fs:allow-read-dir", "fs:allow-read-text-file", "fs:allow-write-file", "fs:allow-mkdir", "dialog:allow-open",
+    {
+      "identifier": "shell:allow-spawn",
+      "allow": [{ "name": "job", "cmd": "node", "args": ["--import", "tsx", "tools/job-cli.ts", { "validator": ".+" }] }]
+    },
+    "shell:allow-stdin-write",
+    "shell:allow-kill"
+  ]
 }
