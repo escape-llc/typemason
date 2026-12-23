@@ -1,8 +1,8 @@
 "use client";
 import { useRef, useState } from "react";
-import { Shapes } from "lucide-react";
+import { Layers, ListChecks, ListTree, Shapes, Stethoscope } from "lucide-react";
 import { PageHeading } from "./PageHeading.tsx";
-import { Alert, Checkbox, Content, HStack, Switch, Text, Toggle, ToggleGroup, VStack } from "#toolcrib";
+import { Accordion, Alert, Checkbox, Content, HStack, Switch, Text, Toggle, ToggleGroup, VStack } from "#toolcrib";
 import type { Inspected } from "@core/index.ts";
 import { LAYERS, centreLinePath, contourPath, glyphBox, glyphColors, layersKey, parseLayers, type GuideId, type LayerId } from "./glyphview.ts";
 
@@ -12,6 +12,8 @@ type Store = Pick<Storage, "getItem" | "setItem">;
 const r2 = (n: number) => Math.round(n * 100) / 100; // 2 decimals: the raw values carry float noise
 const MUTED = "var(--ai-border)";
 const GUIDES: { id: GuideId; label: string }[] = [{ id: "baseline", label: "Baseline" }, { id: "left", label: "Left edge" }, { id: "advance", label: "Advance" }, { id: "right", label: "Right edge" }];
+
+const Heading = ({ icon: Icon, children }: { icon: typeof Layers; children: string }) => <HStack gap="sm" align="center"><Icon aria-hidden size={18} /><Text as="span" weight="bold">{children}</Text></HStack>;
 
 export type KnotEditResult = { ok: true } | { ok: false; errors: string[] };
 type Drag = { instance: string; index: number; x: number; y: number; moved: boolean };
@@ -69,99 +71,112 @@ export function GlyphView({ font, glyph, masters, inspect, workspace, storage, e
       {masters.length > 1 && (
         <ToggleGroup aria-label="Master" type="single" value={master} onChange={(v) => { const n = Array.isArray(v) ? v[0] : v; if (n) { setMaster(n); setSelected(null); } }} options={masters.map((m) => ({ value: m, label: m }))} />
       )}
-      <HStack gap="md" wrap>
-        {LAYERS.map((l) => <Switch key={l.id} label={l.label} checked={layers[l.id]} onChange={(on) => toggle(l.id, on)} />)}
-      </HStack>
-      <svg role="img" onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => setBoth(null)} aria-label={`${glyph} ${master}`} viewBox={`${box.x} ${-(box.y + box.h)} ${box.w} ${box.h}`} width="100%" height="24rem">
-        <g transform="scale(1,-1)">
-          {layers.guides && (
-            <g data-layer="guides">
-              {guide(box.x, 0, box.x + box.w, 0, "baseline")}
-              {guide(0, box.y, 0, box.y + box.h, "left")}
-              {guide(ins.advance, box.y, ins.advance, box.y + box.h, "advance")}
-              {guide(ins.bbox.maxX, box.y, ins.bbox.maxX, box.y + box.h, "right")}
+      {/* toolcrib has no fixed-size surface: a raw box keeps the drawing from shrinking in the flex column. Theme variables only. */}
+      <div data-testid="drawing-area" style={{ width: "100%", height: "24rem", minHeight: "24rem", flexShrink: 0, background: "var(--ai-bg-surface)", border: "0.0625rem solid var(--ai-border)", borderRadius: "var(--ai-radius-sm)" }}>
+          <svg role="img" onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => setBoth(null)} aria-label={`${glyph} ${master}`} viewBox={`${box.x} ${-(box.y + box.h)} ${box.w} ${box.h}`} width="100%" height="100%">
+            <g transform="scale(1,-1)">
+              {layers.guides && (
+                <g data-layer="guides">
+                  {guide(box.x, 0, box.x + box.w, 0, "baseline")}
+                  {guide(0, box.y, 0, box.y + box.h, "left")}
+                  {guide(ins.advance, box.y, ins.advance, box.y + box.h, "advance")}
+                  {guide(ins.bbox.maxX, box.y, ins.bbox.maxX, box.y + box.h, "right")}
+                </g>
+              )}
+              {layers.outline && (
+                <g data-layer="outline">
+                  {shown.flatMap((i) => i.outline.map((c) => (
+                    <path key={c.id} data-part={i.id} data-selected={selected === i.id ? "true" : "false"} d={contourPath(c)} fill={colorOf(i.id).fill} stroke={colorOf(i.id).stroke}
+                      strokeWidth={selected === i.id ? 4 : 2} opacity={dim(i.id)} vectorEffect="non-scaling-stroke" style={{ cursor: "pointer" }} onClick={() => pick(i.id)} />
+                  )))}
+                </g>
+              )}
+              {layers.skeleton && (
+                <g data-layer="skeleton">
+                  {strokes.map((i) => <path key={i.id} data-part={i.id} d={centreLinePath(i)} fill="none" stroke={colorOf(i.id).stroke} strokeWidth={2} opacity={dim(i.id)} vectorEffect="non-scaling-stroke" />)}
+                </g>
+              )}
+              {layers.handles && (
+                <g data-layer="handles">
+                  {strokes.flatMap((i) => i.knots.flatMap((k, n) => [k.handleIn, k.handleOut].map((h, w) => h && (
+                    <g key={`${i.id}.${n}.${w}`}><line data-part={i.id} x1={k.at[0]} y1={k.at[1]} x2={h[0]} y2={h[1]} stroke={colors.handles} strokeWidth={1} vectorEffect="non-scaling-stroke" /><circle data-part={i.id} cx={h[0]} cy={h[1]} r={6} fill={colors.handles} /></g>
+                  ))))}
+                </g>
+              )}
+              {layers.knots && (
+                <g data-layer="knots">
+                  {strokes.flatMap((i) => i.knots.map((k, n) => {
+                    const locked = lockedKnots?.[`${i.id}:${n}`] !== undefined;
+                    const here = drag && drag.instance === i.id && drag.index === n ? drag : null;
+                    return (
+                      <circle key={`${i.id}.${n}`} data-part={i.id} data-testid={`knot-${i.id}-${n}`} data-locked={locked ? "true" : undefined}
+                        cx={here ? here.x : k.at[0]} cy={here ? here.y : k.at[1]} r={8} fill={locked ? MUTED : colorOf(i.id).stroke}
+                        onPointerDown={locked ? undefined : (e) => { e.currentTarget.ownerSVGElement?.setPointerCapture?.(e.pointerId); setBoth({ instance: i.id, index: n, x: k.at[0], y: k.at[1], moved: false }); }} />
+                    );
+                  }))}
+                </g>
+              )}
+              {layers.ports && (
+                <g data-layer="ports">
+                  {shown.flatMap((i) => i.ports.map((p) => <circle key={`${i.id}.${p.name}`} data-part={i.id} cx={p.at[0]} cy={p.at[1]} r={7} fill="none" stroke={colorOf(i.id).stroke} strokeWidth={2} vectorEffect="non-scaling-stroke" />))}
+                </g>
+              )}
             </g>
-          )}
-          {layers.outline && (
-            <g data-layer="outline">
-              {shown.flatMap((i) => i.outline.map((c) => (
-                <path key={c.id} data-part={i.id} data-selected={selected === i.id ? "true" : "false"} d={contourPath(c)} fill={colorOf(i.id).fill} stroke={colorOf(i.id).stroke}
-                  strokeWidth={selected === i.id ? 4 : 2} opacity={dim(i.id)} vectorEffect="non-scaling-stroke" style={{ cursor: "pointer" }} onClick={() => pick(i.id)} />
-              )))}
-            </g>
-          )}
-          {layers.skeleton && (
-            <g data-layer="skeleton">
-              {strokes.map((i) => <path key={i.id} data-part={i.id} d={centreLinePath(i)} fill="none" stroke={colorOf(i.id).stroke} strokeWidth={2} opacity={dim(i.id)} vectorEffect="non-scaling-stroke" />)}
-            </g>
-          )}
-          {layers.handles && (
-            <g data-layer="handles">
-              {strokes.flatMap((i) => i.knots.flatMap((k, n) => [k.handleIn, k.handleOut].map((h, w) => h && (
-                <g key={`${i.id}.${n}.${w}`}><line data-part={i.id} x1={k.at[0]} y1={k.at[1]} x2={h[0]} y2={h[1]} stroke={colors.handles} strokeWidth={1} vectorEffect="non-scaling-stroke" /><circle data-part={i.id} cx={h[0]} cy={h[1]} r={6} fill={colors.handles} /></g>
-              ))))}
-            </g>
-          )}
-          {layers.knots && (
-            <g data-layer="knots">
-              {strokes.flatMap((i) => i.knots.map((k, n) => {
-                const locked = lockedKnots?.[`${i.id}:${n}`] !== undefined;
-                const here = drag && drag.instance === i.id && drag.index === n ? drag : null;
-                return (
-                  <circle key={`${i.id}.${n}`} data-part={i.id} data-testid={`knot-${i.id}-${n}`} data-locked={locked ? "true" : undefined}
-                    cx={here ? here.x : k.at[0]} cy={here ? here.y : k.at[1]} r={8} fill={locked ? MUTED : colorOf(i.id).stroke}
-                    onPointerDown={locked ? undefined : (e) => { e.currentTarget.ownerSVGElement?.setPointerCapture?.(e.pointerId); setBoth({ instance: i.id, index: n, x: k.at[0], y: k.at[1], moved: false }); }} />
-                );
-              }))}
-            </g>
-          )}
-          {layers.ports && (
-            <g data-layer="ports">
-              {shown.flatMap((i) => i.ports.map((p) => <circle key={`${i.id}.${p.name}`} data-part={i.id} cx={p.at[0]} cy={p.at[1]} r={7} fill="none" stroke={colorOf(i.id).stroke} strokeWidth={2} vectorEffect="non-scaling-stroke" />))}
-            </g>
-          )}
-        </g>
-      </svg>
-      {layers.guides && (
-        <HStack gap="md" wrap data-testid="guide-legend">
-          {GUIDES.map((g) => (
-            <HStack key={g.id} gap="xs" align="center">
-              {/* toolcrib has no colour swatch; a themed-size box with the guide's wheel colour. */}
-              <span data-guide-swatch={g.id} data-color={colors.guides[g.id]} style={{ display: "inline-block", width: "0.75rem", height: "0.75rem", borderRadius: "var(--ai-radius-sm)", background: colors.guides[g.id] }} />
-              <Text as="span" size="sm">{g.label}</Text>
-            </HStack>
-          ))}
-        </HStack>
-      )}
-      <VStack gap="sm" data-testid="parts-list">
-        {ins.instances.map((i) => (
-          <HStack key={i.id} gap="md" align="center" data-testid={`part-row-${i.id}`}>
-            {/* toolcrib has no colour swatch; a themed-size box with the part's wheel colour. */}
-            <span data-testid={`part-swatch-${i.id}`} data-color={colorOf(i.id).stroke} style={{ display: "inline-block", width: "0.75rem", height: "0.75rem", borderRadius: "var(--ai-radius-sm)", background: colorOf(i.id).stroke }} />
-            <Checkbox label={`Show ${i.id}`} checked={!hidden.has(i.id)} onChange={(on) => setHidden((h) => { const n = new Set(h); if (on) n.delete(i.id); else n.add(i.id); return n; })} />
-            <Text as="span" size="sm" mono>{i.id}: {i.part}, {i.pointCount} points</Text>
-            <Toggle pressed={selected === i.id} onPressedChange={() => pick(i.id)}>Select {i.id}</Toggle>
-          </HStack>
-        ))}
-      </VStack>
-      <VStack gap="sm" data-testid="details">
-        {shown.map((i) => (
-          <VStack key={i.id} gap="xs" data-testid={`details-${i.id}`} data-selected={selected === i.id ? "true" : "false"}>
-            <Text as="p" size="sm" weight={selected === i.id ? "bold" : undefined}>{i.id} ({i.part})</Text>
-            {i.knots.map((k, n) => <Text key={`k${n}`} as="p" size="sm" mono data-testid={`detail-knot-${i.id}-${n}`}>knot {k.name ?? n}: at {r2(k.at[0])}, {r2(k.at[1])} · dir {r2(k.dir)} · width {r2(k.width)}</Text>)}
-            {i.ports.map((p) => <Text key={`p${p.name}`} as="p" size="sm" mono data-testid={`detail-port-${i.id}-${p.name}`}>port {p.name}: at {r2(p.at[0])}, {r2(p.at[1])}</Text>)}
-          </VStack>
-        ))}
-      </VStack>
-      <VStack gap="sm">
-        <Text as="p" size="sm" tone="secondary">advance {ins.advance} · lsb {ins.lsb} · rsb {ins.rsb}</Text>
-        {layers.diagnostics && (ins.diagnostics.length === 0
-          ? <Text as="p" size="sm">No problems</Text>
-          : <ul data-testid="diagnostics">{ins.diagnostics.map((d, n) => <li key={n}>{d.message}</li>)}</ul>)}
-      </VStack>
-      {layers.knots && Object.values(lockedKnots ?? {}).map((reason) => <Text key={reason} as="p" size="sm" tone="secondary">{reason}</Text>)}
+          </svg>
+      </div>
       {errors.length > 0 && <Alert subtheme="error"><Alert.Description>{errors.map((m) => <div key={m}>{m}</div>)}</Alert.Description></Alert>}
       {layers.diagnostics && ins.diagnostics.some((d) => d.severity === "error") && <Alert subtheme="error"><Alert.Description>This glyph has errors; the drawing shows what could be built.</Alert.Description></Alert>}
+      <Accordion type="multiple" defaultValue={["layers", "parts", "details", "diagnostics"]} items={[
+        { value: "layers", title: <Heading icon={Layers}>Layers</Heading>, content: <VStack gap="md">
+              <HStack gap="md" wrap>
+                {LAYERS.map((l) => <Switch key={l.id} label={l.label} checked={layers[l.id]} onChange={(on) => toggle(l.id, on)} />)}
+              </HStack>
+              {layers.guides && (
+                <HStack gap="md" wrap data-testid="guide-legend">
+                  {GUIDES.map((g) => (
+                    <HStack key={g.id} gap="xs" align="center">
+                      {/* toolcrib has no colour swatch; a themed-size box with the guide's wheel colour. */}
+                      <span data-guide-swatch={g.id} data-color={colors.guides[g.id]} style={{ display: "inline-block", width: "0.75rem", height: "0.75rem", borderRadius: "var(--ai-radius-sm)", background: colors.guides[g.id] }} />
+                      <Text as="span" size="sm">{g.label}</Text>
+                    </HStack>
+                  ))}
+                </HStack>
+              )}
+        </VStack> },
+        { value: "parts", title: <Heading icon={ListChecks}>Parts</Heading>, content: (
+              <VStack gap="sm" data-testid="parts-list">
+                {ins.instances.map((i) => (
+                  <HStack key={i.id} gap="md" align="center" data-testid={`part-row-${i.id}`}>
+                    {/* toolcrib has no colour swatch; a themed-size box with the part's wheel colour. */}
+                    <span data-testid={`part-swatch-${i.id}`} data-color={colorOf(i.id).stroke} style={{ display: "inline-block", width: "0.75rem", height: "0.75rem", borderRadius: "var(--ai-radius-sm)", background: colorOf(i.id).stroke }} />
+                    <Checkbox label={`Show ${i.id}`} checked={!hidden.has(i.id)} onChange={(on) => setHidden((h) => { const n = new Set(h); if (on) n.delete(i.id); else n.add(i.id); return n; })} />
+                    <Text as="span" size="sm" mono>{i.id}: {i.part}, {i.pointCount} points</Text>
+                    <Toggle pressed={selected === i.id} onPressedChange={() => pick(i.id)}>Select {i.id}</Toggle>
+                  </HStack>
+                ))}
+              </VStack>
+        ) },
+        { value: "details", title: <Heading icon={ListTree}>Details</Heading>, content: (
+              <VStack gap="sm" data-testid="details">
+                {shown.map((i) => (
+                  <VStack key={i.id} gap="xs" data-testid={`details-${i.id}`} data-selected={selected === i.id ? "true" : "false"}>
+                    <Text as="p" size="sm" weight={selected === i.id ? "bold" : undefined}>{i.id} ({i.part})</Text>
+                    {i.knots.map((k, n) => <Text key={`k${n}`} as="p" size="sm" mono data-testid={`detail-knot-${i.id}-${n}`}>knot {k.name ?? n}: at {r2(k.at[0])}, {r2(k.at[1])} · dir {r2(k.dir)} · width {r2(k.width)}</Text>)}
+                    {i.ports.map((p) => <Text key={`p${p.name}`} as="p" size="sm" mono data-testid={`detail-port-${i.id}-${p.name}`}>port {p.name}: at {r2(p.at[0])}, {r2(p.at[1])}</Text>)}
+                  </VStack>
+                ))}
+              </VStack>
+        ) },
+        { value: "diagnostics", title: <Heading icon={Stethoscope}>Diagnostics</Heading>, content: <VStack gap="sm">
+              <VStack gap="sm">
+                <Text as="p" size="sm" tone="secondary">advance {ins.advance} · lsb {ins.lsb} · rsb {ins.rsb}</Text>
+                {layers.diagnostics && (ins.diagnostics.length === 0
+                  ? <Text as="p" size="sm">No problems</Text>
+                  : <ul data-testid="diagnostics">{ins.diagnostics.map((d, n) => <li key={n}>{d.message}</li>)}</ul>)}
+              </VStack>
+              {layers.knots && Object.values(lockedKnots ?? {}).map((reason) => <Text key={reason} as="p" size="sm" tone="secondary">{reason}</Text>)}
+        </VStack> },
+      ]} />
     </Content>
   );
 }
