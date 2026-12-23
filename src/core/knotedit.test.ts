@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { planKnotEdit } from "./knotedit.ts";
+import { knotLocks, planKnotEdit } from "./knotedit.ts";
 
 // Tiny expect over node:assert (src/core tests run under node:test, not vitest).
 const expect = (a: unknown) => ({
@@ -254,5 +254,32 @@ describe("planKnotEdit: bad addresses", () => {
 
   it("source that is not YAML is an error, not a throw", () => {
     expect(planKnotEdit("{ a: [", "C", "body", 0, { x: 1 }, ctx).ok).toBe(false);
+  });
+});
+
+// knotLocks(source, glyph): Record<"<instance>:<knotIndex>", reason>. A knot is listed when EITHER coordinate is not
+// `<ratio literal> * <name>`; the reason names the glyph, instance, knot name (or index), the offending expression and says "locked".
+describe("knotLocks", () => {
+  it("lists exactly the knots with a non-ratio coordinate: crown y, side x, base y, lower x", () => {
+    assert.deepEqual(Object.keys(knotLocks(SOURCE, "C")).sort(), ["body:1", "body:2", "body:3", "body:4"]);
+  });
+
+  it("knot 0 (head, both ratio forms) is absent", () => {
+    assert.equal("body:0" in knotLocks(SOURCE, "C"), false);
+  });
+
+  it("each reason names glyph, instance, knot, the offending expression and says locked", () => {
+    const l = knotLocks(SOURCE, "C");
+    const want: [string, string, string][] = [["body:1", "crown", "cap_height + overshoot - hairline / 2"], ["body:2", "side", "stem / 2"], ["body:3", "base", "hairline / 2 - overshoot"], ["body:4", "lower", "width"]];
+    for (const [key, name, expr] of want) {
+      const r = l[key]!;
+      for (const part of ["C", "body", name, expr, "locked"]) assert.ok(r.includes(part), `${key}: reason ${JSON.stringify(r)} lacks ${part}`);
+    }
+  });
+
+  it("is deterministic and does not change for another glyph name or bad source", () => {
+    assert.deepEqual(knotLocks(SOURCE, "C"), knotLocks(SOURCE, "C"));
+    assert.deepEqual(knotLocks(SOURCE, "Z"), {});
+    assert.deepEqual(knotLocks("{ a: [", "C"), {});
   });
 });

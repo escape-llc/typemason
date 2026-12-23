@@ -364,3 +364,96 @@ describe("Open glyph", () => {
     expect(screen.queryByRole("button", { name: "Open glyph" })).toBeNull();
   });
 });
+
+// Knot editing in the app (issue #96 slice B). Expected values come from the unedited glyph's own drawing (read from the
+// first render) and the bundled foundry/glyphs/C_.yaml: head is `[0.9 * width, 0.77 * cap_height]`, so dropping it at
+// 8/9 of its x and 0.7/0.77 of its y means ratios exactly 0.8 and 0.7 whatever width and cap_height are.
+import { readFileSync } from "node:fs";
+import { vi, beforeAll } from "vitest";
+
+describe("Knot editing in the app", () => {
+  beforeAll(() => {
+    if (!("PointerEvent" in window)) {
+      class PE extends MouseEvent { pointerId: number; constructor(t: string, i: PointerEventInit = {}) { super(t, i); this.pointerId = i.pointerId ?? 1; } }
+      (window as unknown as { PointerEvent: unknown }).PointerEvent = PE;
+    }
+  });
+  const ORIGINAL = readFileSync("foundry/glyphs/C_.yaml", "utf8");
+  const SCALE = 2;
+  const text = (role: string) => screen.queryAllByRole(role).filter((e) => (e.textContent ?? "").trim() !== "" && !e.hasAttribute("data-ai-testid"));
+
+  /** Open glyph C of arcs through Unicode: select the built codepoint, press Open glyph when that step still exists. */
+  function openC() {
+    navTo(/Unicode/);
+    fireEvent.click(screen.getByRole("button", { name: "C U+0043 built" }));
+    const open = screen.queryByRole("button", { name: "Open glyph" });
+    if (open) fireEvent.click(open);
+    return screen.getByRole("heading", { name: "Glyph C (arcs)" });
+  }
+  const dot = (n: number) => screen.getByTestId(`knot-body-${n}`);
+  const pos = (n: number) => ({ x: Number(dot(n).getAttribute("cx")), y: Number(dot(n).getAttribute("cy")) });
+
+  function stubSvg() {
+    const svg = screen.getByRole("img", { name: /^C / });
+    const [vx, vy, vw, vh] = svg.getAttribute("viewBox")!.split(/\s+/).map(Number) as [number, number, number, number];
+    svg.getBoundingClientRect = () => ({ left: 10, top: 20, width: vw * SCALE, height: vh * SCALE, right: 10 + vw * SCALE, bottom: 20 + vh * SCALE, x: 10, y: 20, toJSON() {} }) as DOMRect;
+    return { svg, client: (fx: number, fy: number) => ({ clientX: 10 + (fx - vx) * SCALE, clientY: 20 + (-fy - vy) * SCALE }) };
+  }
+  function dragHead() {
+    const { svg, client } = stubSvg();
+    const from = pos(0), to = { x: (from.x * 8) / 9, y: (from.y * 0.7) / 0.77 };
+    fireEvent.pointerDown(dot(0), { pointerId: 1, ...client(from.x, from.y) });
+    fireEvent.pointerMove(svg, { pointerId: 1, ...client(to.x, to.y) });
+    fireEvent.pointerUp(svg, { pointerId: 1, ...client(to.x, to.y) });
+    return { from, to };
+  }
+  const launcher = (writeSource: (p: string, t: string) => Promise<void>) => ({ start: async () => ({ path: "C:/ws", files: foundryFiles() }), openFolder: async () => null, writeSource });
+  async function openCWith(l: ReturnType<typeof launcher>) {
+    render(<App launcher={l} />);
+    await screen.findByTestId("count-Part");
+    openC();
+  }
+
+  it("locks the knots whose YAML is not <ratio> * <name> and shows why; the head knot is free", () => {
+    render(<App />);
+    openC();
+    for (const n of [1, 2, 3, 4]) expect(dot(n).getAttribute("data-locked"), `knot ${n}`).toBe("true");
+    expect(dot(0).getAttribute("data-locked")).not.toBe("true");
+    const shows = (...parts: string[]) => Array.from(document.body.querySelectorAll("*")).some((e) => { const t = e.textContent ?? ""; return t.length < 500 && parts.every((p) => t.includes(p)); });
+    expect(shows("side", "stem / 2", "locked")).toBe(true);
+    expect(shows("base", "hairline / 2 - overshoot", "locked")).toBe(true);
+    expect(shows("crown", "cap_height + overshoot - hairline / 2", "locked")).toBe(true);
+    expect(shows("lower", "locked")).toBe(true);
+  });
+
+  it("dragging the head knot moves the drawn knot to the dropped place and shows no error", async () => {
+    render(<App />);
+    openC();
+    const { to } = dragHead();
+    await waitFor(() => expect(Math.abs(pos(0).x - to.x)).toBeLessThan(0.5));
+    expect(pos(0).y).toBeCloseTo(to.y, 0);
+    expect(text("alert")).toHaveLength(0);
+  });
+
+  it("writes glyphs/C_.yaml once, changing only the head ratios and never a raw number", async () => {
+    const writeSource = vi.fn<(p: string, t: string) => Promise<void>>().mockResolvedValue();
+    await openCWith(launcher(writeSource));
+    const { from, to } = dragHead();
+    await waitFor(() => expect(writeSource).toHaveBeenCalledTimes(1));
+    const [path, out] = writeSource.mock.calls[0]!;
+    expect(path).toBe("glyphs/C_.yaml");
+    expect(out).toBe(ORIGINAL.replace("at: [0.9 * width, 0.77 * cap_height]", "at: [0.8 * width, 0.7 * cap_height]"));
+    for (const raw of [from.x, from.y, to.x, to.y]) expect(out).not.toContain(String(raw));
+  });
+
+  it("a writeSource that rejects shows an alert naming the path and leaves the drawing unchanged", async () => {
+    const writeSource = vi.fn<(p: string, t: string) => Promise<void>>().mockRejectedValue(new Error("disk full"));
+    await openCWith(launcher(writeSource));
+    const before = pos(0);
+    dragHead();
+    await waitFor(() => expect(text("alert").length).toBeGreaterThan(0));
+    expect(text("alert").map((a) => a.textContent).join(" ")).toContain("glyphs/C_.yaml");
+    expect(pos(0)).toEqual(before);
+    expect(writeSource).toHaveBeenCalledTimes(1);
+  });
+});
