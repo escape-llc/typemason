@@ -78,6 +78,25 @@ describe("glyphBox", () => {
   });
 });
 
+describe("glyphBox: each side of the union", () => {
+  it("reaches the baseline for a glyph floating above it", () => {
+    // x 50..450 with advance 500 gives 0..500; y 400..700 plus (0,0) gives 0..700; padded: x -100, y -100, w 700, h 900
+    expect(glyphBox(ins({ minX: 50, minY: 400, maxX: 450, maxY: 700 }, 500))).toEqual({ x: -100, y: -100, w: 700, h: 900 });
+  });
+  it("reaches the baseline for a glyph entirely below it", () => {
+    // x 0..200 (advance 200), y -300..-100 plus 0 gives -300..0; padded: x -100, y -400, w 400, h 500
+    expect(glyphBox(ins({ minX: 0, minY: -300, maxX: 200, maxY: -100 }, 200))).toEqual({ x: -100, y: -400, w: 400, h: 500 });
+  });
+  it("uses bbox maxX when the advance is smaller, and the origin when minX > 0", () => {
+    // x 100..600 plus 0 and 300 gives 0..600, y 0..100; padded: x -100, y -100, w 800, h 300
+    expect(glyphBox(ins({ minX: 100, minY: 0, maxX: 600, maxY: 100 }, 300))).toEqual({ x: -100, y: -100, w: 800, h: 300 });
+  });
+  it("extends left of the origin when the bbox does", () => {
+    // x -80..300 (advance 300), y 0..100; padded: x -180, y -100, w 580, h 300
+    expect(glyphBox(ins({ minX: -80, minY: 0, maxX: 200, maxY: 100 }, 300))).toEqual({ x: -180, y: -100, w: 580, h: 300 });
+  });
+});
+
 describe("parseLayers", () => {
   const defaults = { outline: true, skeleton: true, knots: true, handles: false, ports: false, guides: true, diagnostics: true };
   it("gives the defaults for null and for bad JSON", () => {
