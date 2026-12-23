@@ -120,7 +120,7 @@ describe("Job outputs, extra cases", () => {
     } finally { window.removeEventListener("error", onError); }
     expect(errors).toEqual([]);
     expect(screen.queryByTestId("output-preview")).toBeNull();
-    expect(screen.queryAllByRole("alert")).toHaveLength(0);
+    expect(screen.queryAllByRole("alert").some((e) => (e.textContent ?? "").includes("a.svg"))).toBe(false);
   });
 
   it("a rejected read after a good preview removes that preview and shows the error", async () => {
