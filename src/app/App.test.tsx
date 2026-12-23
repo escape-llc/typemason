@@ -195,3 +195,100 @@ describe("Unicode view", () => {
     expect(screen.queryByRole("heading", { name: "Unicode (arcs)" })).toBeNull();
   });
 });
+
+// Launcher (issue #92). Expected values come from the slice 92 contract and hand reasoning. The full bundled foundry has
+// Font: 4 (arcs, first-slice, round, straight; see the Overview cases above). The "small" set is the same foundry minus
+// fonts/round.yaml and fonts/straight.yaml: nothing references a Font document, so only the Font count changes, to 2.
+import { waitFor } from "@testing-library/react";
+import { foundryFiles } from "./foundry.ts";
+import type { LaunchResult } from "./workspace/launch.ts";
+
+describe("Launcher", () => {
+  const full = (): LaunchResult => ({ path: "C:/ws/full", files: foundryFiles() });
+  const small = (): LaunchResult => ({
+    path: "D:/ws/small",
+    files: foundryFiles().filter((f) => f.path !== "fonts/round.yaml" && f.path !== "fonts/straight.yaml"),
+  });
+  const font = () => screen.getByTestId("count-Font").textContent;
+  const path = () => screen.getByTestId("workspace-path").textContent;
+  const openFolderButton = () => screen.getByRole("button", { name: "Open folder" });
+  const ready = () => screen.findByTestId("count-Part");
+  // The toolcrib shell already renders empty live regions, so look only at ones that carry text.
+  const withText = (role: string) => screen.queryAllByRole(role).filter((e) => (e.textContent ?? "").trim() !== "");
+  const alertText = () => withText("alert").map((e) => e.textContent).join(" | ");
+
+  it("shows a loading status first, then the Overview counts of the started workspace", async () => {
+    let resolve!: (r: LaunchResult) => void;
+    const launcher = { start: () => new Promise<LaunchResult>((r) => { resolve = r; }), openFolder: async () => null };
+    render(<App launcher={launcher} />);
+    expect(withText("status").map((e) => e.textContent).join(" | ")).toMatch(/loading workspace/i);
+    expect(screen.queryByTestId("count-Part")).toBeNull();
+    resolve(full());
+    await ready();
+    expect(screen.getByTestId("count-Part").textContent).toBe("Part: 24");
+    expect(font()).toBe("Font: 4");
+    expect(screen.queryByText(/loading workspace/i)).toBeNull();
+  });
+
+  it("shows the workspace path in the header", async () => {
+    render(<App launcher={{ start: async () => full(), openFolder: async () => null }} />);
+    await ready();
+    expect(path()).toContain("C:/ws/full");
+  });
+
+  it("shows a notice in an alert", async () => {
+    render(<App launcher={{ start: async () => ({ ...full(), notice: 'Workspace "X" was not found; opened the default workspace.' }), openFolder: async () => null }} />);
+    await ready();
+    expect(alertText()).toContain('Workspace "X" was not found; opened the default workspace.');
+  });
+
+  it("Open folder replaces the workspace: counts and path change, the notice is cleared", async () => {
+    const launcher = { start: async () => ({ ...full(), notice: "careful now" }), openFolder: async () => small() };
+    render(<App launcher={launcher} />);
+    await ready();
+    expect(font()).toBe("Font: 4");
+    expect(alertText()).toContain("careful now");
+    fireEvent.click(openFolderButton());
+    await waitFor(() => expect(font()).toBe("Font: 2"));
+    expect(path()).toContain("D:/ws/small");
+    expect(path()).not.toContain("C:/ws/full");
+    expect(screen.queryByText(/careful now/)).toBeNull();
+    expect(alertText()).toBe("");
+  });
+
+  it("a null result from Open folder changes nothing", async () => {
+    let calls = 0;
+    const launcher = { start: async () => ({ ...full(), notice: "keep me" }), openFolder: async () => { calls++; return null; } };
+    render(<App launcher={launcher} />);
+    await ready();
+    fireEvent.click(openFolderButton());
+    await waitFor(() => expect(calls).toBe(1));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(font()).toBe("Font: 4");
+    expect(path()).toContain("C:/ws/full");
+    expect(alertText()).toContain("keep me");
+  });
+
+  it("a rejected start() shows its message in an alert and no workspace", async () => {
+    render(<App launcher={{ start: async () => { throw new Error("disk exploded"); }, openFolder: async () => null }} />);
+    await waitFor(() => expect(alertText()).toContain("disk exploded"));
+    expect(screen.queryByTestId("count-Part")).toBeNull();
+  });
+
+  it("a rejected openFolder() shows its message in an alert and keeps the previous workspace", async () => {
+    const launcher = { start: async () => full(), openFolder: async (): Promise<LaunchResult | null> => { throw new Error("not a workspace"); } };
+    render(<App launcher={launcher} />);
+    await ready();
+    fireEvent.click(openFolderButton());
+    await waitFor(() => expect(alertText()).toContain("not a workspace"));
+    expect(font()).toBe("Font: 4");
+    expect(path()).toContain("C:/ws/full");
+  });
+
+  it("without a launcher there is no Open folder button and the bundled foundry shows at once", () => {
+    render(<App />);
+    expect(screen.queryByRole("button", { name: "Open folder" })).toBeNull();
+    expect(screen.getByTestId("count-Part").textContent).toBe("Part: 24");
+    expect(alertText()).toBe("");
+  });
+});
