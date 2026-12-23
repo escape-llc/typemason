@@ -327,3 +327,19 @@ describe("Jobs in the app", () => {
     expect(screen.queryByTestId("count-Part")).toBeNull();
   });
 });
+
+// Job outputs (issue #93 slice C): App passes `readOutput` through to the Jobs view.
+describe("Job outputs in the app", () => {
+  it("a readOutput prop reaches the Jobs view, so clicking an svg output shows the preview", async () => {
+    const done = { id: "j1", kind: "export", status: "succeeded" as const, phase: "", progress: 1, log: [], diagnostics: [], outputs: ["build/p.svg"] };
+    const jobs: JobClient = { jobs: () => [done], notices: () => [], subscribe: () => () => {}, run: async () => "x", cancel: () => {}, dispose: () => {} };
+    render(<App jobs={jobs} readOutput={async () => "<svg/>"} />);
+    for (const role of ["link", "button", "menuitem", "tab"]) {
+      const hit = screen.queryAllByRole(role, { name: /^Jobs$/ })[0];
+      if (hit) { fireEvent.click(hit); break; }
+    }
+    fireEvent.click(screen.getByRole("button", { name: "build/p.svg" }));
+    const pv = await screen.findByTestId("output-preview");
+    expect(pv.querySelector("img")!.getAttribute("alt")).toBe("build/p.svg");
+  });
+});
