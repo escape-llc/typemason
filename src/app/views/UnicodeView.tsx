@@ -6,7 +6,7 @@ import { codepointLabel, groupCodepoints } from "./unicode.ts";
 
 const SUBTHEME = { built: undefined, error: "error", missing: "warning" } as const;
 
-export function UnicodeView({ fonts, codepoints }: { fonts: string[]; codepoints: Record<string, CodepointEntry[]> }) {
+export function UnicodeView({ fonts, codepoints, onOpenGlyph }: { fonts: string[]; codepoints: Record<string, CodepointEntry[]>; onOpenGlyph?: (font: string, glyph: string) => void }) {
   const [font, setFont] = useState(fonts[0] ?? "");
   const [picked, setPicked] = useState<CodepointEntry | null>(null);
   const groups = groupCodepoints(codepoints[font] ?? []);
@@ -23,6 +23,7 @@ export function UnicodeView({ fonts, codepoints }: { fonts: string[]; codepoints
       <div data-testid="unicode-detail">
         {picked ? `${codepointLabel(picked.codepoint)} ${picked.char} · glyph ${picked.glyph || "none"} · ${picked.status}` : ""}
       </div>
+      {picked && picked.glyph && onOpenGlyph && <div><Button variant="outline" size="sm" onClick={() => onOpenGlyph(font, picked.glyph)}>Open glyph</Button></div>}
       <VStack gap="md">
         {groups.map((g) => (
           <CardSimple key={g.class} title={g.label} subtitle={`${g.built} built, ${g.error} error, ${g.missing} missing`}>
