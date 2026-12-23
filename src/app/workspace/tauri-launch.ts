@@ -10,7 +10,8 @@ import { TauriWorkspace, openWorkspace, tauriFsPort } from "./tauri-workspace.ts
 
 const slashes = (p: string) => p.replace(/\\/g, "/").replace(/\/+$/, "");
 
-export function tauriLauncher(): Launcher {
+export function tauriLauncher(): Launcher & { workspacePath(): string } {
+  let current = "";
   const dataDir = async () => { const d = slashes(await appDataDir()); await openWorkspace(d); return d; };
   const settingsPath = async () => `${await dataDir()}/app-settings.json`;
   const enc = new TextEncoder();
@@ -38,10 +39,11 @@ export function tauriLauncher(): Launcher {
         write: (p, t) => port.writeFile(p, enc.encode(t)),
       });
     },
-    async load(path) { await openWorkspace(path); return new TauriWorkspace(tauriFsPort(path)).readDocuments(); },
+    async load(path) { await openWorkspace(path); current = path; return new TauriWorkspace(tauriFsPort(path)).readDocuments(); },
   };
 
   return {
+    workspacePath: () => current,
     start: () => startup(deps),
     async openFolder() {
       const picked = await open({ directory: true, multiple: false });

@@ -292,3 +292,38 @@ describe("Launcher", () => {
     expect(alertText()).toBe("");
   });
 });
+
+// Jobs panel (issue #93 slice B). Expected values come from the slice B contract: the Jobs sidebar item exists only with a `jobs` client,
+// sits between Unicode and Diagnostics, and its view has the three Run buttons.
+import type { JobClient } from "./jobs/client.ts";
+
+describe("Jobs in the app", () => {
+  const stub = (): JobClient => ({ jobs: () => [], notices: () => [], subscribe: () => () => {}, run: async () => "x", cancel: () => {}, dispose: () => {} });
+  const navItem = (name: RegExp): HTMLElement => {
+    for (const role of ["link", "button", "menuitem", "tab"]) {
+      const hit = screen.queryAllByRole(role, { name })[0];
+      if (hit) return hit;
+    }
+    throw new Error(`no sidebar item named ${name}`);
+  };
+  const hasNav = (name: RegExp) => ["link", "button", "menuitem", "tab"].some((r) => screen.queryAllByRole(r, { name }).length > 0);
+
+  it("has no Jobs item without a jobs client", () => {
+    render(<App />);
+    expect(hasNav(/^Jobs$/)).toBe(false);
+  });
+
+  it("has a Jobs item between Unicode and Diagnostics when a jobs client is given", () => {
+    render(<App jobs={stub()} />);
+    const u = navItem(/Unicode/), j = navItem(/^Jobs$/), d = navItem(/Diagnostics/);
+    expect(u.compareDocumentPosition(j) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(j.compareDocumentPosition(d) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("selecting Jobs shows the Run buttons and hides the Overview", () => {
+    render(<App jobs={stub()} />);
+    fireEvent.click(navItem(/^Jobs$/));
+    for (const k of ["check", "export", "compile"]) expect(screen.getByRole("button", { name: `Run ${k}` })).toBeTruthy();
+    expect(screen.queryByTestId("count-Part")).toBeNull();
+  });
+});
