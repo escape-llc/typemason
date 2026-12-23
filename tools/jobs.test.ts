@@ -176,3 +176,55 @@ test("node job results are plain JSON", async () => {
     assert.deepEqual(JSON.parse(JSON.stringify(j.items)), j.items);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
+
+
+test("compile job: back-end output lines become phase \"log\" events with no progress, during the build phase", async () => {
+  const root = tmpRoot();
+  try {
+    writeFileSync(join(root, "typemason.settings.json"), JSON.stringify({ version: 1, defaultBackend: "talk", backends: { talk: { kind: "fontc", output: "variable",
+      command: [process.execPath, "-e", "console.log('hello-out'); console.error('hello-err'); require('fs').writeFileSync(process.argv[3], 'stub')"] } } }));
+    const j = await quiet(() => runJob(root, "compile", { font: "straight" }));
+    assert.equal(j.result.ok, true, JSON.stringify(j.result.diagnostics));
+    const logs = j.events.filter((e) => e.phase === "log");
+    for (const want of ["hello-out", "hello-err"]) {
+      const hit = logs.filter((e) => e.message === want);
+      assert.equal(hit.length, 1, want);
+      assert.equal(hit[0]!.progress, undefined);
+    }
+    assert.deepEqual(j.events.map((e) => e.seq), j.events.map((_, i) => i));
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("cancel while the back-end is running kills the child and ends the job cancelled, promptly", { timeout: 60000 }, async () => {
+  const root = tmpRoot();
+  const pidFile = join(root, "child.pid");
+  let pid = 0;
+  try {
+    writeFileSync(join(root, "typemason.settings.json"), JSON.stringify({ version: 1, defaultBackend: "slow", backends: { slow: { kind: "fontc", output: "variable",
+      command: [process.execPath, "-e", `require('fs').writeFileSync(${JSON.stringify(pidFile)}, String(process.pid)); setTimeout(() => {}, 120000)`] } } }));
+    const runner = createJobRunner(nodeJobHandlers(root));
+    const items: Item[] = [];
+    const done = quiet(async () => { for await (const x of runner.run({ id: "s", kind: "compile", args: { font: "straight" } })) items.push(x); });
+    const t0 = Date.now();
+    while (!(existsSync(pidFile) && readFileSync(pidFile, "utf8").length > 0)) {
+      if (Date.now() - t0 > 40000) throw new Error("the fake back-end never started");
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    pid = Number(readFileSync(pidFile, "utf8"));
+    assert.equal(runner.cancel("s"), true);
+    const t1 = Date.now();
+    await Promise.race([done, new Promise((_, rej) => setTimeout(() => rej(new Error("the job did not end within 10s of the cancel")), 10000))]);
+    assert.ok(Date.now() - t1 < 10000);
+    const result = items[items.length - 1] as JobResult;
+    assert.ok(isResult(result));
+    assert.equal(result.cancelled, true);
+    assert.equal(result.ok, false);
+    const t2 = Date.now();
+    const alive = () => { try { process.kill(pid, 0); return true; } catch { return false; } };
+    while (alive() && Date.now() - t2 < 5000) await new Promise((r) => setTimeout(r, 25));
+    assert.equal(alive(), false, "the child process is gone");
+  } finally {
+    if (pid) { try { process.kill(pid); } catch { /* already gone */ } }
+    rmSync(root, { recursive: true, force: true });
+  }
+});

@@ -60,3 +60,17 @@ test("one font failing does not stop the others, and the CLI exits non-zero", as
     assert.match(cli.stderr, /no such Font/);
   } finally { rmSync(wr, { recursive: true, force: true }); }
 });
+
+
+test("compileFonts passes each non-empty line the command prints (stdout and stderr) to onLog, in a trailing argument", async () => {
+  const wr = tmpRoot();
+  try {
+    const ws = new NodeWorkspace(wr);
+    const lines: string[] = [];
+    const r = await quiet(() => compileFonts(ws, "straight", (_d, ttf) => node(`console.log("out-one"); console.error("err-two"); console.log(""); require("fs").writeFileSync(${JSON.stringify(ttf)}, "x")`), false, undefined, undefined, (l) => lines.push(l)));
+    assert.deepEqual(r.problems, []);
+    assert.ok(lines.includes("out-one") && lines.includes("err-two"), JSON.stringify(lines));
+    assert.ok(lines.every((l) => l.trim().length > 0), "no empty lines");
+    assert.equal(lines.filter((l) => l === "out-one").length, 1);
+  } finally { rmSync(wr, { recursive: true, force: true }); }
+});
