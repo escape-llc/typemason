@@ -1,4 +1,5 @@
-import { Block, CardSimple, Grid, Stat, Text, VStack } from "#toolcrib";
+import { LayoutDashboard } from "lucide-react";
+import { Block, CardSimple, Grid, HStack, Stat, Text, VStack } from "#toolcrib";
 import type { Summary } from "../foundry.ts";
 
 const KINDS = ["Part", "Filter", "Glyph", "Flavor", "Font"] as const;
@@ -6,7 +7,7 @@ const KINDS = ["Part", "Filter", "Glyph", "Flavor", "Font"] as const;
 export function OverviewView({ counts, errors, warnings }: { counts: Summary["counts"]; errors: number; warnings: number }) {
   return (
     <VStack gap="md">
-      <Text as="p" size="xl" weight="bold">Overview</Text>
+      <HStack gap="sm" align="center"><LayoutDashboard aria-hidden size={22} /><Text as="p" size="xl" weight="bold">Overview</Text></HStack>
       <Text as="p" tone="secondary">Sample foundry loaded through the core.</Text>
       <CardSimple title="Documents" subtitle="loaded from the foundry">
         <Grid columns="auto-fit" minColWidth="10rem" gap="md" aria-label="document counts">

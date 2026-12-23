@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useReducer, useRef, useState } from "react";
 import { Alert, Button, CardSimple, Content, HStack, Progress, Text, VStack } from "#toolcrib";
+import { ListChecks, Play, Square } from "lucide-react";
+import { PageHeading } from "./PageHeading.tsx";
 import type { JobClient, JobState, JobStatus } from "../jobs/client.ts";
 
 const KINDS = ["check", "export", "compile"] as const;
@@ -14,7 +16,7 @@ function JobCard({ job, client, onOutput }: { job: JobState; client: JobClient; 
       <VStack gap="sm">
         <Progress aria-label={`${job.kind} progress`} value={Math.round(job.progress * 100)} max={100} subtheme={SUBTHEME[job.status]} />
         <Text as="p" size="sm" tone="secondary">{errors} errors, {warnings} warnings</Text>
-        {job.status === "running" && <HStack gap="sm"><Button variant="outline" size="sm" onClick={() => client.cancel(job.id)}>Cancel</Button></HStack>}
+        {job.status === "running" && <HStack gap="sm"><Button variant="outline" size="sm" leadingIcon={<Square aria-hidden size={14} />} onClick={() => client.cancel(job.id)}>Cancel</Button></HStack>}
         {job.outputs.length > 0 && (
           <VStack gap="sm">
             <Text as="span" size="sm" weight="bold">Outputs</Text>
@@ -47,9 +49,9 @@ export function JobsView({ client, readOutput }: { client: JobClient; readOutput
   };
   return (
     <Content gap="md">
-      <h2>Jobs</h2>
+      <PageHeading icon={ListChecks}>Jobs</PageHeading>
       <HStack gap="sm">
-        {KINDS.map((k) => <Button key={k} variant="outline" onClick={() => { void client.run(k); }}>{`Run ${k}`}</Button>)}
+        {KINDS.map((k) => <Button key={k} variant="outline" leadingIcon={<Play aria-hidden size={14} />} onClick={() => { void client.run(k); }}>{`Run ${k}`}</Button>)}
       </HStack>
       {notices.map((n, i) => <Alert key={i} subtheme="warning"><Alert.Description>{n}</Alert.Description></Alert>)}
       {readError && <Alert subtheme="error"><Alert.Description>{readError}</Alert.Description></Alert>}
