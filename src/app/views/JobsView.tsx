@@ -56,7 +56,8 @@ export function JobsView({ client, readOutput }: { client: JobClient; readOutput
       {preview && (
         <div data-testid="output-preview">
           <h3>{preview.path}</h3>
-          <img alt={preview.path} src={preview.src} />
+          {/* No toolcrib image component exists; fit the proof to the panel width (proofs are very wide strips). */}
+          <img alt={preview.path} src={preview.src} style={{ maxWidth: "100%", height: "auto" }} />
         </div>
       )}
       {[...jobs].reverse().map((j) => <JobCard key={j.id} job={j} client={client} onOutput={onOutput} />)}
