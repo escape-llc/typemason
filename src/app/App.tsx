@@ -1,20 +1,33 @@
-import { foundryFiles, summarize } from "./foundry.ts";
-
-const KINDS = ["Part", "Filter", "Glyph", "Flavor", "Font"] as const;
+"use client";
+import { useMemo, useState } from "react";
+import { AppShell, Sidebar, ToolcribProvider } from "#toolcrib";
+import { foundryFiles, loadFoundry } from "./foundry.ts";
+import { diagnosticRows, totals } from "./views/diagnostics.ts";
+import { OverviewView } from "./views/OverviewView.tsx";
+import { DiagnosticsView } from "./views/DiagnosticsView.tsx";
 
 export function App() {
-  const s = summarize(foundryFiles());
+  const [view, setView] = useState<"overview" | "diagnostics">("overview");
+  const loaded = useMemo(() => loadFoundry(foundryFiles()), []);
+  const rows = useMemo(() => diagnosticRows(loaded.diagnostics), [loaded]);
+  const t = totals(rows);
   return (
-    <main style={{ fontFamily: "system-ui, sans-serif", padding: "1rem 2rem" }}>
-      <h1>Typemason</h1>
-      <p>Sample foundry loaded through the core.</p>
-      <ul aria-label="document counts">
-        {KINDS.map((k) => <li key={k} data-testid={`count-${k}`}>{k}: {s.counts[k]}</li>)}
-      </ul>
-      <h2>Diagnostics ({s.diagnostics.length}, {s.errors} error)</h2>
-      <ul aria-label="diagnostics">
-        {s.diagnostics.map((d) => <li key={d}><code>{d}</code></li>)}
-      </ul>
-    </main>
+    <ToolcribProvider>
+      <AppShell layout="sidebar-left">
+        <AppShell.Header>Typemason</AppShell.Header>
+        <AppShell.Sidebar>
+          <Sidebar
+            aria-label="Views" activeId={view}
+            onItemClick={(id) => setView(id === "diagnostics" ? "diagnostics" : "overview")}
+            items={[{ id: "overview", label: "Overview" }, { id: "diagnostics", label: `Diagnostics (${t.total})` }]}
+          />
+        </AppShell.Sidebar>
+        <AppShell.Main>
+          {view === "overview"
+            ? <OverviewView counts={loaded.counts} errors={t.errors} warnings={t.warnings} />
+            : <DiagnosticsView rows={rows} />}
+        </AppShell.Main>
+      </AppShell>
+    </ToolcribProvider>
   );
 }
