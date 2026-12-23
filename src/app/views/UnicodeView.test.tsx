@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { ToolcribProvider } from "#toolcrib";
 import type { CodepointEntry } from "@core/index.ts";
 import { UnicodeView } from "./UnicodeView.tsx";
@@ -47,16 +47,17 @@ describe("UnicodeView accordion", () => {
     expect(cell("1 U+0031 built")).toBeTruthy();
   });
 
-  it("collapsing one section hides its cells and leaves the others (and reopens)", () => {
+  it("collapsing one section hides its cells and leaves the others (and reopens)", async () => {
     show();
     fireEvent.click(header(/Uppercase letters/));
     expect(header(/Uppercase letters/).getAttribute("aria-expanded")).toBe("false");
-    expect(screen.queryByRole("button", { name: "B U+0042 built" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "C U+0043 error" })).toBeNull();
+    // The Accordion unmounts a closed panel only after its close animation, so wait for it.
+    await waitFor(() => expect(screen.queryByRole("button", { name: "B U+0042 built" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("button", { name: "C U+0043 error" })).toBeNull());
     expect(header(/Digits/).getAttribute("aria-expanded")).toBe("true");
     expect(cell("1 U+0031 built")).toBeTruthy();
     fireEvent.click(header(/Uppercase letters/));
-    expect(cell("B U+0042 built")).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "B U+0042 built" })).toBeTruthy();
   });
 });
 

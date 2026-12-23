@@ -537,7 +537,9 @@ describe("App chrome", () => {
     render(<App jobs={stubJobs()} />);
     const lead = () => within(screen.getByTestId("page-scroll"));
     // Overview has no heading element: its title text "Overview" sits next to an svg.lucide.
-    expect(lead().getByText(/^Overview$/).closest("div,h2,p,span")!.parentElement!.querySelector("svg.lucide")).not.toBeNull();
+    // "Overview" appears twice (the breadcrumb's current crumb and the page title); the title is the match outside the breadcrumb.
+    const title = lead().getAllByText(/^Overview$/).find((el) => !trail().contains(el))!;
+    expect(title.parentElement!.querySelector("svg.lucide") ?? title.querySelector("svg.lucide")).not.toBeNull();
     for (const [n, h] of [[/Unicode/, /^Unicode \(arcs\)$/], [/^Jobs$/, /^Jobs$/], [/Diagnostics/, /^Diagnostics/]] as const) {
       fireEvent.click(item(n));
       expect(lead().getByRole("heading", { name: h }).querySelector("svg.lucide"), String(n)).not.toBeNull();
