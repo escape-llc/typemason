@@ -456,4 +456,49 @@ describe("Knot editing in the app", () => {
     expect(pos(0)).toEqual(before);
     expect(writeSource).toHaveBeenCalledTimes(1);
   });
+
+  /** Pointer drag of knot head from its drawn place to (x, y) in font units. */
+  function dragHeadTo(x: number, y: number) {
+    const { svg, client } = stubSvg();
+    const from = pos(0);
+    fireEvent.pointerDown(dot(0), { pointerId: 1, ...client(from.x, from.y) });
+    fireEvent.pointerMove(svg, { pointerId: 1, ...client(x, y) });
+    fireEvent.pointerUp(svg, { pointerId: 1, ...client(x, y) });
+  }
+  function chooseMaster(name: string) {
+    const group = ["group", "radiogroup", "toolbar"].map((r) => screen.queryAllByRole(r, { name: /^master$/i })[0]).find(Boolean)!;
+    const item = ["radio", "button"].map((r) => within(group).queryAllByRole(r, { name })[0]).find(Boolean)!;
+    fireEvent.click(item);
+  }
+
+  it("the ratio comes from the master shown: in bold it is drop / width of bold", async () => {
+    const writeSource = vi.fn<(p: string, t: string) => Promise<void>>().mockResolvedValue();
+    await openCWith(launcher(writeSource));
+    const regularCx = pos(0).x; // 0.9 * width_regular
+    chooseMaster("bold");
+    const from = pos(0); // 0.9 * width_bold
+    expect(Math.abs(from.x - regularCx), "bold must be wider or narrower than regular").toBeGreaterThan(regularCx * 0.02);
+    const drop = (from.x * 8) / 9; // 0.8 * width_bold exactly; against regular it would be 0.8 * width_bold / width_regular
+    const wrong = Math.round(((drop / (regularCx / 0.9)) * 1000)) / 1000;
+    expect(Math.abs(wrong - 0.8)).toBeGreaterThan(0.002);
+    dragHeadTo(drop, from.y);
+    await waitFor(() => expect(writeSource).toHaveBeenCalledTimes(1));
+    const out = writeSource.mock.calls[0]![1];
+    expect(out).toBe(ORIGINAL.replace("at: [0.9 * width,", "at: [0.8 * width,"));
+    expect(out).not.toContain(`[${wrong} * width`);
+    await waitFor(() => expect(Math.abs(pos(0).x - drop)).toBeLessThan(0.5)); // the bold drawing lands on the drop
+  });
+
+  it("refuses an edit that adds an error diagnostic: error Alert with the core message, nothing written, drawing unchanged", async () => {
+    // Geometry never errors in the core; an absurd drop does: ratio 1e24 / width prints as 1e+22 or more, which is not
+    // a valid expression number (probe: the core says: cannot read this expression ... but "1" found).
+    const writeSource = vi.fn<(p: string, t: string) => Promise<void>>().mockResolvedValue();
+    await openCWith(launcher(writeSource));
+    const before = pos(0);
+    dragHeadTo(1e27, before.y);
+    await waitFor(() => expect(text("alert").length).toBeGreaterThan(0));
+    expect(text("alert").map((a) => a.textContent).join(" ")).toContain("cannot read this expression");
+    expect(writeSource).not.toHaveBeenCalled();
+    expect(pos(0)).toEqual(before);
+  });
 });
