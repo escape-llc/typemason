@@ -2,7 +2,7 @@
 // (tools/check-lib.ts, export-lib.ts, compile-lib.ts) to the job contract in src/core/jobs.ts: phases, progress,
 // outputs (files written, relative to the workspace root) and errors as diagnostics, never exceptions.
 // Args: `font` (string, optional: one Font; default every Font) for export and compile; `backend` (string, optional) for compile.
-// Cancel: checked between phases. A back-end process that is already running is not interrupted.
+// Cancel: checked between phases, and a running back-end or proof process is killed. Each line the tools print becomes a "log" event.
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import type { Diagnostic, JobContext, JobHandler, JobRequest } from "../src/core/index.ts";
@@ -81,8 +81,8 @@ export function nodeJobHandlers(root: string): Record<"check" | "export" | "comp
       const diagnostics = await checkPhase(ws, req.kind, ctx, 0, 0.1);
       if (hasError(diagnostics) || ctx.signal.aborted) return { diagnostics };
       const at = { export: 0.2, build: 0.5, proof: 0.85 };
-      let proofRan = false;
-      const r = await compileFonts(ws, font.value, undefined, true, backend.value, (phase, message) => { if (phase === "proof") proofRan = true; ctx.emit(phase, message, at[phase]); });
+      let proofRan = false, inProof = false;
+      const r = await compileFonts(ws, font.value, undefined, true, backend.value, (phase, message) => { if (phase === "proof") proofRan = inProof = true; ctx.emit(phase, message, at[phase]); }, (line) => ctx.emit(inProof ? "proof" : "log", line), ctx.signal);
       const outputs = [...ws.writes, ...r.built.map((f) => ttfPath(ws, f)), ...(proofRan ? proofFiles(ws) : [])];
       if (r.problems.length) return { outputs, diagnostics: [...diagnostics, ...fromProblems(r.problems, req.kind)] };
       ctx.emit("proof", "done", 1);
