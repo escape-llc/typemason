@@ -1,5 +1,17 @@
-import { describe, expect, it } from "vitest";
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
 import { planKnotEdit } from "./knotedit.ts";
+
+// Tiny expect over node:assert (src/core tests run under node:test, not vitest).
+const expect = (a: unknown) => ({
+  toBe: (b: unknown) => assert.equal(a, b),
+  toEqual: (b: unknown) => assert.deepEqual(a, b),
+  toContain: (b: string) => assert.ok(String(a).includes(b), `expected to contain ${JSON.stringify(b)}`),
+  toMatch: (re: RegExp) => assert.match(String(a), re),
+  toBeGreaterThan: (b: number) => assert.ok((a as number) > b),
+  toBeGreaterThanOrEqual: (b: number) => assert.ok((a as number) >= b),
+  not: { toContain: (b: string) => assert.ok(!String(a).includes(b), `expected not to contain ${JSON.stringify(b)}`) },
+});
 
 /*
  * Contract: issue #96, "slice B contract" plus the owner ruling (a coordinate that is not `<ratio literal> * <name>`
