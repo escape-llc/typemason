@@ -1,6 +1,6 @@
 // Loads the bundled sample foundry through the pure core. Strings in, data out; no file access beyond Vite's build-time glob.
 import { parse } from "yaml";
-import { bindAll, format, load, type Diagnostic, type SourceFile } from "@core/index.ts";
+import { bindAll, format, listCodepoints, load, type CodepointEntry, type Diagnostic, type SourceFile } from "@core/index.ts";
 import schemaText from "../../schema/typemason.v1alpha1.schema.yaml?raw";
 
 const raw = import.meta.glob("../../foundry/**/*.yaml", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
@@ -14,7 +14,7 @@ export function foundryFiles(): SourceFile[] {
 
 export interface Summary { counts: Record<string, number>; diagnostics: string[]; errors: number }
 
-export interface Loaded { counts: Record<string, number>; diagnostics: Diagnostic[] }
+export interface Loaded { counts: Record<string, number>; diagnostics: Diagnostic[]; fonts: string[]; codepoints: Record<string, CodepointEntry[]> }
 
 /** Like `summarize`, but keeps the raw (de-duplicated) diagnostics for the Diagnostics view. */
 export function loadFoundry(files: SourceFile[]): Loaded {
@@ -24,7 +24,10 @@ export function loadFoundry(files: SourceFile[]): Loaded {
   const diagnostics: Diagnostic[] = [...loaded.diagnostics, ...bound.diagnostics].filter((d) => { const k = format(d); return !seen.has(k) && !!seen.add(k); });
   const counts: Record<string, number> = { Part: 0, Filter: 0, Glyph: 0, Flavor: 0, Font: 0 };
   for (const d of loaded.project.docs) counts[d.kind] = (counts[d.kind] ?? 0) + 1;
-  return { counts, diagnostics };
+  const fonts = bound.results.map((r) => r.font).sort();
+  const codepoints: Record<string, CodepointEntry[]> = {};
+  for (const f of fonts) { const b = bound.results.find((r) => r.font === f)?.bound; codepoints[f] = b ? listCodepoints(b, f) : []; }
+  return { counts, diagnostics, fonts, codepoints };
 }
 
 export function summarize(files: SourceFile[]): Summary {
@@ -36,3 +39,4 @@ export function summarize(files: SourceFile[]): Summary {
   for (const d of loaded.project.docs) counts[d.kind] = (counts[d.kind] ?? 0) + 1;
   return { counts, diagnostics: all.map(format), errors: all.filter((d) => d.severity === "error").length };
 }
+

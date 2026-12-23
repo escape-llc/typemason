@@ -13,6 +13,10 @@
   },
   "overrides": [
     {
+      "files": ["**/*.test.ts", "**/*.test.tsx"],
+      "rules": { "toolcrib/no-missing-use-client": "off" }
+    },
+    {
       "files": [
         "src/toolcrib/**"
       ],

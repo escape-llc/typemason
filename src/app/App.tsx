@@ -5,9 +5,10 @@ import { foundryFiles, loadFoundry } from "./foundry.ts";
 import { diagnosticRows, totals } from "./views/diagnostics.ts";
 import { OverviewView } from "./views/OverviewView.tsx";
 import { DiagnosticsView } from "./views/DiagnosticsView.tsx";
+import { UnicodeView } from "./views/UnicodeView.tsx";
 
 export function App() {
-  const [view, setView] = useState<"overview" | "diagnostics">("overview");
+  const [view, setView] = useState<"overview" | "unicode" | "diagnostics">("overview");
   const loaded = useMemo(() => loadFoundry(foundryFiles()), []);
   const rows = useMemo(() => diagnosticRows(loaded.diagnostics), [loaded]);
   const t = totals(rows);
@@ -18,16 +19,17 @@ export function App() {
         <AppShell.Sidebar>
           <Sidebar
             aria-label="Views" activeId={view}
-            onItemClick={(id) => setView(id === "diagnostics" ? "diagnostics" : "overview")}
-            items={[{ id: "overview", label: "Overview" }, { id: "diagnostics", label: `Diagnostics (${t.total})` }]}
+            onItemClick={(id) => setView(id === "diagnostics" || id === "unicode" ? id : "overview")}
+            items={[{ id: "overview", label: "Overview" }, { id: "unicode", label: "Unicode" }, { id: "diagnostics", label: `Diagnostics (${t.total})` }]}
           />
         </AppShell.Sidebar>
         <AppShell.Main>
-          {view === "overview"
-            ? <OverviewView counts={loaded.counts} errors={t.errors} warnings={t.warnings} />
+          {view === "overview" ? <OverviewView counts={loaded.counts} errors={t.errors} warnings={t.warnings} />
+            : view === "unicode" ? <UnicodeView fonts={loaded.fonts} codepoints={loaded.codepoints} />
             : <DiagnosticsView rows={rows} />}
         </AppShell.Main>
       </AppShell>
     </ToolcribProvider>
   );
 }
+

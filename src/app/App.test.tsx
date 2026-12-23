@@ -126,3 +126,72 @@ describe("Overview cards", () => {
     expect(screen.getByTestId("kpi-errors").outerHTML).not.toMatch(/subtheme-warning/);
   });
 });
+
+// Unicode view. Expected values come from the slice B contract on issue #94 and from reading foundry/glyphs and foundry/fonts/arcs.yaml by hand:
+// arcs lists .notdef (no codepoint), space (U+0020, U+00A0), e v C G S U f t j J ? ( ) { } 2 3 5 6 9 & @ ~.
+// That is 5 uppercase (C G J S U), 5 lowercase (e f j t v), 5 digits (2 3 5 6 9), 7 punctuation (& ( ) ? @ { }),
+// 1 symbol (~), 2 other (U+0020, U+00A0). The 95 printable ASCII codepoints minus the 24 arcs claims leave 71 missing:
+// 21 uppercase, 21 lowercase, 5 digits, 16 punctuation (23 ASCII P* minus 7), 8 symbols (9 ASCII S* minus 1). All glyphs build (0 errors).
+describe("Unicode view", () => {
+  const openUnicode = () => { render(<App />); navTo(/Unicode/); };
+
+  function chooseFont(name: string) {
+    const group = ["group", "radiogroup", "toolbar"].map((r) => screen.queryAllByRole(r, { name: /^font$/i })[0]).find(Boolean);
+    if (!group) throw new Error("no Font group named Font");
+    const item = ["radio", "button"].map((r) => within(group).queryAllByRole(r, { name })[0]).find(Boolean);
+    if (!item) throw new Error(`no Font item named ${name}`);
+    fireEvent.click(item);
+  }
+  const cp = (name: string) => screen.getByRole("button", { name });
+
+  it("has a Unicode sidebar item that opens the view with the default Font heading", () => {
+    openUnicode();
+    expect(screen.getByRole("heading", { name: "Unicode (arcs)" })).toBeTruthy();
+  });
+
+  it("shows a card per non-empty class with the hand-derived titles, and no Marks card", () => {
+    openUnicode();
+    for (const t of ["Uppercase letters", "Lowercase letters", "Digits", "Punctuation", "Symbols", "Other"]) expect(screen.getAllByText(t).length).toBeGreaterThan(0);
+    expect(screen.queryByText("Marks")).toBeNull();
+  });
+
+  it("subtitles carry the built and missing counts for arcs", () => {
+    openUnicode();
+    const text = document.body.textContent ?? "";
+    expect(text).toMatch(/5 built, (0 error, )?21 missing/); // upper and lower
+    expect(text).toMatch(/5 built, (0 error, )?5 missing/); // digits
+    expect(text).toMatch(/7 built, (0 error, )?16 missing/); // punctuation
+    expect(text).toMatch(/1 built, (0 error, )?8 missing/); // symbols
+    expect(text).toMatch(/2 built/); // other
+  });
+
+  it("codepoint buttons are named char, label, status", () => {
+    openUnicode();
+    expect(cp("C U+0043 built")).toBeTruthy();
+    expect(cp("2 U+0032 built")).toBeTruthy();
+    expect(cp("~ U+007E built")).toBeTruthy();
+    expect(cp("A U+0041 missing")).toBeTruthy();
+    expect(cp("z U+007A missing")).toBeTruthy();
+  });
+
+  it("clicking a built codepoint fills the detail", () => {
+    openUnicode();
+    fireEvent.click(cp("C U+0043 built"));
+    expect(screen.getByTestId("unicode-detail").textContent).toBe("U+0043 C · glyph C · built");
+    fireEvent.click(cp("~ U+007E built"));
+    expect(screen.getByTestId("unicode-detail").textContent).toBe("U+007E ~ · glyph asciitilde · built");
+  });
+
+  it("clicking a missing codepoint shows glyph none", () => {
+    openUnicode();
+    fireEvent.click(cp("A U+0041 missing"));
+    expect(screen.getByTestId("unicode-detail").textContent).toBe("U+0041 A · glyph none · missing");
+  });
+
+  it("picking another Font changes the heading", () => {
+    openUnicode();
+    chooseFont("straight");
+    expect(screen.getByRole("heading", { name: "Unicode (straight)" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Unicode (arcs)" })).toBeNull();
+  });
+});
