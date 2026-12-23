@@ -209,3 +209,26 @@ test("cancel while the back-end runs: prompt cancelled result and the child proc
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+
+test("stdin closed in the same tick as the run line: the CLI still waits for the job, then exits 0 after its result", { timeout: 120000 }, async () => {
+  const root = tmpRoot(), c = new Cli(root);
+  try {
+    writeFileSync(join(root, "typemason.settings.json"), settings(
+      "setTimeout(() => { require('fs').writeFileSync(process.argv[3], 'stub'); }, 2000)"));
+    c.send(run("late", "compile", { font: "straight" }));
+    c.end(); // no waiting for any output
+    let resultSeenAtExit = false;
+    const code = await Promise.race([
+      c.exit.then((x) => { resultSeenAtExit = c.hasResult("late"); return x; }),
+      sleep(100000).then(() => { throw new Error("CLI did not exit"); }),
+    ]);
+    assert.equal(code, 0, c.err);
+    assert.ok(resultSeenAtExit, "the result was on stdout before the process exited");
+    const items = c.items();
+    const r = wellFormed(items, "late");
+    assert.equal(r.ok, true, JSON.stringify(r.diagnostics));
+    assert.ok(r.outputs.includes("build/straight/straight.ttf"));
+    assert.ok(forJob(items, "late").some((x) => !isResult(x) && x.phase === "build"));
+  } finally { c.kill(); rmSync(root, { recursive: true, force: true }); }
+});
