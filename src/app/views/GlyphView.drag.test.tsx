@@ -66,6 +66,8 @@ function show(editKnot?: Edit, lockedKnots?: Record<string, string>) {
   return { svg, client };
 }
 const dot = (n: number) => screen.getByTestId(`knot-s1-${n}`);
+// ToolcribProvider renders empty live regions with role=alert (data-ai-testid); only our Alert counts.
+const alerts = () => screen.queryAllByRole("alert").filter((a) => !a.hasAttribute("data-ai-testid"));
 const near = (a: { x: number; y: number }, x: number, y: number) => { expect(a.x).toBeCloseTo(x, 1); expect(a.y).toBeCloseTo(y, 1); };
 
 describe("GlyphView knot drag", () => {
@@ -144,11 +146,12 @@ describe("GlyphView knot drag", () => {
   it("a failed result shows an error Alert with every message", async () => {
     const editKnot = vi.fn<Edit>().mockResolvedValue({ ok: false, errors: ["glyphs/C_.yaml: width must be positive", "second problem"] });
     const { svg, client } = show(editKnot);
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect(alerts()).toHaveLength(0);
     fireEvent.pointerDown(dot(1), { pointerId: 1, ...client(100, 40) });
     fireEvent.pointerMove(svg, { pointerId: 1, ...client(120, 30) });
     fireEvent.pointerUp(svg, { pointerId: 1, ...client(120, 30) });
-    const alert = await screen.findByRole("alert");
+    await waitFor(() => expect(alerts()).toHaveLength(1));
+    const alert = alerts()[0]!;
     expect(alert.textContent).toContain("glyphs/C_.yaml: width must be positive");
     expect(alert.textContent).toContain("second problem");
   });
@@ -161,7 +164,7 @@ describe("GlyphView knot drag", () => {
     fireEvent.pointerUp(svg, { pointerId: 1, ...client(120, 30) });
     await waitFor(() => expect(editKnot).toHaveBeenCalledTimes(1));
     await new Promise((r) => setTimeout(r, 20));
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect(alerts()).toHaveLength(0);
   });
 
   it("without editKnot a drag does not throw", () => {
