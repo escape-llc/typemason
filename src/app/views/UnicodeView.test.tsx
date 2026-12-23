@@ -18,7 +18,7 @@ afterEach(cleanup);
 const e = (codepoint: number, cls: CodepointEntry["class"], glyph: string, status: CodepointEntry["status"]): CodepointEntry =>
   ({ codepoint, char: String.fromCodePoint(codepoint), class: cls, glyph, status });
 // Uppercase: A missing, B built (glyph B), C error (glyph C) -> "1 built, 1 error, 1 missing". Digits: 1 built (glyph one), 2 missing -> "1 built, 0 error, 1 missing".
-const arcs = [e(0x41, "letter-upper", "", "missing"), e(0x42, "letter-upper", "B", "built"), e(0x43, "letter-upper", "C", "error"), e(0x31, "digit", "one", "built"), e(0x32, "digit", "", "missing")];
+const arcs = [e(0x41, "letter-upper", "", "missing"), e(0x42, "letter-upper", "B", "built"), e(0x43, "letter-upper", "C", "error"), e(0x31, "digit", "one", "built"), e(0x32, "digit", "", "missing"), e(0x2c, "punctuation", "comma", "built")];
 const straight = [e(0x44, "letter-upper", "D", "built")];
 
 function show(onOpenGlyph = vi.fn()) {
@@ -110,6 +110,34 @@ describe("UnicodeView cells", () => {
     fireEvent.click(cell("B U+0042 built"));
     expect(screen.queryByTestId("unicode-detail")).toBeNull();
     expect(screen.queryByRole("button", { name: "Open glyph" })).toBeNull();
+  });
+});
+
+describe("UnicodeView cell variants and glyph argument", () => {
+  // toolcrib's Button has no variant attribute; its variant shows in the inline style (FormComponents.tsx getVariantStyles):
+  // primary = filled with --ai-color-primary and no border, danger = filled with --ai-subtheme-error, ghost = transparent with no border,
+  // outline = transparent with a 0.0625rem solid border.
+  const style = (name: string) => cell(name).getAttribute("style") ?? "";
+
+  it("built is solid primary, error is solid danger, missing is ghost: three different looks", () => {
+    show();
+    const built = style("B U+0042 built"), error = style("C U+0043 error"), missing = style("A U+0041 missing");
+    expect(built).toMatch(/ai-color-primary/);
+    expect(built).not.toMatch(/transparent/);
+    expect(error).toMatch(/ai-subtheme-error/);
+    expect(error).not.toMatch(/transparent/);
+    expect(missing).toMatch(/transparent/);
+    expect(missing).not.toMatch(/solid/); // ghost has no border; outline would
+    expect(built).not.toBe(error);
+    expect(built).not.toBe(missing);
+    expect(error).not.toBe(missing);
+  });
+
+  it("opens the GLYPH name, not the character: comma is glyph 'comma'", () => {
+    const open = show();
+    fireEvent.click(cell(", U+002C built"));
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(open).toHaveBeenCalledWith("arcs", "comma");
   });
 });
 

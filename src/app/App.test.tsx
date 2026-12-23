@@ -589,6 +589,18 @@ describe("App chrome", () => {
     expect(screen.getByRole("heading", { name: "Unicode (straight)" })).toBeTruthy();
   });
 
+  it("each page starts at the top: navigating gives a page-scroll that is not scrolled", () => {
+    render(<App jobs={stubJobs()} />);
+    navTo(/Unicode/);
+    const before = screen.getByTestId("page-scroll");
+    before.scrollTop = 120;
+    expect(before.scrollTop).toBe(120);
+    navTo(/Diagnostics/);
+    const after = screen.getByTestId("page-scroll");
+    expect(after.scrollTop).toBe(0);
+    expect(after === before && before.scrollTop !== 0).toBe(false);
+  });
+
   it("a sidebar click still closes an open glyph", () => {
     render(<App />);
     navTo(/Unicode/);
