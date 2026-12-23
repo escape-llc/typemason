@@ -107,3 +107,22 @@ describe("Diagnostics view", () => {
     expect(screen.getByRole("heading", { name: "Diagnostics (9, 0 error)" })).toBeTruthy();
   });
 });
+
+describe("Overview cards", () => {
+  it("groups the document counts and the diagnostics KPIs into two cards", () => {
+    render(<App />);
+    expect(screen.getByText("Documents")).toBeTruthy();
+    const title = screen.getByText("Diagnostics", { selector: "span" });
+    const card = title.closest("[data-ai-testid], section, article") ?? title.parentElement!.parentElement!.parentElement!;
+    expect(card.contains(screen.getByTestId("kpi-errors"))).toBe(true);
+    expect(card.contains(screen.getByTestId("kpi-warnings"))).toBe(true);
+    expect(card.contains(screen.getByTestId("count-Part"))).toBe(false);
+  });
+
+  it("tints the error and warning KPIs with their own subthemes", () => {
+    render(<App />);
+    expect(screen.getByTestId("kpi-errors").outerHTML).toMatch(/subtheme-error/);
+    expect(screen.getByTestId("kpi-warnings").outerHTML).toMatch(/subtheme-warning/);
+    expect(screen.getByTestId("kpi-errors").outerHTML).not.toMatch(/subtheme-warning/);
+  });
+});
