@@ -1,20 +1,32 @@
 "use client";
 import { useMemo, useState } from "react";
-import { Badge, DataTable, EmptyState, Input, Text, ToggleGroup, VStack, HStack, type Column } from "#toolcrib";
+import { Badge, Block, Content, EmptyState, HStack, Input, ScrollArea, Text, ToggleGroup, VStack } from "#toolcrib";
 import { filterRows, totals, type DiagnosticRow } from "./diagnostics.ts";
 
 type Sev = "all" | "error" | "warning";
 
-const columns: Column<DiagnosticRow>[] = [
-  {
-    key: "severity", title: "Severity", sortable: true,
-    render: ({ value }) => <Badge subtheme={value === "error" ? "error" : "warning"}>{String(value)}</Badge>,
-  },
-  { key: "location", title: "File", sortable: true, accessorFn: (r) => `${r.file}:${r.line}:${r.col}` },
-  { key: "doc", title: "Document", sortable: true },
-  { key: "valuePath", title: "Path / value", sortable: true, accessorFn: (r) => (r.text ? `${r.path} (${r.text})` : r.path) },
-  { key: "message", title: "Message", sortable: true },
-];
+// A diagnostic is a sentence, not a number, so it is a wrapping list item, not a table row: the message gets
+// the full width and wraps, the details sit under it, and nothing can scroll sideways. Rows keep the ARIA
+// `row`/`cell` roles inside a `table` so assistive tech still reads them as a list of records.
+function DiagnosticItem({ row }: { row: DiagnosticRow }) {
+  const detail = row.text ? `${row.path} (${row.text})` : row.path;
+  return (
+    <Block role="row" background="surface" border radius="md" padding="md" subtheme={row.severity === "error" ? "error" : undefined}>
+      <HStack gap="md" align="start">
+        <div role="cell"><Badge subtheme={row.severity}>{row.severity}</Badge></div>
+        <VStack gap="xs">
+          <div role="cell"><Text as="p" size="sm" weight="bold">{row.message}</Text></div>
+          <div role="cell">
+            <Text as="p" size="xs" tone="secondary">
+              {row.doc}{row.doc && detail ? " · " : ""}{detail}
+            </Text>
+            <Text as="p" size="xs" tone="secondary" mono>{row.file}:{row.line}:{row.col}</Text>
+          </div>
+        </VStack>
+      </HStack>
+    </Block>
+  );
+}
 
 export function DiagnosticsView({ rows }: { rows: DiagnosticRow[] }) {
   const [query, setQuery] = useState("");
@@ -23,7 +35,7 @@ export function DiagnosticsView({ rows }: { rows: DiagnosticRow[] }) {
   const shown = useMemo(() => filterRows(rows, { severity, query }), [rows, severity, query]);
 
   return (
-    <VStack gap="md">
+    <Content gap="md">
       <h2><Text as="span" size="xl" weight="bold">Diagnostics ({all.total}, {all.errors} error)</Text></h2>
       <HStack gap="md" align="center" wrap>
         <Input
@@ -44,8 +56,16 @@ export function DiagnosticsView({ rows }: { rows: DiagnosticRow[] }) {
           </EmptyState>
         </div>
       ) : (
-        <DataTable<DiagnosticRow> id="diagnostics" data={shown} columns={columns} rowKey={(r) => r.id} pagination={false} />
+        <Content.Grow>
+          <ScrollArea orientation="vertical" type="auto">
+            <div role="table" aria-label="Diagnostics">
+              <VStack gap="sm">
+                {shown.map((r) => <DiagnosticItem key={r.id} row={r} />)}
+              </VStack>
+            </div>
+          </ScrollArea>
+        </Content.Grow>
       )}
-    </VStack>
+    </Content>
   );
 }

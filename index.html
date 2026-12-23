@@ -4,6 +4,11 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Typemason</title>
+    <!-- The shell fills the window. The browser's default 8px body margin made the page larger than the
+         window, which gave the whole app both scrollbars. -->
+    <style>
+      html, body, #root { margin: 0; height: 100%; overflow: hidden; }
+    </style>
   </head>
   <body>
     <div id="root"></div>
