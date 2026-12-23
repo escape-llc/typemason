@@ -7,6 +7,7 @@ import { LAYERS, centreLinePath, contourPath, glyphBox, glyphColors, layersKey, 
 type Store = Pick<Storage, "getItem" | "setItem">;
 
 // The drawing is raw SVG on purpose: toolcrib has no drawing components. Colours are the theme's CSS variables.
+const r2 = (n: number) => Math.round(n * 100) / 100; // 2 decimals: the raw values carry float noise
 const MUTED = "var(--ai-border)";
 const GUIDES: { id: GuideId; label: string }[] = [{ id: "baseline", label: "Baseline" }, { id: "left", label: "Left edge" }, { id: "advance", label: "Advance" }, { id: "right", label: "Right edge" }];
 
@@ -145,8 +146,8 @@ export function GlyphView({ font, glyph, masters, inspect, workspace, storage, e
         {shown.map((i) => (
           <VStack key={i.id} gap="xs" data-testid={`details-${i.id}`} data-selected={selected === i.id ? "true" : "false"}>
             <Text as="p" size="sm" weight={selected === i.id ? "bold" : undefined}>{i.id} ({i.part})</Text>
-            {i.knots.map((k, n) => <Text key={`k${n}`} as="p" size="sm" mono data-testid={`detail-knot-${i.id}-${n}`}>knot {k.name ?? n}: at {k.at[0]}, {k.at[1]} · dir {k.dir} · width {k.width}</Text>)}
-            {i.ports.map((p) => <Text key={`p${p.name}`} as="p" size="sm" mono data-testid={`detail-port-${i.id}-${p.name}`}>port {p.name}: at {p.at[0]}, {p.at[1]}</Text>)}
+            {i.knots.map((k, n) => <Text key={`k${n}`} as="p" size="sm" mono data-testid={`detail-knot-${i.id}-${n}`}>knot {k.name ?? n}: at {r2(k.at[0])}, {r2(k.at[1])} · dir {r2(k.dir)} · width {r2(k.width)}</Text>)}
+            {i.ports.map((p) => <Text key={`p${p.name}`} as="p" size="sm" mono data-testid={`detail-port-${i.id}-${p.name}`}>port {p.name}: at {r2(p.at[0])}, {r2(p.at[1])}</Text>)}
           </VStack>
         ))}
       </VStack>
