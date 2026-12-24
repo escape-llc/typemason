@@ -19,6 +19,8 @@ export interface InspectedKnot { name?: string; at: Point; dir: number; width: n
 export interface InspectedPort { name: string; at: Point; dir?: number; width?: number }
 export interface InspectedInstance {
   id: string; part: string; kind: "stroke" | "shape"; closed: boolean;
+  /** A stroke's own tension: the default for knots without their own. Absent for shapes. */
+  tension?: number;
   params: Record<string, number>;
   knots: InspectedKnot[];
   ports: InspectedPort[];
@@ -115,6 +117,7 @@ export function inspectGlyph(bound: Bound, glyph: string, master: string): Inspe
     const segmentTypes = outline.map((c) => c.segments.map((s) => s.type));
     instances.push({
       id: info.id, part: info.part, kind: item.kind, closed: item.kind === "shape" ? true : item.closed,
+      ...(item.kind === "stroke" ? { tension: item.tension } : {}),
       params: info.params,
       knots: item.kind === "stroke" ? knotsWithHandles(item) : [],
       ports: info.ports,
