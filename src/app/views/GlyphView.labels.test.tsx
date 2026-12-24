@@ -102,11 +102,12 @@ describe("labels layer (point 3)", () => {
     expect(label("label-b-1").getAttribute("data-part")).toBe("b");
   });
 
-  it("labels use the part stroke colour, never intercept the pointer, and are counter-flipped", () => {
+  it("labels use the neutral knot-label colour, never intercept the pointer, and are counter-flipped", () => {
     show();
     const t = label("label-a-0");
-    expect(t.getAttribute("fill")).toBe(C.parts[0]!.stroke);
-    expect(label("label-b-0").getAttribute("fill")).toBe(C.parts[1]!.stroke);
+    // Contract point 5 (#96 underlay/overlay): knot labels come from the neutral label palette, not the part colour.
+    expect(t.getAttribute("fill")).toBe(C.labels.knot);
+    expect(label("label-b-0").getAttribute("fill")).toBe(C.labels.knot);
     expect(t.getAttribute("pointer-events") === "none" || (t as unknown as SVGElement).style.pointerEvents === "none").toBe(true);
     let flipped = false;
     for (let el: Element | null = t; el && el !== labelsLayer()!.parentElement; el = el.parentElement) {

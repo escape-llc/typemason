@@ -9,8 +9,8 @@ import { LAYERS, METRIC_TOKENS, centreLinePath, contourPath, glyphBox, glyphColo
 type Store = Pick<Storage, "getItem" | "setItem">;
 
 // The drawing is raw SVG on purpose: toolcrib has no drawing components. Colours are the theme's CSS variables.
-// Ports are neutral on purpose: no hue, so they never look like a knot or a part.
-const NEUTRAL = "var(--ai-text-secondary)";
+// Labels get a white halo so they stay readable over fills and lines.
+const HALO = { stroke: "hsl(0, 0%, 100%)", strokeWidth: 6, paintOrder: "stroke", strokeLinejoin: "round" } as const;
 /** Ports of one instance that land on the same whole font unit share a label, one name per line. */
 const portGroups = (ports: readonly { name: string; at: readonly [number, number] }[]) => {
   const groups = new Map<string, { key: string; at: readonly [number, number]; names: string[] }>();
@@ -76,7 +76,7 @@ export function GlyphView({ font, glyph, masters, inspect, workspace, storage, e
     const result = await editKnot(d.instance, d.index, { x: d.x, y: d.y }, master);
     setErrors(result.ok ? [] : result.errors);
   };
-  const guide = (x1: number, y1: number, x2: number, y2: number, id: GuideId) => <line key={id} data-guide={id} x1={x1} y1={y1} x2={x2} y2={y2} stroke={colors.guides[id]} strokeWidth={2} vectorEffect="non-scaling-stroke" />;
+  const guide = (x1: number, y1: number, x2: number, y2: number, id: GuideId) => <line key={id} data-guide={id} x1={x1} y1={y1} x2={x2} y2={y2} stroke={colors.guides[id]} strokeWidth={1} vectorEffect="non-scaling-stroke" />;
   return (
     <Content gap="md">
       <PageHeading icon={Shapes}>Glyph {glyph} ({font})</PageHeading>
@@ -133,10 +133,10 @@ export function GlyphView({ font, glyph, masters, inspect, workspace, storage, e
                 <g data-layer="labels">
                   {strokes.flatMap((i) => i.knots.map((k, n) => (
                     <text key={`${i.id}.${n}`} data-testid={`label-${i.id}-${n}`} data-part={i.id} data-locked={lockedKnots?.[`${i.id}:${n}`] !== undefined ? "true" : undefined}
-                      transform={`translate(${k.at[0] + 16},${k.at[1] + 16}) scale(1,-1)`} fontSize={40} fontWeight="bold" fill={colorOf(i.id).stroke} opacity={dim(i.id)} pointerEvents="none">{k.name ?? n}</text>
+                      transform={`translate(${k.at[0] + 16},${k.at[1] + 16}) scale(1,-1)`} fontSize={40} fontWeight="bold" fill={colors.labels.knot} {...HALO} opacity={dim(i.id)} pointerEvents="none">{k.name ?? n}</text>
                   )))}
                   {layers.ports && shown.flatMap((i) => portGroups(i.ports).map((g) => (
-                    <text key={`${i.id}.p.${g.key}`} data-part={i.id} transform={`translate(${g.at[0] - 16},${g.at[1] - 44}) scale(1,-1)`} textAnchor="end" fontSize={32} fontStyle="italic" fill={NEUTRAL} opacity={dim(i.id)} pointerEvents="none">
+                    <text key={`${i.id}.p.${g.key}`} data-part={i.id} transform={`translate(${g.at[0] - 16},${g.at[1] - 44}) scale(1,-1)`} textAnchor="end" fontSize={40} fontWeight="bold" fontStyle="italic" fill={colors.labels.port} {...HALO} opacity={dim(i.id)} pointerEvents="none">
                       {g.names.map((name, n) => <tspan key={name} x="0" dy={n === 0 ? undefined : "1.1em"} data-testid={`label-port-${i.id}-${name}`}>{name}</tspan>)}
                     </text>
                   )))}
@@ -144,7 +144,7 @@ export function GlyphView({ font, glyph, masters, inspect, workspace, storage, e
               )}
               {layers.ports && (
                 <g data-layer="ports">
-                  {shown.flatMap((i) => i.ports.map((p) => <circle key={`${i.id}.${p.name}`} data-part={i.id} cx={p.at[0]} cy={p.at[1]} r={14} fill="none" stroke={NEUTRAL} strokeDasharray="6 4" strokeWidth={2} opacity={dim(i.id)} vectorEffect="non-scaling-stroke" />))}
+                  {shown.flatMap((i) => i.ports.map((p) => <circle key={`${i.id}.${p.name}`} data-part={i.id} cx={p.at[0]} cy={p.at[1]} r={14} fill="none" stroke={colors.ports} strokeDasharray="6 4" strokeWidth={3} opacity={dim(i.id)} vectorEffect="non-scaling-stroke" />))}
                 </g>
               )}
             </g>
