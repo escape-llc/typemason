@@ -83,6 +83,9 @@ definitions:
         description: Travel direction in degrees; 0 is right, 90 is up.
         $ref: "#/definitions/expr"
       width: { $ref: "#/definitions/expr" }
+      tension:
+        description: Optional handle length ratio at this knot (both handles); the stroke's tension when omitted.
+        $ref: "#/definitions/expr"
   knots: { type: array, minItems: 2, items: { $ref: "#/definitions/knot" } }
   partSpec:
     type: object

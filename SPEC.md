@@ -122,6 +122,12 @@ about the part's origin, rotate, translate.
   every `dir`, and reverses a shape's points (the first stays first), so closed strokes and shapes always run
   counterclockwise. Open strokes keep their knot order. Declared ports of rings and shapes follow only the `dir`
   formula. Every `dir` in the output (knots and ports) is rounded to 9 decimals and reduced to [0, 360).
+- **Knot `tension` (optional).** A knot of a curve stroke or of a `knots` param may carry `tension`, a ratio expression like the stroke's.
+  It sets the handle length at that knot, both the handle arriving and the one leaving, and it is the only per-knot control of handle
+  size; the direction of the handles at a knot is its `dir`. A knot without it uses the stroke's `tension`. It is typed like the stroke's
+  (a bare negative literal is a bind error naming the knot; a negative value is a place error). It never changes the number of points or
+  the segment types, so compatibility between masters is unaffected, and it is carried unchanged through flip, rotate, scale, attach and
+  trim (a flip that reverses a closed stroke keeps each knot's own tension). In the output a knot has `tension` only when it was given.
 - Two `attach`es are the similarity that carries own port 1 to target 1 and own port 2 to target 2. It is an error if
   the two own ports, or the two targets, are less than 1e-9 apart. Every `dir` is rotated by the transform's angle, not recomputed.
 - `place` evaluates in `use` order, so `at`, `with` and later instances see the port values (`x y dir width`, glyph
@@ -148,6 +154,10 @@ Handles, for a segment from P to Q at distance d, with unit tangents tP and tQ a
 - If the lines through P along tP and through Q along tQ meet at M with `P + t*tP = M = Q - s*tQ`, t > 0 and s > 0,
   each handle is `tension` × the distance to M (|PM| and |QM|), at most d.
 - Otherwise (parallel, or M behind either point) each handle is d / 3. If d is 0 both handles sit on the point.
+- **Per-knot tension.** The handle that leaves P uses P's own `tension` in place of the stroke's, and the handle that arrives at Q uses Q's.
+  Where the fallback applies, a knot that has its own `tension` scales that handle to `d / 3 * (knot tension / stroke tension)`, at most d
+  (so setting a knot's tension to the stroke's changes nothing); with a stroke tension of 0 the fallback is not scaled. Sides, caps and
+  rings follow the same rule, each handle taking the tension of the knot it belongs to.
 
 Ends follow the stroke's `cut`. `square` joins the two side points of the end knot. `flat` makes the cap horizontal:
 each side point slides along the line through it parallel to the knot's `dir` until it reaches the knot's y. A flat cut at an end
@@ -239,7 +249,7 @@ Randomness depends only on `seed`, glyph name and point index, never on the mast
 Two read-only functions give an editor the numbers the build already computes. They change no output.
 
 - `inspectGlyph(bound, glyph, master)` returns `{ instances, trims, attaches, diagnostics, bbox, advance, lsb, rsb, anchors }`. It works on a glyph with errors: it returns the instances that could be placed and expanded, with the diagnostics, and then `advance`, `lsb`, `rsb` are 0 and `anchors` is empty.
-  - `instances[]` in `use` order: `id`, `part` (the part finally drawn, after swaps), `kind`, `closed`, `params` (the instance's `with` values as numbers in font units), `knots` (`name?`, `at`, `dir`, `width`, and for curve strokes `handleIn` / `handleOut`, the handle points of the centre line by the section 6 rule), `ports` (every port in glyph coordinates, `dir` in [0, 360)), `outline` (its own contours), `bbox` (true extremes), `pointCount` (a line segment is 1 point, a curve 3) and `segmentTypes` (one list per contour).
+  - `instances[]` in `use` order: `id`, `part` (the part finally drawn, after swaps), `kind`, `closed`, `params` (the instance's `with` values as numbers in font units), `knots` (`name?`, `at`, `dir`, `width`, `tension?` when given, and for curve strokes `handleIn` / `handleOut`, the handle points of the centre line by the section 6 rule), `ports` (every port in glyph coordinates, `dir` in [0, 360)), `outline` (its own contours), `bbox` (true extremes), `pointCount` (a line segment is 1 point, a curve 3) and `segmentTypes` (one list per contour).
   - `trims[]`: one per applied side: `instance`, `end`, `side`, `target` (instance id, or `flat x` / `flat y`), `railFrom`, `railTo` (two points on the target rail; for a flat target, the moved point and the point one unit along the line), `from` (side point before) and `to` (after).
   - `attaches[]`: one per attach entry: `instance`, `ownPort`, `targetInstance`, `targetPort`, `join`, and `transform { dx, dy, angle, scale? }`. The transform maps the part's own origin to (dx, dy) and turns it by `angle` degrees; `scale` appears only when two ports are attached (a similarity).
   - Coordinates, boxes and `anchors` are as placed, before spacing and rounding, so they overlay each other. `advance`, `lsb` and `rsb` come from the spaced (rounded) outline: `lsb` is its left extreme, `rsb` is `advance` minus its right extreme.
