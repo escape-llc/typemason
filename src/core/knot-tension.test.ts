@@ -352,3 +352,65 @@ test("inspect: a knot tension changes neither the point count nor the segment ty
   assert.equal(a.pointCount, b.pointCount);
   assert.deepEqual(a.segmentTypes, b.segmentTypes);
 });
+
+// ================================================================ ring: outer and counter contours, every knot a different tension
+// Ring knots as in the ring test above (top (50,100) dir 180, left (0,50) dir 270, bottom (50,0) dir 0, right (100,50) dir 90), widths 0,
+// stroke tension 0.55, and DIFFERENT knot tensions: top 0.2, left 0.4, bottom 0.6, right 0.8. Every corner point M is 50 from both points of its segment.
+// Outer contour (knot order top, left, bottom, right, ccw): a segment P -> Q leaves P with P's tension and arrives at Q with Q's:
+//   top -> left:     c1 = (50 - 0.2*50, 100) = (40, 100),   c2 = (0, 50 + 0.4*50) = (0, 70)
+//   left -> bottom:  c1 = (0, 50 - 0.4*50) = (0, 30),       c2 = (50 - 0.6*50, 0) = (20, 0)
+//   bottom -> right: c1 = (50 + 0.6*50, 0) = (80, 0),       c2 = (100, 50 - 0.8*50) = (100, 10)
+//   right -> top:    c1 = (100, 50 + 0.8*50) = (100, 90),   c2 = (50 + 0.2*50, 100) = (60, 100)
+// Counter contour runs the other way, knot order top, right, bottom, left (0, 3, 2, 1), with every tangent turned 180 degrees:
+//   top -> right:    tangents (1,0) and (0,-1), M = (100,100): c1 = (50 + 0.2*50, 100) = (60, 100),  c2 = (100, 50 + 0.8*50) = (100, 90)
+//   right -> bottom: tangents (0,-1) and (-1,0), M = (100,0):  c1 = (100, 50 - 0.8*50) = (100, 10), c2 = (50 + 0.6*50, 0) = (80, 0)
+//   bottom -> left:  tangents (-1,0) and (0,1), M = (0,0):     c1 = (50 - 0.6*50, 0) = (20, 0),    c2 = (0, 50 - 0.4*50) = (0, 30)
+//   left -> top:     tangents (0,1) and (1,0), M = (0,100):    c1 = (0, 50 + 0.4*50) = (0, 70),    c2 = (50 - 0.2*50, 100) = (40, 100)
+// A handle taken from the wrong knot (for instance the counter using knot order 0,1,2,3 for the tensions) changes at least c2 of the first segment.
+test("expand ring: the outer and counter contours take each handle's tension from its own knot (all four tensions different)", () => {
+  const ks = [kn(50, 100, 180, 0.2), kn(0, 50, 270, 0.4), kn(50, 0, 0, 0.6), kn(100, 50, 90, 0.8)];
+  const segs = contours(stroke(ks, { closed: true })).flatMap((c) => c.segments).filter((s) => s.type === "curve") as { c1: Pt; c2: Pt; to: Pt }[];
+  const find = (to: Pt, c1: Pt, c2: Pt) => segs.some((s) => Math.abs(s.to[0] - to[0]) < 1e-9 && Math.abs(s.to[1] - to[1]) < 1e-9
+    && Math.abs(s.c1[0] - c1[0]) < 1e-9 && Math.abs(s.c1[1] - c1[1]) < 1e-9 && Math.abs(s.c2[0] - c2[0]) < 1e-9 && Math.abs(s.c2[1] - c2[1]) < 1e-9);
+  // outer
+  assert.ok(find([0, 50], [40, 100], [0, 70]), "outer top -> left");
+  assert.ok(find([50, 0], [0, 30], [20, 0]), "outer left -> bottom");
+  assert.ok(find([100, 50], [80, 0], [100, 10]), "outer bottom -> right");
+  assert.ok(find([50, 100], [100, 90], [60, 100]), "outer right -> top");
+  // counter
+  assert.ok(find([100, 50], [60, 100], [100, 90]), "counter top -> right");
+  assert.ok(find([50, 0], [100, 10], [80, 0]), "counter right -> bottom");
+  assert.ok(find([0, 50], [20, 0], [0, 30]), "counter bottom -> left");
+  assert.ok(find([50, 100], [0, 70], [40, 100]), "counter left -> top");
+});
+
+// ================================================================ trim and two-attach keep each knot's tension (SPEC section 5)
+test("trim: a curve stroke trimmed at its end keeps each knot's tension (place and inspect)", () => {
+  // tkq: foot tension 0.8, tip tension 0.2. The end side points move along their rails to y = 9u = 90; the knots themselves stay.
+  const files = zk(["{ id: t, part: tkq, trim: [{ end: end, to: { y: 9 * u } }] }"]);
+  const sk = core.place(bound(files), "zk", "regular");
+  assert.deepEqual(errorsOf(sk.diagnostics), [], show(sk.diagnostics));
+  const s = sk.skeleton!.items[0]!;
+  assert.equal(s.knots[0]!.tension, 0.8);
+  assert.equal(s.knots[1]!.tension, 0.2);
+  const ins = inspect(bound(files), "zk", "regular");
+  assert.deepEqual(errorsOf(ins.diagnostics), [], show(ins.diagnostics));
+  const k = ins.instances[0]!.knots;
+  assert.equal(k[0]!.tension, 0.8);
+  assert.equal(k[1]!.tension, 0.2);
+  closePt(k[0]!.handleOut, [80, 0], "handleOut of foot still follows its tension");
+  closePt(k[1]!.handleIn, [100, 80], "handleIn of tip still follows its tension");
+});
+
+test("two attaches (a similarity): rotate, scale and move leave each knot's tension unchanged (0.8 and 0.2, none stays none)", () => {
+  // tg is a line (0,0)-(0,500) at x = 100: ports start (100,0) and end (100,500), 500 apart. tkq's foot (0,0) and tip (100,100) are 141.42 apart: a real similarity.
+  const items = placed(["{ id: tg, part: ln, with: { dy: 50 * u }, at: [10 * u, 0] }", "{ id: b, part: tkq, attach: { foot: tg.start, tip: tg.end } }", "{ id: c, part: tk, attach: { foot: tg.start, tip: tg.end } }"]);
+  const b = items.find((i) => i.id === "b")!, c = items.find((i) => i.id === "c")!;
+  assert.equal(b.knots[0]!.tension, 0.8);
+  assert.equal(b.knots[1]!.tension, 0.2);
+  assert.equal(c.knots[0]!.tension, 0.8);
+  assert.equal(has(c.knots[1]!), false);
+  // the similarity is real: b's foot sits on tg.start and its tip on tg.end
+  closePt(b.knots[0]!.at, [100, 0], "foot");
+  closePt(b.knots[1]!.at, [100, 500], "tip");
+});
