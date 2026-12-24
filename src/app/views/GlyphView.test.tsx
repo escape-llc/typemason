@@ -80,7 +80,7 @@ describe("GlyphView", () => {
 
   it("has one switch per layer, set from the defaults", () => {
     show();
-    const want: Record<string, boolean> = { Outline: true, Skeleton: true, Knots: true, Handles: false, Ports: false, Guides: true, Diagnostics: true };
+    const want: Record<string, boolean> = { Outline: true, Skeleton: true, Knots: true, Labels: true, Handles: false, Ports: false, Guides: true, Diagnostics: true };
     for (const [l, on] of Object.entries(want)) expect(isOn(l), l).toBe(on);
   });
 
@@ -95,7 +95,7 @@ describe("GlyphView", () => {
   it("toggling saves the whole record under layersKey(workspace)", () => {
     const { storage } = show();
     fireEvent.click(sw("Handles"));
-    expect(JSON.parse(storage.map.get(layersKey("W"))!)).toEqual({ outline: true, skeleton: true, knots: true, handles: true, ports: false, guides: true, diagnostics: true });
+    expect(JSON.parse(storage.map.get(layersKey("W"))!)).toEqual({ outline: true, skeleton: true, knots: true, labels: true, handles: true, ports: false, guides: true, diagnostics: true });
     fireEvent.click(sw("Outline"));
     expect(JSON.parse(storage.map.get(layersKey("W"))!)).toMatchObject({ outline: false, handles: true });
     expect(layer("outline")).toBeNull();

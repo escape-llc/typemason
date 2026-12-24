@@ -9,11 +9,12 @@ const ins = (bbox: { minX: number; minY: number; maxX: number; maxY: number }, a
   ({ instances: [], trims: [], attaches: [], diagnostics: [], bbox, advance, lsb: 0, rsb: 0, anchors: {} }) as unknown as Parameters<typeof glyphBox>[0];
 
 describe("LAYERS", () => {
-  it("lists the seven layers in order with ids, labels and defaults", () => {
+  it("lists the eight layers in order (contract point 3: labels after knots, default on) with ids, labels and defaults", () => {
     expect(LAYERS.map((l) => [l.id, l.label, l.on])).toEqual([
       ["outline", "Outline", true],
       ["skeleton", "Skeleton", true],
       ["knots", "Knots", true],
+      ["labels", "Labels", true],
       ["handles", "Handles", false],
       ["ports", "Ports", false],
       ["guides", "Guides", true],
@@ -98,7 +99,7 @@ describe("glyphBox: each side of the union", () => {
 });
 
 describe("parseLayers", () => {
-  const defaults = { outline: true, skeleton: true, knots: true, handles: false, ports: false, guides: true, diagnostics: true };
+  const defaults = { outline: true, skeleton: true, knots: true, labels: true, handles: false, ports: false, guides: true, diagnostics: true };
   it("gives the defaults for null and for bad JSON", () => {
     expect(parseLayers(null)).toEqual(defaults);
     expect(parseLayers("{nope")).toEqual(defaults);
@@ -144,11 +145,12 @@ describe("wheelHues", () => {
 });
 
 describe("glyphColors", () => {
-  it("hands out slots in order: guides 0..3, handles 4, part k is 5 + k, all from wheelHues(5 + P)", () => {
-    const P = 3, w = wheelHues(5 + P), c = glyphColors(P); // 8 slots, 45 degrees apart
+  it("hands out slots in order: guides 0..3, handles 4, locked 5, part k is 6 + k, all from wheelHues(6 + P)", () => {
+    const P = 3, w = wheelHues(6 + P), c = glyphColors(P); // 9 slots, 40 degrees apart
     expect([c.guides.baseline, c.guides.left, c.guides.advance, c.guides.right].map(hue)).toEqual([w[0], w[1], w[2], w[3]]);
     expect(hue(c.handles)).toBe(w[4]);
-    expect(c.parts.map((p) => hue(p.stroke))).toEqual([w[5], w[6], w[7]]);
+    expect(hue(c.locked)).toBe(w[5]);
+    expect(c.parts.map((p) => hue(p.stroke))).toEqual([w[6], w[7], w[8]]);
     expect(c.parts).toHaveLength(3);
   });
 
@@ -162,10 +164,10 @@ describe("glyphColors", () => {
   it("no two slots share a hue, and the colour strings are all distinct, for P = 1, 3, 8, 20", () => {
     for (const P of [1, 3, 8, 20]) {
       const c = glyphColors(P);
-      const strokes = [c.guides.baseline, c.guides.left, c.guides.advance, c.guides.right, c.handles, ...c.parts.map((p) => p.stroke)];
-      expect(strokes).toHaveLength(5 + P);
-      expect(new Set(strokes.map(hue)).size, "P=" + P).toBe(5 + P);
-      expect(new Set(strokes).size).toBe(5 + P);
+      const strokes = [c.guides.baseline, c.guides.left, c.guides.advance, c.guides.right, c.handles, c.locked, ...c.parts.map((p) => p.stroke)];
+      expect(strokes).toHaveLength(6 + P);
+      expect(new Set(strokes.map(hue)).size, "P=" + P).toBe(6 + P);
+      expect(new Set(strokes).size).toBe(6 + P);
       expect(c.parts).toHaveLength(P);
     }
   });

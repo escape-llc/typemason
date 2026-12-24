@@ -96,7 +96,7 @@ describe("2 and 3. structure", () => {
 describe("3. content placement", () => {
   it("Layers holds the layer switches and the guide legend", () => {
     show();
-    for (const l of ["Outline", "Skeleton", "Knots", "Handles", "Ports", "Guides", "Diagnostics"]) {
+    for (const l of ["Outline", "Skeleton", "Knots", "Labels", "Handles", "Ports", "Guides", "Diagnostics"]) {
       const sw = screen.queryAllByRole("switch", { name: l })[0] ?? screen.getByRole("checkbox", { name: l });
       expect(panel("Layers").contains(sw), l).toBe(true);
     }
@@ -120,14 +120,15 @@ describe("3. content placement", () => {
     expect(within(p).getByTestId("detail-port-a-left")).toBeTruthy();
   });
 
-  it("Diagnostics holds advance/lsb/rsb, No problems, and the locked-knot reasons", () => {
+  it("Diagnostics holds advance/lsb/rsb and No problems; lock notes moved to Details (contract point 4)", () => {
     show({ locked: { "a:1": "knot p1 is locked: x is stem / 2" } });
     const p = panel("Diagnostics");
     expect(p.textContent).toMatch(/advance 640/);
     expect(p.textContent).toMatch(/lsb 50/);
     expect(p.textContent).toMatch(/rsb 30/);
     expect(p.textContent).toMatch(/No problems/);
-    expect(within(p).getByText("knot p1 is locked: x is stem / 2")).toBeTruthy();
+    expect(p.textContent).not.toContain("knot p1 is locked: x is stem / 2");
+    expect(within(panel("Details")).getByTestId("detail-lock-a-1").textContent).toContain("knot p1 is locked: x is stem / 2");
   });
 
   it("Diagnostics holds the diagnostics list when there are problems", () => {
@@ -170,7 +171,7 @@ describe("4. collapsing removes only that section's content", () => {
     show({ ins: make([errDiag]), locked: { "a:1": "locked reason here" } });
     await closed("Diagnostics");
     await waitFor(() => expect(screen.queryByTestId("diagnostics")).toBeNull());
-    expect(screen.queryByText("locked reason here")).toBeNull();
+    expect(screen.getByTestId("detail-lock-a-1").textContent).toContain("locked reason here"); // lives in Details now
     expect(document.body.textContent).not.toMatch(/advance 640/);
     drawingIntact();
     expect(alerts().map((a) => a.textContent).join(" ")).toContain("This glyph has errors");

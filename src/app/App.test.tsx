@@ -425,10 +425,11 @@ describe("Knot editing in the app", () => {
     for (const n of [1, 2, 3, 4]) expect(dot(n).getAttribute("data-locked"), `knot ${n}`).toBe("true");
     expect(dot(0).getAttribute("data-locked")).not.toBe("true");
     const shows = (...parts: string[]) => Array.from(document.body.querySelectorAll("*")).some((e) => { const t = e.textContent ?? ""; return t.length < 500 && parts.every((p) => t.includes(p)); });
-    expect(shows("side", "stem / 2", "locked")).toBe(true);
-    expect(shows("base", "hairline / 2 - overshoot", "locked")).toBe(true);
-    expect(shows("crown", "cap_height + overshoot - hairline / 2", "locked")).toBe(true);
-    expect(shows("lower", "locked")).toBe(true);
+    // Contract point 5: the reason no longer carries glyph/instance or the word locked; it says "Not draggable".
+    expect(shows("side", "stem / 2", "Not draggable")).toBe(true);
+    expect(shows("base", "hairline / 2 - overshoot", "Not draggable")).toBe(true);
+    expect(shows("crown", "cap_height + overshoot - hairline / 2", "Not draggable")).toBe(true);
+    expect(shows("lower", "Not draggable")).toBe(true);
   });
 
   it("dragging the head knot moves the drawn knot to the dropped place and shows no error", async () => {
