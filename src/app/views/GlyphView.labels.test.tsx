@@ -127,7 +127,8 @@ describe("labels layer (point 3)", () => {
     cleanup();
     show({ layers: { ports: true } });
     expect(label("label-port-b-tip").textContent).toBe("tip");
-    expect(label("label-port-b-tip").getAttribute("data-part")).toBe("b");
+    // Contract point 3 (#96 ports): the per-name testid now sits on a <tspan> inside a shared <text>, which carries data-part.
+    expect(label("label-port-b-tip").closest("text")!.getAttribute("data-part")).toBe("b");
     expect(label("label-port-a-left").textContent).toBe("left");
   });
 

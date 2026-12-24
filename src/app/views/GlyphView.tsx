@@ -9,6 +9,18 @@ import { LAYERS, centreLinePath, contourPath, glyphBox, glyphColors, layersKey, 
 type Store = Pick<Storage, "getItem" | "setItem">;
 
 // The drawing is raw SVG on purpose: toolcrib has no drawing components. Colours are the theme's CSS variables.
+// Ports are neutral on purpose: no hue, so they never look like a knot or a part.
+const NEUTRAL = "var(--ai-text-secondary)";
+/** Ports of one instance that land on the same whole font unit share a label, one name per line. */
+const portGroups = (ports: readonly { name: string; at: readonly [number, number] }[]) => {
+  const groups = new Map<string, { key: string; at: readonly [number, number]; names: string[] }>();
+  for (const p of ports) {
+    const key = `${Math.round(p.at[0])},${Math.round(p.at[1])}`;
+    const g = groups.get(key);
+    if (g) g.names.push(p.name); else groups.set(key, { key, at: p.at, names: [p.name] });
+  }
+  return [...groups.values()];
+};
 const r2 = (n: number) => Math.round(n * 100) / 100; // 2 decimals: the raw values carry float noise
 const GUIDES: { id: GuideId; label: string }[] = [{ id: "baseline", label: "Baseline" }, { id: "left", label: "Left edge" }, { id: "advance", label: "Advance" }, { id: "right", label: "Right edge" }];
 
@@ -121,15 +133,16 @@ export function GlyphView({ font, glyph, masters, inspect, workspace, storage, e
                     <text key={`${i.id}.${n}`} data-testid={`label-${i.id}-${n}`} data-part={i.id} data-locked={lockedKnots?.[`${i.id}:${n}`] !== undefined ? "true" : undefined}
                       transform={`translate(${k.at[0] + 16},${k.at[1] + 16}) scale(1,-1)`} fontSize={40} fontWeight="bold" fill={colorOf(i.id).stroke} opacity={dim(i.id)} pointerEvents="none">{k.name ?? n}</text>
                   )))}
-                  {layers.ports && shown.flatMap((i) => i.ports.map((p) => (
-                    <text key={`${i.id}.p.${p.name}`} data-testid={`label-port-${i.id}-${p.name}`} data-part={i.id}
-                      transform={`translate(${p.at[0] - 16},${p.at[1] - 44}) scale(1,-1)`} textAnchor="end" fontSize={32} fontStyle="italic" fill={colorOf(i.id).stroke} opacity={dim(i.id)} pointerEvents="none">{p.name}</text>
+                  {layers.ports && shown.flatMap((i) => portGroups(i.ports).map((g) => (
+                    <text key={`${i.id}.p.${g.key}`} data-part={i.id} transform={`translate(${g.at[0] - 16},${g.at[1] - 44}) scale(1,-1)`} textAnchor="end" fontSize={32} fontStyle="italic" fill={NEUTRAL} opacity={dim(i.id)} pointerEvents="none">
+                      {g.names.map((name, n) => <tspan key={name} x="0" dy={n === 0 ? undefined : "1.1em"} data-testid={`label-port-${i.id}-${name}`}>{name}</tspan>)}
+                    </text>
                   )))}
                 </g>
               )}
               {layers.ports && (
                 <g data-layer="ports">
-                  {shown.flatMap((i) => i.ports.map((p) => <circle key={`${i.id}.${p.name}`} data-part={i.id} cx={p.at[0]} cy={p.at[1]} r={7} fill="none" stroke={colorOf(i.id).stroke} strokeWidth={2} vectorEffect="non-scaling-stroke" />))}
+                  {shown.flatMap((i) => i.ports.map((p) => <circle key={`${i.id}.${p.name}`} data-part={i.id} cx={p.at[0]} cy={p.at[1]} r={14} fill="none" stroke={NEUTRAL} strokeDasharray="6 4" strokeWidth={2} opacity={dim(i.id)} vectorEffect="non-scaling-stroke" />))}
                 </g>
               )}
             </g>
