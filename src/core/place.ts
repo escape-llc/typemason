@@ -53,7 +53,7 @@ export interface PlacedInfo {
   ports: { name: string; at: Point; dir?: number; width?: number }[];
   attaches: AttachInfo[];
 }
-interface KnotValue { name?: string; at: Point; dir: number; width: number }
+interface KnotValue { name?: string; at: Point; dir: number; width: number; tension?: number }
 
 type Get = (path: string) => Value;
 
@@ -80,6 +80,11 @@ function knotsAt(doc: Doc, value: unknown, path: string, get: Get): KnotValue[] 
     const p = `${path}[${i}]`;
     const out: KnotValue = { at: pairAt(doc, k?.at, `${p}.at`, get), dir: evalAt(doc, k?.dir, `${p}.dir`, get), width: evalAt(doc, k?.width, `${p}.width`, get) };
     if (typeof k?.name === "string") out.name = k.name;
+    if (k?.tension !== undefined) {
+      const t = evalAt(doc, k.tension, `${p}.tension`, get);
+      if (t < 0) throw new ExprError(`${doc.kind}/${doc.metadata.name} ${p}.tension: tension must not be below 0, got ${t}`);
+      out.tension = t;
+    }
     return out;
   });
 }
@@ -256,7 +261,7 @@ function build(part: Doc, u: any, withPath: string, gdoc: Doc, glyphGet: Get, to
       list = k;
     } else list = knotsAt(part, s.curve.knots, "spec.curve.knots", partGet);
     for (const k of list) if (k.width < 0) throw new ExprError(`a knot width must not be negative, got ${k.width}`);
-    geo.knots = list.map((k) => ({ ...(k.name !== undefined ? { name: k.name } : {}), at: k.at, dir: k.dir, width: k.width }));
+    geo.knots = list.map((k) => ({ ...(k.name !== undefined ? { name: k.name } : {}), at: k.at, dir: k.dir, width: k.width, ...(k.tension !== undefined ? { tension: k.tension } : {}) }));
     const first = geo.knots[0]!, last = geo.knots[geo.knots.length - 1]!;
     geo.ports.set("start", { at: first.at, dir: first.dir, width: first.width });
     geo.ports.set("end", { at: last.at, dir: last.dir, width: last.width });
@@ -361,7 +366,7 @@ function transform(geo: Geo, u: any, at: string, gdoc: Doc, glyphGet: Get, place
       return { ownPort: mine, targetInstance, targetPort, join: u.join === "smooth" ? "smooth" : "butt", transform: tf };
     });
   }
-  out.knots = knots.map((k) => ({ ...(k.name !== undefined ? { name: k.name } : {}), at: mapPoint(k.at, P0, m, T), dir: reduce(k.dir + angle), width: k.width }));
+  out.knots = knots.map((k) => ({ ...(k.name !== undefined ? { name: k.name } : {}), at: mapPoint(k.at, P0, m, T), dir: reduce(k.dir + angle), width: k.width, ...(k.tension !== undefined ? { tension: k.tension } : {}) }));
   out.points = points.map((p) => mapPoint(p, P0, m, T));
   for (const [n, p] of ports) {
     const o: Port = { at: mapPoint(p.at, P0, m, T) };

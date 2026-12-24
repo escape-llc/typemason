@@ -161,6 +161,7 @@ function typeKnots(doc: Doc, v: unknown, path: string, resolve: Resolver, what: 
     typePair(doc, k?.at, `${path}[${i}].at`, resolve, `${what} knot at`, sink);
     if (k?.dir !== undefined) typeAt(doc, k.dir, `${path}[${i}].dir`, resolve, "ratio", `${what} knot dir`, sink);
     if (k?.width !== undefined) typeAt(doc, k.width, `${path}[${i}].width`, resolve, "length", `${what} knot width`, sink);
+    if (k?.tension !== undefined) typeKnotTension(doc, k, `${path}[${i}].tension`, resolve, what, sink);
   });
 }
 /** A tension is a ratio. A bare negative literal is wrong at once; one that depends on a name is place's to judge. */
@@ -169,6 +170,14 @@ function typeTension(doc: Doc, v: unknown, path: string, resolve: Resolver, sink
   const { expr } = typeAt(doc, v, path, resolve, "ratio", "tension", sink);
   const n = literalOf(expr);
   if (expr && n !== undefined && n < 0) sink.err(expr.source, `tension must not be below 0, got ${n}. Expected 0 or more (0.55 when omitted)`);
+}
+
+/** A knot's own tension: a ratio, with the same literal check as the stroke's, naming the knot. */
+function typeKnotTension(doc: Doc, k: any, path: string, resolve: Resolver, what: string, sink: Sink): void {
+  const label = typeof k.name === "string" ? `knot ${k.name}` : "knot";
+  const { expr } = typeAt(doc, k.tension, path, resolve, "ratio", `${what} ${label} tension`, sink);
+  const n = literalOf(expr);
+  if (expr && n !== undefined && n < 0) sink.err(expr.source, `${what} ${label}: tension must not be below 0, got ${n}. Expected 0 or more`);
 }
 
 // ---------------------------------------------------------------- Parts and Filters
