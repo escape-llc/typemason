@@ -120,13 +120,14 @@ describe("GlyphView knot drag", () => {
     expect(editKnot).not.toHaveBeenCalled();
   });
 
+  // Contract point 4 (#96 locks and labels): the reason is a lock note under the knot line in Details, not a free text block.
   it("a locked knot cannot be dragged and shows its reason", async () => {
     const editKnot = vi.fn<Edit>().mockResolvedValue({ ok: true });
     const reason = "glyphs/C_.yaml, glyph C, knot side: x is `stem / 2`, not <ratio> * <name>";
     const { svg, client } = show(editKnot, { "s1:2": reason });
     expect(dot(2).getAttribute("data-locked")).toBe("true");
     expect(dot(1).getAttribute("data-locked")).not.toBe("true");
-    expect(screen.getByText(reason)).toBeTruthy();
+    expect(screen.getByTestId("detail-lock-s1-2").textContent).toContain(reason);
     fireEvent.pointerDown(dot(2), { pointerId: 1, ...client(200, 100) });
     fireEvent.pointerMove(svg, { pointerId: 1, ...client(150, 60) });
     fireEvent.pointerUp(svg, { pointerId: 1, ...client(150, 60) });
