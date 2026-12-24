@@ -40,7 +40,11 @@ export function centreLinePath(inst: InspectedInstance): string {
 /** The area to draw, in font coordinates (y up): the glyph's box plus the baseline and the advance, grown by `pad`. */
 export function glyphBox(ins: Inspected, pad = 100): { x: number; y: number; w: number; h: number } {
   const minX = Math.min(ins.bbox.minX, 0), maxX = Math.max(ins.bbox.maxX, ins.advance);
-  const minY = Math.min(ins.bbox.minY, 0), maxY = Math.max(ins.bbox.maxY, 0);
+  let minY = Math.min(ins.bbox.minY, 0), maxY = Math.max(ins.bbox.maxY, 0);
+  for (const token of Object.values(METRIC_TOKENS)) {
+    const v = ins.scope?.[token];
+    if (v !== undefined) { minY = Math.min(minY, v); maxY = Math.max(maxY, v); }
+  }
   return { x: minX - pad, y: minY - pad, w: maxX - minX + 2 * pad, h: maxY - minY + 2 * pad };
 }
 
@@ -58,7 +62,9 @@ export function parseLayers(json: string | null): Record<LayerId, boolean> {
 /** `n` hues in degrees, evenly spaced round the colour wheel, starting at 0. */
 export const wheelHues = (n: number): number[] => Array.from({ length: n }, (_, i) => (i * 360) / n);
 
-export type GuideId = "baseline" | "left" | "advance" | "right";
+export type GuideId = "baseline" | "left" | "advance" | "right" | "xheight" | "cap" | "ascender" | "descender";
+/** The horizontal metric guides: the glyph scope token each one reads. */
+export const METRIC_TOKENS: Record<"xheight" | "cap" | "ascender" | "descender", string> = { xheight: "x_height", cap: "cap_height", ascender: "ascender", descender: "descender" };
 export interface GlyphColors {
   guides: Record<GuideId, string>;
   handles: string;
@@ -70,15 +76,15 @@ const stroke = (h: number) => `hsl(${h}, 70%, 40%)`;
 const tint = (h: number) => `hsl(${h}, 70%, 85%)`;
 
 /**
- * Every colour in the glyph view, all from one wheel of `6 + partCount` hues: the four guides take the first four,
- * the handles the fifth, locked knots the sixth, then one per part in instance order. No two things share a hue.
+ * Every colour in the glyph view, all from one wheel of `10 + partCount` hues: the eight guides take the first eight,
+ * the handles the ninth, locked knots the tenth, then one per part in instance order. No two things share a hue.
  */
 export function glyphColors(partCount: number): GlyphColors {
-  const h = wheelHues(6 + partCount);
+  const h = wheelHues(10 + partCount);
   return {
-    guides: { baseline: stroke(h[0]!), left: stroke(h[1]!), advance: stroke(h[2]!), right: stroke(h[3]!) },
-    handles: stroke(h[4]!),
-    locked: stroke(h[5]!),
-    parts: h.slice(6).map((x) => ({ fill: tint(x), stroke: stroke(x) })),
+    guides: { baseline: stroke(h[0]!), left: stroke(h[1]!), advance: stroke(h[2]!), right: stroke(h[3]!), xheight: stroke(h[4]!), cap: stroke(h[5]!), ascender: stroke(h[6]!), descender: stroke(h[7]!) },
+    handles: stroke(h[8]!),
+    locked: stroke(h[9]!),
+    parts: h.slice(10).map((x) => ({ fill: tint(x), stroke: stroke(x) })),
   };
 }

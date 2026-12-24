@@ -145,12 +145,15 @@ describe("wheelHues", () => {
 });
 
 describe("glyphColors", () => {
-  it("hands out slots in order: guides 0..3, handles 4, locked 5, part k is 6 + k, all from wheelHues(6 + P)", () => {
-    const P = 3, w = wheelHues(6 + P), c = glyphColors(P); // 9 slots, 40 degrees apart
-    expect([c.guides.baseline, c.guides.left, c.guides.advance, c.guides.right].map(hue)).toEqual([w[0], w[1], w[2], w[3]]);
-    expect(hue(c.handles)).toBe(w[4]);
-    expect(hue(c.locked)).toBe(w[5]);
-    expect(c.parts.map((p) => hue(p.stroke))).toEqual([w[6], w[7], w[8]]);
+  it("hands out slots in order: guides 0..7, handles 8, locked 9, part k is 10 + k, all from wheelHues(10 + P)", () => {
+    // Contract point 3 (#96 metric guides): eight guides in the order baseline, left, advance, right, xheight, cap, ascender, descender.
+    const P = 3, w = wheelHues(10 + P), c = glyphColors(P); // 13 slots, 360 / 13 degrees apart
+    const ids = ["baseline", "left", "advance", "right", "xheight", "cap", "ascender", "descender"] as const;
+    expect(Object.keys(c.guides)).toEqual([...ids]);
+    expect(ids.map((g) => hue(c.guides[g]))).toEqual(w.slice(0, 8));
+    expect(hue(c.handles)).toBe(w[8]);
+    expect(hue(c.locked)).toBe(w[9]);
+    expect(c.parts.map((p) => hue(p.stroke))).toEqual([w[10], w[11], w[12]]);
     expect(c.parts).toHaveLength(3);
   });
 
@@ -164,13 +167,38 @@ describe("glyphColors", () => {
   it("no two slots share a hue, and the colour strings are all distinct, for P = 1, 3, 8, 20", () => {
     for (const P of [1, 3, 8, 20]) {
       const c = glyphColors(P);
-      const strokes = [c.guides.baseline, c.guides.left, c.guides.advance, c.guides.right, c.handles, c.locked, ...c.parts.map((p) => p.stroke)];
-      expect(strokes).toHaveLength(6 + P);
-      expect(new Set(strokes.map(hue)).size, "P=" + P).toBe(6 + P);
-      expect(new Set(strokes).size).toBe(6 + P);
+      const strokes = [...Object.values(c.guides), c.handles, c.locked, ...c.parts.map((p) => p.stroke)];
+      expect(strokes).toHaveLength(10 + P);
+      expect(new Set(strokes.map(hue)).size, "P=" + P).toBe(10 + P);
+      expect(new Set(strokes).size).toBe(10 + P);
       expect(c.parts).toHaveLength(P);
     }
   });
 
   it("is deterministic", () => expect(glyphColors(6)).toEqual(glyphColors(6)));
+});
+
+// Contract point 4 (#96 metric guides): glyphBox also covers the metric lines present in ins.scope, before padding.
+// Base box: bbox x 0..200, y 0..100, advance 640 -> x 0..640, y 0..100.
+describe("glyphBox with metric lines in ins.scope", () => {
+  const withScope = (scope: Record<string, number> | undefined) => ({ ...ins({ minX: 0, minY: 0, maxX: 200, maxY: 100 }, 640), ...(scope ? { scope } : {}) }) as Parameters<typeof glyphBox>[0];
+  it("extends y to the lowest and highest present metric: descender -210 and ascender 730 give y -210..730 (pad 0)", () => {
+    expect(glyphBox(withScope({ x_height: 500, cap_height: 700, ascender: 730, descender: -210 }), 0)).toEqual({ x: 0, y: -210, w: 640, h: 940 });
+  });
+  it("then pads: default pad 100 gives x -100, y -310, w 840, h 1140", () => {
+    expect(glyphBox(withScope({ x_height: 500, cap_height: 700, ascender: 730, descender: -210 }))).toEqual({ x: -100, y: -310, w: 840, h: 1140 });
+  });
+  it("covers only the metrics present: x_height 500 alone gives y 0..500 (pad 0)", () => {
+    expect(glyphBox(withScope({ x_height: 500 }), 0)).toEqual({ x: 0, y: 0, w: 640, h: 500 });
+  });
+  it("a metric inside the box changes nothing: x_height 50 with bbox maxY 100", () => {
+    expect(glyphBox(withScope({ x_height: 50 }), 0)).toEqual({ x: 0, y: 0, w: 640, h: 100 });
+  });
+  it("ignores other scope names (stem, width, upm) even when large", () => {
+    expect(glyphBox(withScope({ stem: 9000, width: 9000, upm: 9000 }), 0)).toEqual({ x: 0, y: 0, w: 640, h: 100 });
+  });
+  it("an absent scope or an empty one leaves the old result", () => {
+    expect(glyphBox(withScope(undefined), 0)).toEqual({ x: 0, y: 0, w: 640, h: 100 });
+    expect(glyphBox(withScope({}), 0)).toEqual({ x: 0, y: 0, w: 640, h: 100 });
+  });
 });

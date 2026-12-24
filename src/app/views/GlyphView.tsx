@@ -4,7 +4,7 @@ import { Layers, ListChecks, ListTree, Shapes, Stethoscope } from "lucide-react"
 import { PageHeading } from "./PageHeading.tsx";
 import { Accordion, Alert, Checkbox, Content, HStack, Switch, Text, Toggle, ToggleGroup, VStack } from "#toolcrib";
 import type { Inspected } from "@core/index.ts";
-import { LAYERS, centreLinePath, contourPath, glyphBox, glyphColors, layersKey, parseLayers, type GuideId, type LayerId } from "./glyphview.ts";
+import { LAYERS, METRIC_TOKENS, centreLinePath, contourPath, glyphBox, glyphColors, layersKey, parseLayers, type GuideId, type LayerId } from "./glyphview.ts";
 
 type Store = Pick<Storage, "getItem" | "setItem">;
 
@@ -22,7 +22,8 @@ const portGroups = (ports: readonly { name: string; at: readonly [number, number
   return [...groups.values()];
 };
 const r2 = (n: number) => Math.round(n * 100) / 100; // 2 decimals: the raw values carry float noise
-const GUIDES: { id: GuideId; label: string }[] = [{ id: "baseline", label: "Baseline" }, { id: "left", label: "Left edge" }, { id: "advance", label: "Advance" }, { id: "right", label: "Right edge" }];
+const GUIDES: { id: GuideId; label: string }[] = [{ id: "baseline", label: "Baseline" }, { id: "left", label: "Left edge" }, { id: "advance", label: "Advance" }, { id: "right", label: "Right edge" }, { id: "xheight", label: "x-height" }, { id: "cap", label: "Cap height" }, { id: "ascender", label: "Ascender" }, { id: "descender", label: "Descender" }];
+const metricY = (ins: Inspected, id: GuideId): number | undefined => (id in METRIC_TOKENS ? ins.scope?.[METRIC_TOKENS[id as keyof typeof METRIC_TOKENS]] : undefined);
 
 const Heading = ({ icon: Icon, children }: { icon: typeof Layers; children: string }) => <HStack gap="sm" align="center"><Icon aria-hidden size={18} /><Text as="span" weight="bold">{children}</Text></HStack>;
 
@@ -92,6 +93,7 @@ export function GlyphView({ font, glyph, masters, inspect, workspace, storage, e
                   {guide(0, box.y, 0, box.y + box.h, "left")}
                   {guide(ins.advance, box.y, ins.advance, box.y + box.h, "advance")}
                   {guide(ins.bbox.maxX, box.y, ins.bbox.maxX, box.y + box.h, "right")}
+                  {GUIDES.map((g) => { const y = metricY(ins, g.id); return y === undefined ? null : guide(box.x, y, box.x + box.w, y, g.id); })}
                 </g>
               )}
               {layers.outline && (
@@ -157,7 +159,7 @@ export function GlyphView({ font, glyph, masters, inspect, workspace, storage, e
               </HStack>
               {layers.guides && (
                 <HStack gap="md" wrap data-testid="guide-legend">
-                  {GUIDES.map((g) => (
+                  {GUIDES.filter((g) => !(g.id in METRIC_TOKENS) || metricY(ins, g.id) !== undefined).map((g) => (
                     <HStack key={g.id} gap="xs" align="center">
                       {/* toolcrib has no colour swatch; a themed-size box with the guide's wheel colour. */}
                       <span data-guide-swatch={g.id} data-color={colors.guides[g.id]} style={{ display: "inline-block", width: "0.75rem", height: "0.75rem", borderRadius: "var(--ai-radius-sm)", background: colors.guides[g.id] }} />
