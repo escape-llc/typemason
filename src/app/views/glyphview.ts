@@ -69,22 +69,29 @@ export interface GlyphColors {
   guides: Record<GuideId, string>;
   handles: string;
   locked: string;
+  ports: string;
+  /** Neutral (no hue), high-contrast text colours for the labels. */
+  labels: { knot: string; port: string };
   parts: { fill: string; stroke: string }[];
 }
 
 const stroke = (h: number) => `hsl(${h}, 70%, 40%)`;
-const tint = (h: number) => `hsl(${h}, 70%, 85%)`;
+const tint = (h: number) => `hsla(${h}, 70%, 50%, 0.25)`; // translucent so the overlay shows through
+const soft = (h: number) => `hsl(${h}, 45%, 62%)`; // underlay: guides
+const bold = (h: number) => `hsl(${h}, 90%, 36%)`; // overlay: handles, locked knots, ports
 
 /**
- * Every colour in the glyph view, all from one wheel of `10 + partCount` hues: the eight guides take the first eight,
- * the handles the ninth, locked knots the tenth, then one per part in instance order. No two things share a hue.
+ * Every colour in the glyph view, all from one wheel of `11 + partCount` hues: the eight guides take the first eight,
+ * the handles the ninth, locked knots the tenth, ports the eleventh, then one per part in instance order. No two things share a hue.
  */
 export function glyphColors(partCount: number): GlyphColors {
-  const h = wheelHues(10 + partCount);
+  const h = wheelHues(11 + partCount);
   return {
-    guides: { baseline: stroke(h[0]!), left: stroke(h[1]!), advance: stroke(h[2]!), right: stroke(h[3]!), xheight: stroke(h[4]!), cap: stroke(h[5]!), ascender: stroke(h[6]!), descender: stroke(h[7]!) },
-    handles: stroke(h[8]!),
-    locked: stroke(h[9]!),
-    parts: h.slice(10).map((x) => ({ fill: tint(x), stroke: stroke(x) })),
+    guides: { baseline: soft(h[0]!), left: soft(h[1]!), advance: soft(h[2]!), right: soft(h[3]!), xheight: soft(h[4]!), cap: soft(h[5]!), ascender: soft(h[6]!), descender: soft(h[7]!) },
+    handles: bold(h[8]!),
+    locked: bold(h[9]!),
+    ports: bold(h[10]!),
+    labels: { knot: "hsl(0, 0%, 8%)", port: "hsl(0, 0%, 30%)" },
+    parts: h.slice(11).map((x) => ({ fill: tint(x), stroke: stroke(x) })),
   };
 }
