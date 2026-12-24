@@ -15,7 +15,7 @@ import { criticalTs, spaceDetailed } from "./space.ts";
 const DEG = Math.PI / 180;
 
 export interface Box { minX: number; minY: number; maxX: number; maxY: number }
-export interface InspectedKnot { name?: string; at: Point; dir: number; width: number; handleIn?: Point; handleOut?: Point }
+export interface InspectedKnot { name?: string; at: Point; dir: number; width: number; tension?: number; handleIn?: Point; handleOut?: Point }
 export interface InspectedPort { name: string; at: Point; dir?: number; width?: number }
 export interface InspectedInstance {
   id: string; part: string; kind: "stroke" | "shape"; closed: boolean;
@@ -79,13 +79,13 @@ const union = (boxes: Box[]): Box => boxes.length === 0 ? { ...EMPTY } : {
 /** Knots of a stroke with the handle points of the centre line: the curve rule of SPEC section 6 applied to the knots themselves. */
 function knotsWithHandles(s: Stroke): InspectedKnot[] {
   const ks = s.knots;
-  const out: InspectedKnot[] = ks.map((k) => ({ ...(k.name !== undefined ? { name: k.name } : {}), at: k.at, dir: k.dir, width: k.width }));
+  const out: InspectedKnot[] = ks.map((k) => ({ ...(k.name !== undefined ? { name: k.name } : {}), at: k.at, dir: k.dir, width: k.width, ...(k.tension !== undefined ? { tension: k.tension } : {}) }));
   if (s.geometry !== "curve") return out;
   const unit = (d: number): Point => [Math.cos(d * DEG), Math.sin(d * DEG)];
   const last = s.closed ? ks.length : ks.length - 1;
   for (let i = 0; i < last; i++) {
     const j = (i + 1) % ks.length;
-    const seg = curve(ks[i]!.at, ks[j]!.at, unit(ks[i]!.dir), unit(ks[j]!.dir), s.tension);
+    const seg = curve(ks[i]!.at, ks[j]!.at, unit(ks[i]!.dir), unit(ks[j]!.dir), s.tension, ks[i]!.tension, ks[j]!.tension);
     if (seg.type !== "curve") continue;
     out[i]!.handleOut = seg.c1;
     out[j]!.handleIn = seg.c2;

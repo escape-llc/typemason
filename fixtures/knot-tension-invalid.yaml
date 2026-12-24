@@ -1,0 +1,7 @@
+# Must-fail cases for a knot `tension`. `stage` is where the error must appear: `load` (schema) or `bind` (a bare negative literal, SPEC section 5).
+# Each case edits one valid file of the sample foundry; the error text must contain `message`. Driven by src/core/knot-tension.test.ts.
+- { stage: load, file: glyphs/C_.yaml, replace: "dir: 118, width: hairline }", by: "dir: 118, width: hairline, tension: [1, 2] }", message: tension }
+- { stage: load, file: glyphs/C_.yaml, replace: "dir: 118, width: hairline }", by: "dir: 118, width: hairline, tension: { ratio: 1 } }", message: tension }
+- { stage: load, file: parts/ends.yaml, replace: "- { name: tip, at: [reach, lift], dir: turn, width: taper * weight }", by: "- { name: tip, at: [reach, lift], dir: turn, width: taper * weight, tension: [0.3] }", message: tension }
+- { stage: bind, file: glyphs/C_.yaml, replace: "dir: 118, width: hairline }", by: "dir: 118, width: hairline, tension: -0.2 }", message: head }
+- { stage: bind, file: parts/ends.yaml, replace: "- { name: tip, at: [reach, lift], dir: turn, width: taper * weight }", by: "- { name: tip, at: [reach, lift], dir: turn, width: taper * weight, tension: -1 }", message: tip }

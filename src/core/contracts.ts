@@ -56,7 +56,7 @@ export interface Trim {
   reach?: "segment" | "line";          // as written; undefined means the default (segment)
   flat?: { axis: "x" | "y"; at: number }; // a flat target: the line x = at or y = at, evaluated for this master
 }
-export interface Knot { name?: string; at: Point; dir: number; width: number }
+export interface Knot { name?: string; at: Point; dir: number; width: number; tension?: number }
 export interface Shape { kind: "shape"; id: string; points: Point[]; source?: Source; trim?: Trim[] }
 
 /** 3. expand: closed cubic contours. Outer runs counterclockwise, counters clockwise. */

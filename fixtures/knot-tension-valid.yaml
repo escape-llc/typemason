@@ -1,0 +1,6 @@
+# Edits that must still load, bind and (where a glyph uses them) build with no error: a knot `tension` (SPEC section 5, "Knot tension").
+# Each case edits one valid file of the sample foundry. Driven by src/core/knot-tension.test.ts.
+- { file: glyphs/C_.yaml, replace: "dir: 118, width: hairline }", by: "dir: 118, width: hairline, tension: 0.4 }" }
+- { file: glyphs/C_.yaml, replace: "dir: 118, width: hairline }", by: "dir: 118, width: hairline, tension: 0 }" }
+- { file: glyphs/C_.yaml, replace: "dir: 118, width: hairline }", by: "dir: 118, width: hairline, tension: round_tension / 2 }" }
+- { file: parts/ends.yaml, replace: "- { name: tip, at: [reach, lift], dir: turn, width: taper * weight }", by: "- { name: tip, at: [reach, lift], dir: turn, width: taper * weight, tension: 0.3 }" }
