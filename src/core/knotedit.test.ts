@@ -290,3 +290,10 @@ describe("knotLocks: unnamed knot", () => {
     assert.equal(knotLocks(unnamed, "C")["body:2"], "Knot 2: x is `stem / 2`, not <ratio> * <name>. Not draggable; edit it in the YAML.");
   });
 });
+
+describe("knotLocks: both axes locked", () => {
+  it("joins the two axes with ' and ' in one reason (contract point 5)", () => {
+    const both = SOURCE.replace("{ name: side, at: [stem / 2, 0.5 * cap_height]", "{ name: side, at: [stem / 2, hairline / 2 - overshoot]");
+    assert.equal(knotLocks(both, "C")["body:2"], "Knot side: x is `stem / 2` and y is `hairline / 2 - overshoot`, not <ratio> * <name>. Not draggable; edit it in the YAML.");
+  });
+});

@@ -99,7 +99,7 @@ describe("glyphBox: each side of the union", () => {
 });
 
 describe("parseLayers", () => {
-  const defaults = { outline: true, skeleton: true, knots: true, handles: false, ports: false, guides: true, diagnostics: true };
+  const defaults = { outline: true, skeleton: true, knots: true, labels: true, handles: false, ports: false, guides: true, diagnostics: true };
   it("gives the defaults for null and for bad JSON", () => {
     expect(parseLayers(null)).toEqual(defaults);
     expect(parseLayers("{nope")).toEqual(defaults);
