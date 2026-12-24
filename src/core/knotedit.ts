@@ -112,3 +112,88 @@ export function knotLocks(source: string, glyph: string): Record<string, string>
   }
   return out;
 }
+
+const PLAIN = /^-?(\d+(?:\.\d+)?|\.\d+)$/;
+const fmt = (n: number) => String(round3(n));
+/** An angle in degrees reduced into [0, 360), 3 decimals. */
+const normDir = (d: number) => { const r = round3(((d % 360) + 360) % 360); return r >= 360 ? 0 : r; };
+const sameAngle = (a: number, b: number) => { const d = Math.abs((((a - b) % 360) + 540) % 360 - 180); return Math.abs(180 - d) < 1e-6 || d < 1e-6; };
+
+/** A change of a knot's handle direction (`dir`) and/or handle length (`tension`). Both are written as plain decimals. */
+export interface KnotHandleEdit { dir?: number; tension?: number }
+
+/**
+ * Write a knot's `dir` and `tension` into the Glyph YAML. A value that is not a plain number (a name or a formula) is
+ * locked: nothing is written for the whole call. A missing `tension` is added after the knot's last pair.
+ */
+export function planKnotHandleEdit(source: string, glyph: string, instance: string, knotIndex: number, edit: KnotHandleEdit, ctx: KnotEditContext): KnotEdit {
+  const fail = (...errors: string[]): KnotEdit => ({ ok: false, errors });
+  const doc = parseDocument(source);
+  if (doc.errors.length > 0) return fail(`Glyph ${glyph}: the source is not valid YAML: ${doc.errors[0]!.message}`);
+  const name = get(get(doc.contents, "metadata"), "name");
+  if (!isScalar(name) || name.value !== glyph) return fail(`Glyph ${glyph}: not found in this document (it holds ${isScalar(name) ? String(name.value) : "no Glyph"})`);
+  const use = get(get(doc.contents, "spec"), "use");
+  const inst = isSeq(use) ? use.items.find((i) => isMap(i) && i.get("id") === instance) : undefined;
+  if (!inst) return fail(`Glyph ${glyph}: no instance "${instance}" in use`);
+  const knots = get(get(inst, "with"), "knots");
+  const knot = isSeq(knots) && Number.isInteger(knotIndex) && knotIndex >= 0 ? knots.items[knotIndex] : undefined;
+  if (!knot || !isMap(knot)) return fail(`Glyph ${glyph}, instance ${instance}: no knot ${knotIndex}`);
+  const nm = get(knot, "name");
+  const label = `Glyph ${glyph}, instance ${instance}, knot ${isScalar(nm) ? String(nm.value) : knotIndex} (#${knotIndex})`;
+  const errors: string[] = [];
+  const patches: { start: number; end: number; text: string }[] = [];
+  const range = (n: unknown) => (n as { range?: [number, number, number] | null }).range ?? null;
+
+  const field = (key: "dir" | "tension", want: number, value: string, same: (now: number) => boolean) => {
+    if (!Number.isFinite(want)) { errors.push(`${label}: ${key} ${String(want)} is not a finite number`); return; }
+    if (key === "tension" && want < 0) { errors.push(`${label}: tension ${want} is negative; expected 0 or more`); return; }
+    const node = get(knot, key);
+    if (!node) {
+      if (key === "dir") { errors.push(`${label}: no dir to edit`); return; }
+      const pairs = knot.items;
+      const last = pairs[pairs.length - 1];
+      const end = last ? range(last.value ?? last.key)?.[1] ?? null : null;
+      if (end === null) { errors.push(`${label}: no position in the source`); return; }
+      if (knot.flow) patches.push({ start: end, end, text: `, tension: ${value}` });
+      else {
+        const k = range(pairs[0]!.key)?.[0] ?? 0;
+        const indent = " ".repeat(k - (source.lastIndexOf("\n", k - 1) + 1));
+        const eol = source.indexOf("\n", end);
+        const at = eol < 0 ? source.length : eol;
+        patches.push({ start: at, end: at, text: `\n${indent}tension: ${value}` });
+      }
+      return;
+    }
+    const expr = isScalar(node) ? String(node.value).trim() : "";
+    if (!PLAIN.test(expr)) {
+      const now = evaluateExpr(expr, ctx.values);
+      if (now !== null && same(now)) return;
+      errors.push(`${label}: ${key} is \`${expr}\`, not a plain number. Locked. Edit it in the YAML.`);
+      return;
+    }
+    if (same(Number(expr)) && String(Number(expr)) === value) return;
+    if (same(Number(expr))) return;
+    const r = range(node);
+    if (!r) { errors.push(`${label}: ${key} has no position in the source`); return; }
+    patches.push({ start: r[0], end: r[1], text: value });
+  };
+  if (edit.dir !== undefined) { const d = normDir(edit.dir); field("dir", edit.dir, fmt(d), (now) => sameAngle(now, d)); }
+  if (edit.tension !== undefined) { const t = round3(edit.tension); field("tension", edit.tension, fmt(t), (now) => Math.abs(now - t) < 1e-6 || round3(now) === t); }
+  if (errors.length > 0) return { ok: false, errors };
+  let out = source;
+  for (const p of patches.sort((a, b) => b.start - a.start)) out = out.slice(0, p.start) + p.text + out.slice(p.end);
+  return { ok: true, source: out };
+}
+
+/** Where a dragged handle leaves the knot: its new `dir` and `tension`. Points are in glyph units. */
+export function dragHandle(knot: { at: readonly [number, number]; dir: number; tension: number }, side: "in" | "out", from: readonly [number, number], to: readonly [number, number]):
+  { ok: true; dir: number; tension: number } | { ok: false; error: string } {
+  const len = (p: readonly [number, number]) => Math.hypot(p[0] - knot.at[0], p[1] - knot.at[1]);
+  const lt = len(to), lf = len(from);
+  if (lt === 0) return { ok: false, error: "The handle was dropped on its knot, so it has no direction." };
+  if (lf === 0) return { ok: false, error: "The handle started on its knot, so there is no length to compare." };
+  if (knot.tension === 0) return { ok: false, error: "The knot's tension is 0, so the handle has no length to scale. Edit it in the YAML." };
+  const dx = to[0] - knot.at[0], dy = to[1] - knot.at[1];
+  const angle = (Math.atan2(side === "out" ? dy : -dy, side === "out" ? dx : -dx) * 180) / Math.PI;
+  return { ok: true, dir: normDir(angle), tension: round3((knot.tension * lt) / lf) };
+}
