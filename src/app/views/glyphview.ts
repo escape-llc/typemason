@@ -2,11 +2,12 @@
 import type { Contour } from "@core/contracts.ts";
 import type { Inspected, InspectedInstance } from "@core/index.ts";
 
-export type LayerId = "outline" | "skeleton" | "knots" | "handles" | "ports" | "guides" | "diagnostics";
+export type LayerId = "outline" | "skeleton" | "knots" | "labels" | "handles" | "ports" | "guides" | "diagnostics";
 export const LAYERS: { id: LayerId; label: string; on: boolean }[] = [
   { id: "outline", label: "Outline", on: true },
   { id: "skeleton", label: "Skeleton", on: true },
   { id: "knots", label: "Knots", on: true },
+  { id: "labels", label: "Labels", on: true },
   { id: "handles", label: "Handles", on: false },
   { id: "ports", label: "Ports", on: false },
   { id: "guides", label: "Guides", on: true },
@@ -61,6 +62,7 @@ export type GuideId = "baseline" | "left" | "advance" | "right";
 export interface GlyphColors {
   guides: Record<GuideId, string>;
   handles: string;
+  locked: string;
   parts: { fill: string; stroke: string }[];
 }
 
@@ -68,14 +70,15 @@ const stroke = (h: number) => `hsl(${h}, 70%, 40%)`;
 const tint = (h: number) => `hsl(${h}, 70%, 85%)`;
 
 /**
- * Every colour in the glyph view, all from one wheel of `5 + partCount` hues: the four guides take the first four,
- * the handles the fifth, then one per part in instance order. No two things share a hue.
+ * Every colour in the glyph view, all from one wheel of `6 + partCount` hues: the four guides take the first four,
+ * the handles the fifth, locked knots the sixth, then one per part in instance order. No two things share a hue.
  */
 export function glyphColors(partCount: number): GlyphColors {
-  const h = wheelHues(5 + partCount);
+  const h = wheelHues(6 + partCount);
   return {
     guides: { baseline: stroke(h[0]!), left: stroke(h[1]!), advance: stroke(h[2]!), right: stroke(h[3]!) },
     handles: stroke(h[4]!),
-    parts: h.slice(5).map((x) => ({ fill: tint(x), stroke: stroke(x) })),
+    locked: stroke(h[5]!),
+    parts: h.slice(6).map((x) => ({ fill: tint(x), stroke: stroke(x) })),
   };
 }

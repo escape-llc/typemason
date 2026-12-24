@@ -10,7 +10,6 @@ type Store = Pick<Storage, "getItem" | "setItem">;
 
 // The drawing is raw SVG on purpose: toolcrib has no drawing components. Colours are the theme's CSS variables.
 const r2 = (n: number) => Math.round(n * 100) / 100; // 2 decimals: the raw values carry float noise
-const MUTED = "var(--ai-border)";
 const GUIDES: { id: GuideId; label: string }[] = [{ id: "baseline", label: "Baseline" }, { id: "left", label: "Left edge" }, { id: "advance", label: "Advance" }, { id: "right", label: "Right edge" }];
 
 const Heading = ({ icon: Icon, children }: { icon: typeof Layers; children: string }) => <HStack gap="sm" align="center"><Icon aria-hidden size={18} /><Text as="span" weight="bold">{children}</Text></HStack>;
@@ -110,10 +109,22 @@ export function GlyphView({ font, glyph, masters, inspect, workspace, storage, e
                     const here = drag && drag.instance === i.id && drag.index === n ? drag : null;
                     return (
                       <circle key={`${i.id}.${n}`} data-part={i.id} data-testid={`knot-${i.id}-${n}`} data-locked={locked ? "true" : undefined}
-                        cx={here ? here.x : k.at[0]} cy={here ? here.y : k.at[1]} r={8} fill={locked ? MUTED : colorOf(i.id).stroke}
+                        cx={here ? here.x : k.at[0]} cy={here ? here.y : k.at[1]} r={locked ? 11 : 8} fill={locked ? colors.locked : colorOf(i.id).stroke} stroke={locked ? colorOf(i.id).stroke : undefined} strokeWidth={locked ? 3 : undefined}
                         onPointerDown={locked ? undefined : (e) => { e.currentTarget.ownerSVGElement?.setPointerCapture?.(e.pointerId); setBoth({ instance: i.id, index: n, x: k.at[0], y: k.at[1], moved: false }); }} />
                     );
                   }))}
+                </g>
+              )}
+              {layers.labels && (
+                <g data-layer="labels">
+                  {strokes.flatMap((i) => i.knots.map((k, n) => (
+                    <text key={`${i.id}.${n}`} data-testid={`label-${i.id}-${n}`} data-part={i.id} data-locked={lockedKnots?.[`${i.id}:${n}`] !== undefined ? "true" : undefined}
+                      transform={`translate(${k.at[0] + 16},${k.at[1] + 16}) scale(1,-1)`} fontSize={40} fontWeight="bold" fill={colorOf(i.id).stroke} opacity={dim(i.id)} pointerEvents="none">{k.name ?? n}</text>
+                  )))}
+                  {layers.ports && shown.flatMap((i) => i.ports.map((p) => (
+                    <text key={`${i.id}.p.${p.name}`} data-testid={`label-port-${i.id}-${p.name}`} data-part={i.id}
+                      transform={`translate(${p.at[0] - 16},${p.at[1] - 44}) scale(1,-1)`} textAnchor="end" fontSize={32} fontStyle="italic" fill={colorOf(i.id).stroke} opacity={dim(i.id)} pointerEvents="none">{p.name}</text>
+                  )))}
                 </g>
               )}
               {layers.ports && (
@@ -161,7 +172,12 @@ export function GlyphView({ font, glyph, masters, inspect, workspace, storage, e
                 {shown.map((i) => (
                   <VStack key={i.id} gap="xs" data-testid={`details-${i.id}`} data-selected={selected === i.id ? "true" : "false"}>
                     <Text as="p" size="sm" weight={selected === i.id ? "bold" : undefined}>{i.id} ({i.part})</Text>
-                    {i.knots.map((k, n) => <Text key={`k${n}`} as="p" size="sm" mono data-testid={`detail-knot-${i.id}-${n}`}>knot {k.name ?? n}: at {r2(k.at[0])}, {r2(k.at[1])} · dir {r2(k.dir)} · width {r2(k.width)}</Text>)}
+                    {i.knots.map((k, n) => (
+                <VStack key={`k${n}`} gap="xs">
+                  <Text as="p" size="sm" mono data-testid={`detail-knot-${i.id}-${n}`}>knot {k.name ?? n}: at {r2(k.at[0])}, {r2(k.at[1])} · dir {r2(k.dir)} · width {r2(k.width)}</Text>
+                  {layers.knots && lockedKnots?.[`${i.id}:${n}`] !== undefined && <Text as="p" size="sm" tone="secondary" data-testid={`detail-lock-${i.id}-${n}`}>{lockedKnots[`${i.id}:${n}`]}</Text>}
+                </VStack>
+              ))}
                     {i.ports.map((p) => <Text key={`p${p.name}`} as="p" size="sm" mono data-testid={`detail-port-${i.id}-${p.name}`}>port {p.name}: at {r2(p.at[0])}, {r2(p.at[1])}</Text>)}
                   </VStack>
                 ))}
@@ -174,7 +190,6 @@ export function GlyphView({ font, glyph, masters, inspect, workspace, storage, e
                   ? <Text as="p" size="sm">No problems</Text>
                   : <ul data-testid="diagnostics">{ins.diagnostics.map((d, n) => <li key={n}>{d.message}</li>)}</ul>)}
               </VStack>
-              {layers.knots && Object.values(lockedKnots ?? {}).map((reason) => <Text key={reason} as="p" size="sm" tone="secondary">{reason}</Text>)}
         </VStack> },
       ]} />
     </Content>

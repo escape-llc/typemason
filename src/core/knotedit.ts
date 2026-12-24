@@ -85,7 +85,7 @@ export function planKnotEdit(source: string, glyph: string, instance: string, kn
 
 /**
  * The knots of one Glyph that cannot be dragged, as `${instance}:${knotIndex}` -> reason. A knot is locked when either
- * coordinate is not `<ratio> * <name>`. The reason names the glyph, instance, knot and the expression.
+ * coordinate is not `<ratio> * <name>`. The reason names the knot and the expression.
  */
 export function knotLocks(source: string, glyph: string): Record<string, string> {
   const out: Record<string, string> = {};
@@ -107,7 +107,7 @@ export function knotLocks(source: string, glyph: string): Record<string, string>
       const bad = (["x", "y"] as const).map((axis, k) => [axis, exprs[k] ?? ""] as const).filter(([, e]) => !RATIO.test(e));
       if (bad.length === 0) return;
       const what = bad.map(([axis, e]) => `${axis} is \`${e}\``).join(" and ");
-      out[`${id}:${n}`] = `Glyph ${glyph}, instance ${id}, knot ${isScalar(nm) ? String(nm.value) : n} (#${n}): ${what}, not <ratio> * <name>, so it is locked. Edit it in the YAML.`;
+      out[`${id}:${n}`] = `Knot ${isScalar(nm) ? String(nm.value) : n}: ${what}, not <ratio> * <name>. Not draggable; edit it in the YAML.`;
     });
   }
   return out;
