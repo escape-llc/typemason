@@ -46,7 +46,7 @@ describe("metric guide lines (points 1 and 2)", () => {
       expect(Number(l.getAttribute("y2")), id).toBe(FULL[token]);
       expect(l.getAttribute("x1")).not.toBe(l.getAttribute("x2"));
       expect(l.getAttribute("stroke"), id).toBe(C.guides[id]);
-      expect(l.getAttribute("stroke-width")).toBe("2");
+      expect(l.getAttribute("stroke-width")).toBe("1"); // contract point 1 (#96 underlay/overlay): subtle guides, was 2
       expect(l.getAttribute("vector-effect")).toBe("non-scaling-stroke");
     }
   });

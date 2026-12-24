@@ -145,15 +145,17 @@ describe("wheelHues", () => {
 });
 
 describe("glyphColors", () => {
-  it("hands out slots in order: guides 0..7, handles 8, locked 9, part k is 10 + k, all from wheelHues(10 + P)", () => {
+  it("hands out slots in order: guides 0..7, handles 8, locked 9, ports 10, part k is 11 + k, all from wheelHues(11 + P)", () => {
+    // Contract point 3 (#96 underlay/overlay): wheelHues(11 + P), ports take slot 10.
     // Contract point 3 (#96 metric guides): eight guides in the order baseline, left, advance, right, xheight, cap, ascender, descender.
-    const P = 3, w = wheelHues(10 + P), c = glyphColors(P); // 13 slots, 360 / 13 degrees apart
+    const P = 3, w = wheelHues(11 + P), c = glyphColors(P); // 14 slots, 360 / 14 degrees apart
     const ids = ["baseline", "left", "advance", "right", "xheight", "cap", "ascender", "descender"] as const;
     expect(Object.keys(c.guides)).toEqual([...ids]);
     expect(ids.map((g) => hue(c.guides[g]))).toEqual(w.slice(0, 8));
     expect(hue(c.handles)).toBe(w[8]);
     expect(hue(c.locked)).toBe(w[9]);
-    expect(c.parts.map((p) => hue(p.stroke))).toEqual([w[10], w[11], w[12]]);
+    expect(hue(c.ports)).toBe(w[10]);
+    expect(c.parts.map((p) => hue(p.stroke))).toEqual([w[11], w[12], w[13]]);
     expect(c.parts).toHaveLength(3);
   });
 
@@ -167,10 +169,10 @@ describe("glyphColors", () => {
   it("no two slots share a hue, and the colour strings are all distinct, for P = 1, 3, 8, 20", () => {
     for (const P of [1, 3, 8, 20]) {
       const c = glyphColors(P);
-      const strokes = [...Object.values(c.guides), c.handles, c.locked, ...c.parts.map((p) => p.stroke)];
-      expect(strokes).toHaveLength(10 + P);
-      expect(new Set(strokes.map(hue)).size, "P=" + P).toBe(10 + P);
-      expect(new Set(strokes).size).toBe(10 + P);
+      const strokes = [...Object.values(c.guides), c.handles, c.locked, c.ports, ...c.parts.map((p) => p.stroke)];
+      expect(strokes).toHaveLength(11 + P);
+      expect(new Set(strokes.map(hue)).size, "P=" + P).toBe(11 + P);
+      expect(new Set(strokes).size).toBe(11 + P);
       expect(c.parts).toHaveLength(P);
     }
   });
@@ -200,5 +202,32 @@ describe("glyphBox with metric lines in ins.scope", () => {
   it("an absent scope or an empty one leaves the old result", () => {
     expect(glyphBox(withScope(undefined), 0)).toEqual({ x: 0, y: 0, w: 640, h: 100 });
     expect(glyphBox(withScope({}), 0)).toEqual({ x: 0, y: 0, w: 640, h: 100 });
+  });
+});
+
+// Contract points 1, 2 and 5 (#96 underlay/overlay): soft guides hsl(H, 45%, 62%), bold overlay hsl(H, 90%, 36%), parts unchanged,
+// labels from their own neutral palette (0% saturation, so no hue and no wheel slot).
+const sat = (c: string): number => Number(/,\s*([\d.]+)%\s*,/.exec(c)![1]);
+describe("glyphColors: underlay soft, overlay bold, labels neutral", () => {
+  it("every guide is the soft style: saturation 45, lightness 62", () => {
+    for (const g of Object.values(glyphColors(2).guides)) { expect(sat(g), g).toBe(45); expect(lightness(g), g).toBe(62); }
+  });
+  it("handles, locked and ports are the bold style: saturation 90, lightness 36", () => {
+    const c = glyphColors(2);
+    for (const k of [c.handles, c.locked, c.ports]) { expect(sat(k), k).toBe(90); expect(lightness(k), k).toBe(36); }
+  });
+  it("part strokes keep 70 / 40 and fills 70 / 85", () => {
+    for (const p of glyphColors(3).parts) { expect([sat(p.stroke), lightness(p.stroke)]).toEqual([70, 40]); expect([sat(p.fill), lightness(p.fill)]).toEqual([70, 85]); }
+  });
+  it("labels are exactly the neutral palette: knot hsl(0, 0%, 8%), port hsl(0, 0%, 30%), whatever P is", () => {
+    for (const P of [1, 3, 8]) expect(glyphColors(P).labels).toEqual({ knot: "hsl(0, 0%, 8%)", port: "hsl(0, 0%, 30%)" });
+  });
+  it("labels have no saturation, and are not among the wheel colours", () => {
+    const c = glyphColors(4);
+    expect(sat(c.labels.knot)).toBe(0);
+    expect(sat(c.labels.port)).toBe(0);
+    const wheel = [...Object.values(c.guides), c.handles, c.locked, c.ports, ...c.parts.map((p) => p.stroke)];
+    expect(wheel).not.toContain(c.labels.knot);
+    expect(wheel).not.toContain(c.labels.port);
   });
 });

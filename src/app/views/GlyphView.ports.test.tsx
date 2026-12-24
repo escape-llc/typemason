@@ -7,7 +7,7 @@ import { glyphColors, layersKey } from "./glyphview.ts";
 /*
  * Contract: issue #96 "ports neutral, no overlapping port labels", points 1 to 4. Hooks asserted:
  *  - port ring: circles in g[data-layer="ports"], data-part, stroke var(--ai-text-secondary), r 14, stroke-dasharray "6 4", fill "none",
- *    stroke-width "2", vector-effect "non-scaling-stroke". Dimming: effective opacity (the opacity attribute on the ring or an ancestor
+ *    stroke-width "3" (was 2), vector-effect "non-scaling-stroke". Dimming: effective opacity (the opacity attribute on the ring or an ancestor
  *    up to the layer, default 1) is 1 for the selected part and below 1 for the others.
  *  - port labels in g[data-layer="labels"]: one <text> per group of same-instance ports whose positions agree after rounding to whole
  *    font units; the <text> has data-part, a transform with scale(1,-1), pointer-events none (attribute or style), text-anchor "end",
@@ -31,7 +31,7 @@ const ins = {
   ],
   trims: [], attaches: [], diagnostics: [], bbox: bb, advance: 640, lsb: 50, rsb: 30, anchors: {},
 } as unknown as Ins;
-const NEUTRAL = "var(--ai-text-secondary)";
+const C = glyphColors(2); // two instances; contract points 3 to 5 (#96 underlay/overlay): ports are a bold wheel colour, labels a neutral palette
 
 function show(layers: Record<string, boolean> = { ports: true }) {
   const map = new Map<string, string>([[layersKey("W"), JSON.stringify(layers)]]);
@@ -51,19 +51,20 @@ describe("port markers are neutral (points 1)", () => {
     expect(rings("a")).toHaveLength(3);
     expect(rings("b")).toHaveLength(1);
     for (const r of [...rings("a"), ...rings("b")]) {
-      expect(r.getAttribute("stroke")).toBe(NEUTRAL);
+      expect(r.getAttribute("stroke")).toBe(C.ports);
       expect(r.getAttribute("r")).toBe("14");
       expect(r.getAttribute("stroke-dasharray")).toBe("6 4");
       expect(r.getAttribute("fill")).toBe("none");
-      expect(r.getAttribute("stroke-width")).toBe("2");
+      expect(r.getAttribute("stroke-width")).toBe("3");
       expect(r.getAttribute("vector-effect")).toBe("non-scaling-stroke");
     }
     expect(rings("a")[0]!.getAttribute("data-part")).toBe("a");
   });
 
-  it("the neutral takes no wheel slot: no wheel colour equals it", () => {
+  it("the ring colour is the wheel colour of slot 10 (bold), shared by no other slot", () => {
     const c = glyphColors(2);
-    expect([c.guides.baseline, c.guides.left, c.guides.advance, c.guides.right, c.handles, c.locked, ...c.parts.map((p) => p.stroke)]).not.toContain(NEUTRAL);
+    expect([...Object.values(c.guides), c.handles, c.locked, ...c.parts.map((p) => p.stroke)]).not.toContain(c.ports);
+    expect(c.ports).not.toContain("var(");
   });
 
   it("dimming follows the selected part", () => {
@@ -79,7 +80,7 @@ describe("port labels are neutral and merged (points 2 and 3)", () => {
   it("a port label's text is neutral, italic, upright, ignores the pointer and anchors at its end", () => {
     show();
     const t = textOf("a", "p3");
-    expect(t.getAttribute("fill")).toBe(NEUTRAL);
+    expect(t.getAttribute("fill")).toBe(C.labels.port);
     expect(style(t, "font-style", "font-style")).toBe("italic");
     expect(t.getAttribute("transform")).toMatch(/scale\(\s*1\s*,\s*-1\s*\)/);
     expect(style(t, "pointer-events", "pointer-events")).toBe("none");
