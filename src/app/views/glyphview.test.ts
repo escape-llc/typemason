@@ -159,10 +159,10 @@ describe("glyphColors", () => {
     expect(c.parts).toHaveLength(3);
   });
 
-  it("the fill is a lighter tint of the same hue as the stroke", () => {
+  // Point 7 (#96 underlay/overlay): the fill is translucent, exactly hsla(<H>, 70%, 50%, 0.25), H the stroke's hue (was a lighter opaque tint).
+  it("the fill is translucent hsla(H, 70%, 50%, 0.25) with the same hue as the stroke", () => {
     for (const p of glyphColors(4).parts) {
-      expect(hue(p.fill)).toBe(hue(p.stroke));
-      expect(lightness(p.fill)).toBeGreaterThan(lightness(p.stroke));
+      expect(p.fill).toBe(`hsla(${hue(p.stroke)}, 70%, 50%, 0.25)`);
     }
   });
 
@@ -216,8 +216,8 @@ describe("glyphColors: underlay soft, overlay bold, labels neutral", () => {
     const c = glyphColors(2);
     for (const k of [c.handles, c.locked, c.ports]) { expect(sat(k), k).toBe(90); expect(lightness(k), k).toBe(36); }
   });
-  it("part strokes keep 70 / 40 and fills 70 / 85", () => {
-    for (const p of glyphColors(3).parts) { expect([sat(p.stroke), lightness(p.stroke)]).toEqual([70, 40]); expect([sat(p.fill), lightness(p.fill)]).toEqual([70, 85]); }
+  it("part strokes keep hsl(H, 70%, 40%); fills are hsla(H, 70%, 50%, 0.25) (point 7)", () => {
+    for (const p of glyphColors(3).parts) { expect([sat(p.stroke), lightness(p.stroke)]).toEqual([70, 40]); expect(p.fill).toMatch(/^hsla\(\s*[\d.]+\s*,\s*70%\s*,\s*50%\s*,\s*0\.25\s*\)$/); }
   });
   it("labels are exactly the neutral palette: knot hsl(0, 0%, 8%), port hsl(0, 0%, 30%), whatever P is", () => {
     for (const P of [1, 3, 8]) expect(glyphColors(P).labels).toEqual({ knot: "hsl(0, 0%, 8%)", port: "hsl(0, 0%, 30%)" });
