@@ -10,6 +10,7 @@ import { DiagnosticsView } from "./views/DiagnosticsView.tsx";
 import { UnicodeView } from "./views/UnicodeView.tsx";
 import { JobsView } from "./views/JobsView.tsx";
 import { GlyphView } from "./views/GlyphView.tsx";
+import { GlyphEditor } from "./views/GlyphEditor.tsx";
 import type { JobClient } from "./jobs/client.ts";
 import type { LaunchResult } from "./workspace/launch.ts";
 
@@ -28,6 +29,7 @@ export function App({ launcher, jobs, readOutput }: { launcher?: Launcher; jobs?
   const [ws, setWs] = useState<LaunchResult | null>(() => (launcher ? null : { path: "", files: foundryFiles() }));
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<{ font: string; glyph: string } | null>(null);
+  const [editing, setEditing] = useState(false);
   const [uniFont, setUniFont] = useState<string | undefined>(undefined);
 
   useEffect(() => {
@@ -50,6 +52,16 @@ export function App({ launcher, jobs, readOutput }: { launcher?: Launcher; jobs?
   const t = totals(rows);
   const glyphFile = open && ws ? glyphSource(ws.files, open.glyph) : undefined;
   const locks = useMemo(() => (glyphFile && open ? knotLocks(glyphFile.text, open.glyph) : {}), [glyphFile, open]);
+  // Leaving the glyph (another glyph, view or folder) leaves the editor too.
+  useEffect(() => { setEditing(false); }, [open, view]);
+  // The edit screen inspects the glyph as if its text were the file, without touching the workspace.
+  const inspectSource = (text: string, master: string) => (open && glyphFile ? loadFoundry(ws!.files.map((f) => (f === glyphFile ? { ...f, text } : f))).inspect(open.font, open.glyph, master) : null);
+  const saveSource = async (text: string) => {
+    if (!ws || !glyphFile) return { ok: false as const, errors: ["No source file found for this glyph."] };
+    try { await launcher?.writeSource?.(glyphFile.path, text); } catch (e) { return { ok: false as const, errors: [`Could not save ${glyphFile.path}: ${message(e)}`] }; }
+    setWs({ ...ws, files: ws.files.map((f) => (f === glyphFile ? { ...f, text } : f)) });
+    return { ok: true as const };
+  };
   // Drag a knot: plan the YAML edit, refuse it if it adds an error, save it, then re-inspect through the new files.
   const editKnot = async (instance: string, index: number, drop: { x: number; y: number }, master?: string) => {
     if (!open || !ws || !glyphFile) return { ok: false as const, errors: ["No source file found for this glyph."] };
@@ -97,13 +109,15 @@ export function App({ launcher, jobs, readOutput }: { launcher?: Launcher; jobs?
           <Breadcrumb>
             {open ? <Breadcrumb.Item onClick={() => setOpen(null)}>Unicode</Breadcrumb.Item> : <Breadcrumb.Item>{PAGE[view]}</Breadcrumb.Item>}
             {open && <Breadcrumb.Item onClick={() => setOpen(null)}>{open.font}</Breadcrumb.Item>}
-            {open && <Breadcrumb.Item>Glyph {open.glyph}</Breadcrumb.Item>}
+            {open && (editing ? <Breadcrumb.Item onClick={() => setEditing(false)}>Glyph {open.glyph}</Breadcrumb.Item> : <Breadcrumb.Item>Glyph {open.glyph}</Breadcrumb.Item>)}
+            {open && editing && <Breadcrumb.Item>Edit</Breadcrumb.Item>}
           </Breadcrumb>
           {error && <Alert subtheme="error"><Alert.Description>{error}</Alert.Description></Alert>}
           {ws?.notice && <Alert subtheme="warning"><Alert.Description>{ws.notice}</Alert.Description></Alert>}
           {!ws ? (error ? null : <div role="status"><Text as="p">Loading workspace…</Text></div>)
             : view === "overview" ? <OverviewView counts={loaded.counts} errors={t.errors} warnings={t.warnings} />
-            : open ? <GlyphView key={`${open.font}/${open.glyph}`} font={open.font} glyph={open.glyph} masters={loaded.masters[open.font] ?? []} inspect={(m) => loaded.inspect(open.font, open.glyph, m)!} workspace={ws?.path ?? ""} editKnot={editKnot} lockedKnots={locks} />
+            : open && editing && glyphFile ? <GlyphEditor key={`${open.font}/${open.glyph}`} font={open.font} glyph={open.glyph} masters={loaded.masters[open.font] ?? []} source={glyphFile.text} inspectSource={inspectSource} save={saveSource} onClose={() => setEditing(false)} />
+            : open ? <GlyphView key={`${open.font}/${open.glyph}`} font={open.font} glyph={open.glyph} masters={loaded.masters[open.font] ?? []} inspect={(m) => loaded.inspect(open.font, open.glyph, m)!} workspace={ws?.path ?? ""} editKnot={editKnot} lockedKnots={locks} onEdit={glyphFile ? () => setEditing(true) : undefined} />
             : view === "unicode" ? <UnicodeView fonts={loaded.fonts} codepoints={loaded.codepoints} font={uniFont} onFontChange={setUniFont} onOpenGlyph={(font, glyph) => setOpen({ font, glyph })} />
             : view === "jobs" && jobs ? <JobsView client={jobs} readOutput={readOutput} />
             : <DiagnosticsView rows={rows} />}
