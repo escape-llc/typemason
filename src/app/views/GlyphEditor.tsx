@@ -10,7 +10,8 @@ import { centreLinePath, contourPath, glyphBox, glyphColors } from "./glyphview.
 export type SaveResult = { ok: true } | { ok: false; errors: string[] };
 type Pt = readonly [number, number];
 type Active = { instance: string; index: number };
-type Press = { kind: "knot"; instance: string; index: number; moved: boolean };
+type Press = { kind: "knot"; instance: string; index: number; moved: boolean; sx: number; sy: number };
+const CLICK_SLOP_PX = 4; // a press that ends closer than this to where it began is a click, not a drag (real mice jitter)
 type HandleDrag = { kind: "handle"; side: "in" | "out"; from: Pt; x: number; y: number; moved: boolean };
 
 const HALO = { stroke: "hsl(0, 0%, 100%)", strokeWidth: 6, paintOrder: "stroke", strokeLinejoin: "round" } as const;
@@ -34,6 +35,7 @@ export function GlyphEditor({ font, glyph, masters, source, inspectSource, save,
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [gesture, setGesture] = useState<Press | HandleDrag | null>(null);
   const gestureRef = useRef<Press | HandleDrag | null>(null);
+  const swallowClick = useRef(false);
   const setG = (g: Press | HandleDrag | null) => { gestureRef.current = g; setGesture(g); };
 
   const ins = useMemo(() => inspectSource(history.present, master), [inspectSource, history.present, master]);
@@ -53,14 +55,14 @@ export function GlyphEditor({ font, glyph, masters, source, inspectSource, save,
     const g = gestureRef.current;
     if (!g) return;
     const [x, y] = toFont(e.currentTarget, e.clientX, e.clientY);
-    setG(g.kind === "handle" ? { ...g, x, y, moved: true } : { ...g, moved: true });
+    if (g.kind === "handle") setG({ ...g, x, y, moved: true });
   };
-  const onUp = () => {
+  const onUp = (e: React.PointerEvent<SVGSVGElement>) => {
     const g = gestureRef.current;
     setG(null);
     if (!g || g.moved === false && g.kind === "handle") return;
     if (g.kind === "knot") {
-      if (!g.moved) setActive((a) => (a && a.instance === g.instance && a.index === g.index ? null : { instance: g.instance, index: g.index }));
+      if (Math.hypot(e.clientX - g.sx, e.clientY - g.sy) < CLICK_SLOP_PX) setActive((a) => (a && a.instance === g.instance && a.index === g.index ? null : { instance: g.instance, index: g.index }));
       return;
     }
     if (!ins || !active || !activeInst || !activeKnot) return;
@@ -124,7 +126,8 @@ export function GlyphEditor({ font, glyph, masters, source, inspectSource, save,
       {/* toolcrib has no fixed-size surface: a raw box keeps the drawing large and from shrinking. Theme variables only. */}
       <div data-testid="edit-canvas" style={{ boxSizing: "border-box", width: "100%", height: "36rem", minHeight: "32rem", flexShrink: 0, background: "var(--ai-bg-surface)", border: "0.0625rem solid var(--ai-border)", borderRadius: "var(--ai-radius-sm)" }}>
         <svg role="img" aria-label={`${glyph} ${master}`} viewBox={`${box.x} ${-(box.y + box.h)} ${box.w} ${box.h}`} width="100%" height="100%"
-          onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => setG(null)} onClick={(e) => { if (e.target === e.currentTarget) setActive(null); }}>
+          onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => setG(null)} onPointerDown={(e) => { if (e.target === e.currentTarget) swallowClick.current = false; }}
+          onClick={(e) => { if (swallowClick.current) { swallowClick.current = false; return; } if (e.target === e.currentTarget) setActive(null); }}>
           <g transform="scale(1,-1)">
             {(ins?.instances ?? []).flatMap((i) => i.outline.map((c) => <path key={c.id} data-part={i.id} d={contourPath(c)} fill={colorOf(i.id).fill} stroke={colorOf(i.id).stroke} strokeWidth={2} vectorEffect="non-scaling-stroke" />))}
             {strokes.map((i) => <path key={i.id} data-part={i.id} d={centreLinePath(i)} fill="none" stroke={colorOf(i.id).stroke} strokeWidth={2} vectorEffect="non-scaling-stroke" />)}
@@ -137,7 +140,7 @@ export function GlyphEditor({ font, glyph, masters, source, inspectSource, save,
               return (
                 <circle key={`${i.id}.${n}`} data-testid={`edit-knot-${i.id}-${n}`} data-active={on ? "true" : "false"} cx={k.at[0]} cy={k.at[1]} r={on ? 18 : 14}
                   fill={on ? colors.locked : colorOf(i.id).stroke} stroke={on ? colorOf(i.id).stroke : undefined} strokeWidth={on ? 3 : undefined} style={{ cursor: "pointer" }}
-                  onPointerDown={(e) => { e.currentTarget.ownerSVGElement?.setPointerCapture?.(e.pointerId); setG({ kind: "knot", instance: i.id, index: n, moved: false }); }} />
+                  onPointerDown={(e) => { e.currentTarget.ownerSVGElement?.setPointerCapture?.(e.pointerId); swallowClick.current = true; /* pointer capture sends the click to the svg */ setG({ kind: "knot", instance: i.id, index: n, moved: false, sx: e.clientX, sy: e.clientY }); }} />
               );
             }))}
             {activeKnot && (["in", "out"] as const).map((side) => {
@@ -145,7 +148,7 @@ export function GlyphEditor({ font, glyph, masters, source, inspectSource, save,
               const rest = side === "in" ? activeKnot.handleIn : activeKnot.handleOut;
               return h && rest && (
                 <circle key={side} data-testid={`edit-handle-${side}`} cx={h[0]} cy={h[1]} r={14} fill={colors.handles} style={{ cursor: "grab" }}
-                  onPointerDown={(e) => { e.currentTarget.ownerSVGElement?.setPointerCapture?.(e.pointerId); setG({ kind: "handle", side, from: rest, x: rest[0], y: rest[1], moved: false }); }} />
+                  onPointerDown={(e) => { e.currentTarget.ownerSVGElement?.setPointerCapture?.(e.pointerId); swallowClick.current = true; setG({ kind: "handle", side, from: rest, x: rest[0], y: rest[1], moved: false }); }} />
               );
             })}
             {strokes.flatMap((i) => i.knots.map((k, n) => (
