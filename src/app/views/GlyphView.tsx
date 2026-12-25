@@ -1,8 +1,8 @@
 "use client";
 import { useRef, useState } from "react";
-import { Layers, ListChecks, ListTree, Shapes, Stethoscope } from "lucide-react";
+import { Layers, ListChecks, ListTree, PencilRuler, Shapes, Stethoscope } from "lucide-react";
 import { PageHeading } from "./PageHeading.tsx";
-import { Accordion, Alert, Checkbox, Content, HStack, Switch, Text, Toggle, ToggleGroup, VStack } from "#toolcrib";
+import { Accordion, Alert, Button, Checkbox, Content, HStack, Switch, Text, Toggle, ToggleGroup, VStack } from "#toolcrib";
 import type { Inspected } from "@core/index.ts";
 import { LAYERS, METRIC_TOKENS, centreLinePath, contourPath, glyphBox, glyphColors, layersKey, parseLayers, type GuideId, type LayerId } from "./glyphview.ts";
 
@@ -30,12 +30,14 @@ const Heading = ({ icon: Icon, children }: { icon: typeof Layers; children: stri
 export type KnotEditResult = { ok: true } | { ok: false; errors: string[] };
 type Drag = { instance: string; index: number; x: number; y: number; moved: boolean };
 
-export function GlyphView({ font, glyph, masters, inspect, workspace, storage, editKnot, lockedKnots }: {
+export function GlyphView({ font, glyph, masters, inspect, workspace, storage, editKnot, lockedKnots, onEdit }: {
   font: string; glyph: string; masters: string[]; inspect(master: string): Inspected; workspace: string; storage?: Store;
   /** Called once when a knot is released after a drag, with the drop in font units. */
   editKnot?(instance: string, knotIndex: number, drop: { x: number; y: number }, master: string): Promise<KnotEditResult>;
   /** Knots that cannot be dragged, keyed `${instance}:${knotIndex}`, with the reason. */
   lockedKnots?: Record<string, string>;
+  /** Opens the edit screen for this glyph. Without it there is no Edit button. */
+  onEdit?(): void;
 }) {
   const store: Store = storage ?? localStorage;
   const [master, setMaster] = useState(masters[0] ?? "");
@@ -80,6 +82,7 @@ export function GlyphView({ font, glyph, masters, inspect, workspace, storage, e
   return (
     <Content gap="md">
       <PageHeading icon={Shapes}>Glyph {glyph} ({font})</PageHeading>
+      {onEdit && <HStack><Button variant="outline" size="sm" leadingIcon={<PencilRuler aria-hidden size={14} />} onClick={onEdit}>Edit</Button></HStack>}
       {masters.length > 1 && (
         <ToggleGroup aria-label="Master" type="single" value={master} onChange={(v) => { const n = Array.isArray(v) ? v[0] : v; if (n) { setMaster(n); setSelected(null); } }} options={masters.map((m) => ({ value: m, label: m }))} />
       )}

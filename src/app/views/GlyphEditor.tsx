@@ -1,0 +1,169 @@
+"use client";
+import { useMemo, useRef, useState } from "react";
+import { ArrowLeft, PencilRuler, Redo2, Save, Undo2 } from "lucide-react";
+import { PageHeading } from "./PageHeading.tsx";
+import { Alert, Button, Content, HStack, Text, ToggleGroup, VStack } from "#toolcrib";
+import { dragHandle, planKnotHandleEdit, type Inspected } from "@core/index.ts";
+import { canRedo, canUndo, isDirty, markSaved, newHistory, record, redo, undo, type History } from "./editHistory.ts";
+import { centreLinePath, contourPath, glyphBox, glyphColors } from "./glyphview.ts";
+
+export type SaveResult = { ok: true } | { ok: false; errors: string[] };
+type Pt = readonly [number, number];
+type Active = { instance: string; index: number };
+type Press = { kind: "knot"; instance: string; index: number; moved: boolean };
+type HandleDrag = { kind: "handle"; side: "in" | "out"; from: Pt; x: number; y: number; moved: boolean };
+
+const HALO = { stroke: "hsl(0, 0%, 100%)", strokeWidth: 6, paintOrder: "stroke", strokeLinejoin: "round" } as const;
+const errorMessages = (ins: Inspected | null) => new Set((ins?.diagnostics ?? []).filter((d) => d.severity === "error").map((d) => d.message));
+
+/**
+ * The edit screen: a large drawing of one Glyph where one knot at a time is active and its two handles can be dragged
+ * (rotate writes the knot's dir, scale writes its tension). Edits live in memory as an undo/redo history and reach the
+ * file only through Save.
+ */
+export function GlyphEditor({ font, glyph, masters, source, inspectSource, save, onClose }: {
+  font: string; glyph: string; masters: string[]; source: string;
+  inspectSource(text: string, master: string): Inspected | null;
+  save(text: string): Promise<SaveResult>;
+  onClose(): void;
+}) {
+  const [history, setHistory] = useState<History>(() => newHistory(source));
+  const [master, setMaster] = useState(masters[0] ?? "");
+  const [active, setActive] = useState<Active | null>(null);
+  const [errors, setErrors] = useState<string[]>([]);
+  const [confirmLeave, setConfirmLeave] = useState(false);
+  const [gesture, setGesture] = useState<Press | HandleDrag | null>(null);
+  const gestureRef = useRef<Press | HandleDrag | null>(null);
+  const setG = (g: Press | HandleDrag | null) => { gestureRef.current = g; setGesture(g); };
+
+  const ins = useMemo(() => inspectSource(history.present, master), [inspectSource, history.present, master]);
+  const dirty = isDirty(history);
+  const colors = glyphColors(ins?.instances.length ?? 0);
+  const strokes = (ins?.instances ?? []).filter((i) => i.kind === "stroke");
+  const activeInst = active ? strokes.find((i) => i.id === active.instance) : undefined;
+  const activeKnot = active && activeInst ? activeInst.knots[active.index] : undefined; // gone after an undo: nothing is active
+  const colorOf = (id: string) => colors.parts[(ins?.instances ?? []).findIndex((i) => i.id === id)]!;
+
+  const toFont = (svg: SVGSVGElement, clientX: number, clientY: number): Pt => {
+    const r = svg.getBoundingClientRect(), [vx, vy, vw, vh] = (svg.getAttribute("viewBox") ?? "0 0 1 1").split(/\s+/).map(Number) as [number, number, number, number];
+    return [vx + ((clientX - r.left) / r.width) * vw, -(vy + ((clientY - r.top) / r.height) * vh)];
+  };
+  const apply = (text: string) => { setHistory((h) => record(h, text)); setErrors([]); };
+  const onMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    const g = gestureRef.current;
+    if (!g) return;
+    const [x, y] = toFont(e.currentTarget, e.clientX, e.clientY);
+    setG(g.kind === "handle" ? { ...g, x, y, moved: true } : { ...g, moved: true });
+  };
+  const onUp = () => {
+    const g = gestureRef.current;
+    setG(null);
+    if (!g || g.moved === false && g.kind === "handle") return;
+    if (g.kind === "knot") {
+      if (!g.moved) setActive((a) => (a && a.instance === g.instance && a.index === g.index ? null : { instance: g.instance, index: g.index }));
+      return;
+    }
+    if (!ins || !active || !activeInst || !activeKnot) return;
+    const dragged = dragHandle({ at: activeKnot.at, dir: activeKnot.dir, tension: activeKnot.tension ?? activeInst.tension ?? 0 }, g.side, g.from, [g.x, g.y]);
+    if (!dragged.ok) { setErrors([dragged.error]); return; }
+    const plan = planKnotHandleEdit(history.present, glyph, active.instance, active.index, { dir: dragged.dir, tension: dragged.tension }, { values: ins.scope ?? {} });
+    if (!plan.ok) { setErrors(plan.errors); return; }
+    const before = errorMessages(ins);
+    const added = [...errorMessages(inspectSource(plan.source, master))].filter((m) => !before.has(m));
+    if (added.length > 0) { setErrors(added); return; }
+    apply(plan.source);
+  };
+  const doSave = async () => {
+    const text = history.present;
+    const r = await save(text);
+    if (r.ok) { setHistory((h) => (h.present === text ? markSaved(h) : h)); setErrors([]); } else setErrors(r.errors);
+  };
+  const doUndo = () => { setHistory(undo); setErrors([]); };
+  const doRedo = () => { setHistory(redo); setErrors([]); };
+  const onKey = (e: React.KeyboardEvent) => {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    const k = e.key.toLowerCase();
+    if (k === "z" && !e.shiftKey) { e.preventDefault(); doUndo(); } else if (k === "y" || (k === "z" && e.shiftKey)) { e.preventDefault(); doRedo(); }
+  };
+  const back = () => { if (dirty) setConfirmLeave(true); else onClose(); };
+
+  const box = ins ? glyphBox(ins) : { x: 0, y: 0, w: 1, h: 1 };
+  const handleAt = (side: "in" | "out"): Pt | undefined => {
+    const h = side === "in" ? activeKnot?.handleIn : activeKnot?.handleOut;
+    return h ? (gesture?.kind === "handle" && gesture.side === side ? [gesture.x, gesture.y] : h) : undefined;
+  };
+
+  return (
+    // Raw wrapper: toolcrib layout components take no event handlers, and the undo/redo keys must reach the whole editor.
+    <div onKeyDown={onKey}><Content gap="md">
+      <PageHeading icon={PencilRuler}>Edit glyph {glyph} ({font})</PageHeading>
+      <HStack gap="sm" align="center" wrap>
+        <Button variant="outline" size="sm" leadingIcon={<ArrowLeft aria-hidden size={14} />} onClick={back}>Back to glyph</Button>
+        <Button variant="outline" size="sm" leadingIcon={<Undo2 aria-hidden size={14} />} disabled={!canUndo(history)} onClick={doUndo}>Undo</Button>
+        <Button variant="outline" size="sm" leadingIcon={<Redo2 aria-hidden size={14} />} disabled={!canRedo(history)} onClick={doRedo}>Redo</Button>
+        <Button size="sm" leadingIcon={<Save aria-hidden size={14} />} disabled={!dirty} onClick={doSave}>Save</Button>
+        <Text as="span" size="sm" tone="secondary" data-testid="edit-status">{dirty ? "Unsaved changes" : "Saved"}</Text>
+      </HStack>
+      {masters.length > 1 && (
+        <ToggleGroup aria-label="Master" type="single" value={master} onChange={(v) => { const n = Array.isArray(v) ? v[0] : v; if (n) setMaster(n); }} options={masters.map((m) => ({ value: m, label: m }))} />
+      )}
+      {confirmLeave && (
+        <Alert subtheme="warning">
+          <Alert.Description>
+            <VStack gap="sm">
+              <Text as="span">You have unsaved changes.</Text>
+              <HStack gap="sm">
+                <Button size="sm" variant="outline" onClick={onClose}>Discard changes</Button>
+                <Button size="sm" variant="outline" onClick={() => setConfirmLeave(false)}>Keep editing</Button>
+              </HStack>
+            </VStack>
+          </Alert.Description>
+        </Alert>
+      )}
+      {errors.length > 0 && <Alert subtheme="error"><Alert.Description>{errors.map((m) => <div key={m}>{m}</div>)}</Alert.Description></Alert>}
+      {/* toolcrib has no fixed-size surface: a raw box keeps the drawing large and from shrinking. Theme variables only. */}
+      <div data-testid="edit-canvas" style={{ boxSizing: "border-box", width: "100%", height: "36rem", minHeight: "32rem", flexShrink: 0, background: "var(--ai-bg-surface)", border: "0.0625rem solid var(--ai-border)", borderRadius: "var(--ai-radius-sm)" }}>
+        <svg role="img" aria-label={`${glyph} ${master}`} viewBox={`${box.x} ${-(box.y + box.h)} ${box.w} ${box.h}`} width="100%" height="100%"
+          onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => setG(null)} onClick={(e) => { if (e.target === e.currentTarget) setActive(null); }}>
+          <g transform="scale(1,-1)">
+            {(ins?.instances ?? []).flatMap((i) => i.outline.map((c) => <path key={c.id} data-part={i.id} d={contourPath(c)} fill={colorOf(i.id).fill} stroke={colorOf(i.id).stroke} strokeWidth={2} vectorEffect="non-scaling-stroke" />))}
+            {strokes.map((i) => <path key={i.id} data-part={i.id} d={centreLinePath(i)} fill="none" stroke={colorOf(i.id).stroke} strokeWidth={2} vectorEffect="non-scaling-stroke" />)}
+            {activeKnot && (["in", "out"] as const).map((side) => {
+              const h = handleAt(side);
+              return h && <line key={side} x1={activeKnot.at[0]} y1={activeKnot.at[1]} x2={h[0]} y2={h[1]} stroke={colors.handles} strokeWidth={2} vectorEffect="non-scaling-stroke" />;
+            })}
+            {strokes.flatMap((i) => i.knots.map((k, n) => {
+              const on = active?.instance === i.id && active.index === n && activeKnot !== undefined;
+              return (
+                <circle key={`${i.id}.${n}`} data-testid={`edit-knot-${i.id}-${n}`} data-active={on ? "true" : "false"} cx={k.at[0]} cy={k.at[1]} r={on ? 18 : 14}
+                  fill={on ? colors.locked : colorOf(i.id).stroke} stroke={on ? colorOf(i.id).stroke : undefined} strokeWidth={on ? 3 : undefined} style={{ cursor: "pointer" }}
+                  onPointerDown={(e) => { e.currentTarget.ownerSVGElement?.setPointerCapture?.(e.pointerId); setG({ kind: "knot", instance: i.id, index: n, moved: false }); }} />
+              );
+            }))}
+            {activeKnot && (["in", "out"] as const).map((side) => {
+              const h = handleAt(side);
+              const rest = side === "in" ? activeKnot.handleIn : activeKnot.handleOut;
+              return h && rest && (
+                <circle key={side} data-testid={`edit-handle-${side}`} cx={h[0]} cy={h[1]} r={14} fill={colors.handles} style={{ cursor: "grab" }}
+                  onPointerDown={(e) => { e.currentTarget.ownerSVGElement?.setPointerCapture?.(e.pointerId); setG({ kind: "handle", side, from: rest, x: rest[0], y: rest[1], moved: false }); }} />
+              );
+            })}
+            {strokes.flatMap((i) => i.knots.map((k, n) => (
+              <text key={`${i.id}.${n}`} transform={`translate(${k.at[0] + 18},${k.at[1] + 18}) scale(1,-1)`} fontSize={40} fontWeight="bold" fill={colors.labels.knot} {...HALO} pointerEvents="none">{k.name ?? n}</text>
+            )))}
+          </g>
+        </svg>
+      </div>
+      <VStack gap="xs" data-testid="edit-panel">
+        {activeKnot && active ? (
+          <VStack gap="xs" data-testid="edit-panel-knot">
+            <Text as="p" weight="bold">{active.instance} / {activeKnot.name ?? active.index}</Text>
+            <Text as="p" size="sm" mono>dir {activeKnot.dir.toFixed(2)}</Text>
+            <Text as="p" size="sm" mono>tension {(activeKnot.tension ?? activeInst?.tension ?? 0).toFixed(3)}</Text>
+            <Text as="p" size="sm" tone="secondary">Drag a handle to rotate it and scale its length.</Text>
+          </VStack>
+        ) : <Text as="p" size="sm" tone="secondary">Select a knot to edit its handles.</Text>}
+      </VStack>
+    </Content></div>
+  );
+}
