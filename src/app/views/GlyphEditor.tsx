@@ -3,7 +3,7 @@ import { useMemo, useRef, useState } from "react";
 import { ArrowLeft, PencilRuler, Redo2, Save, Undo2 } from "lucide-react";
 import { PageHeading } from "./PageHeading.tsx";
 import { Alert, Button, Content, HStack, Text, ToggleGroup, VStack } from "#toolcrib";
-import { dragHandle, planKnotHandleEdit, type Inspected } from "@core/index.ts";
+import { ANGLE_STEPS, DEFAULT_ANGLE_STEP, TENSION_STEP, dragHandle, planKnotHandleEdit, snapHandleDrag, type Inspected } from "@core/index.ts";
 import { canRedo, canUndo, isDirty, markSaved, newHistory, record, redo, undo, type History } from "./editHistory.ts";
 import { centreLinePath, contourPath, glyphBox, glyphColors } from "./glyphview.ts";
 
@@ -36,6 +36,7 @@ export function GlyphEditor({ font, glyph, masters, source, inspectSource, save,
   const [gesture, setGesture] = useState<Press | HandleDrag | null>(null);
   const gestureRef = useRef<Press | HandleDrag | null>(null);
   const swallowClick = useRef(false);
+  const [angleStep, setAngleStep] = useState<number>(DEFAULT_ANGLE_STEP);
   const setG = (g: Press | HandleDrag | null) => { gestureRef.current = g; setGesture(g); };
 
   const ins = useMemo(() => inspectSource(history.present, master), [inspectSource, history.present, master]);
@@ -66,7 +67,7 @@ export function GlyphEditor({ font, glyph, masters, source, inspectSource, save,
       return;
     }
     if (!ins || !active || !activeInst || !activeKnot) return;
-    const dragged = dragHandle({ at: activeKnot.at, dir: activeKnot.dir, tension: activeKnot.tension ?? activeInst.tension ?? 0 }, g.side, g.from, [g.x, g.y]);
+    const dragged = snapHandleDrag(dragHandle({ at: activeKnot.at, dir: activeKnot.dir, tension: activeKnot.tension ?? activeInst.tension ?? 0 }, g.side, g.from, [g.x, g.y]), { angleStep, tensionStep: TENSION_STEP }); // always snapped: free-hand drags deform curves
     if (!dragged.ok) { setErrors([dragged.error]); return; }
     const plan = planKnotHandleEdit(history.present, glyph, active.instance, active.index, { dir: dragged.dir, tension: dragged.tension }, { values: ins.scope ?? {} });
     if (!plan.ok) { setErrors(plan.errors); return; }
@@ -158,12 +159,17 @@ export function GlyphEditor({ font, glyph, masters, source, inspectSource, save,
         </svg>
       </div>
       <VStack gap="xs" data-testid="edit-panel">
+        <div data-testid="edit-angle-step">
+          <ToggleGroup aria-label="Angle step" type="single" value={String(angleStep)} onChange={(v) => { const n = Number(Array.isArray(v) ? v[0] : v); if (ANGLE_STEPS.some((a) => a === n)) setAngleStep(n); }} options={ANGLE_STEPS.map((a) => ({ value: String(a), label: String(a) }))} />
+        </div>
         {activeKnot && active ? (
           <VStack gap="xs" data-testid="edit-panel-knot">
             <Text as="p" weight="bold">{active.instance} / {activeKnot.name ?? active.index}</Text>
             <Text as="p" size="sm" mono>dir {activeKnot.dir.toFixed(2)}</Text>
             <Text as="p" size="sm" mono>tension {(activeKnot.tension ?? activeInst?.tension ?? 0).toFixed(3)}</Text>
-            <Text as="p" size="sm" tone="secondary">Drag a handle to rotate it and scale its length.</Text>
+            <Text as="p" size="sm" mono>step {angleStep}</Text>
+            <Text as="p" size="sm" mono>step {TENSION_STEP}</Text>
+            <Text as="p" size="sm" tone="secondary">Drag a handle to rotate it and scale its length. Drags snap to the step.</Text>
           </VStack>
         ) : <Text as="p" size="sm" tone="secondary">Select a knot to edit its handles.</Text>}
       </VStack>
