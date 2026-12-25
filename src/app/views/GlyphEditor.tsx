@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, PencilRuler, Redo2, Save, Undo2 } from "lucide-react";
 import { PageHeading } from "./PageHeading.tsx";
 import { Alert, Button, Content, HStack, Text, ToggleGroup, VStack } from "#toolcrib";
@@ -22,11 +22,13 @@ const errorMessages = (ins: Inspected | null) => new Set((ins?.diagnostics ?? []
  * (rotate writes the knot's dir, scale writes its tension). Edits live in memory as an undo/redo history and reach the
  * file only through Save.
  */
-export function GlyphEditor({ font, glyph, masters, source, inspectSource, save, onClose }: {
+export function GlyphEditor({ font, glyph, masters, source, inspectSource, save, onClose, onDirtyChange }: {
   font: string; glyph: string; masters: string[]; source: string;
   inspectSource(text: string, master: string): Inspected | null;
   save(text: string): Promise<SaveResult>;
   onClose(): void;
+  /** Called whenever there are unsaved edits or not, and with false when the screen goes away. */
+  onDirtyChange?(dirty: boolean): void;
 }) {
   const [history, setHistory] = useState<History>(() => newHistory(source));
   const [master, setMaster] = useState(masters[0] ?? "");
@@ -83,11 +85,20 @@ export function GlyphEditor({ font, glyph, masters, source, inspectSource, save,
   };
   const doUndo = () => { setHistory(undo); setErrors([]); };
   const doRedo = () => { setHistory(redo); setErrors([]); };
-  const onKey = (e: React.KeyboardEvent) => {
+  const onKey = (e: KeyboardEvent) => {
     if (!(e.ctrlKey || e.metaKey)) return;
     const k = e.key.toLowerCase();
     if (k === "z" && !e.shiftKey) { e.preventDefault(); doUndo(); } else if (k === "y" || (k === "z" && e.shiftKey)) { e.preventDefault(); doRedo(); }
   };
+  // Shortcuts listen on the document: after a mouse drag the focus is on the page body, where a handler on this screen's root never sees keys.
+  const keyRef = useRef(onKey);
+  keyRef.current = onKey;
+  useEffect(() => { const h = (e: KeyboardEvent) => keyRef.current(e); document.addEventListener("keydown", h); return () => document.removeEventListener("keydown", h); }, []);
+  // The app guards every other way out of this screen, so it needs to know whether there is something to lose.
+  const reportDirty = useRef(onDirtyChange);
+  reportDirty.current = onDirtyChange;
+  useEffect(() => { reportDirty.current?.(dirty); }, [dirty]);
+  useEffect(() => () => reportDirty.current?.(false), []);
   const back = () => { if (dirty) setConfirmLeave(true); else onClose(); };
 
   const box = ins ? glyphBox(ins) : { x: 0, y: 0, w: 1, h: 1 };
@@ -98,7 +109,7 @@ export function GlyphEditor({ font, glyph, masters, source, inspectSource, save,
 
   return (
     // Raw wrapper: toolcrib layout components take no event handlers, and the undo/redo keys must reach the whole editor.
-    <div onKeyDown={onKey}><Content gap="md">
+    <div><Content gap="md">
       <PageHeading icon={PencilRuler}>Edit glyph {glyph} ({font})</PageHeading>
       <HStack gap="sm" align="center" wrap>
         <Button variant="outline" size="sm" leadingIcon={<ArrowLeft aria-hidden size={14} />} onClick={back}>Back to glyph</Button>
