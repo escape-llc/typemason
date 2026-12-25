@@ -197,3 +197,38 @@ export function dragHandle(knot: { at: readonly [number, number]; dir: number; t
   const angle = (Math.atan2(side === "out" ? dy : -dy, side === "out" ? dx : -dx) * 180) / Math.PI;
   return { ok: true, dir: normDir(angle), tension: round3((knot.tension * lt) / lf) };
 }
+
+/** The angle steps offered in the editor, in degrees, and the one used until the person picks another. */
+export const ANGLE_STEPS = [5, 15, 45] as const;
+export const DEFAULT_ANGLE_STEP = 15;
+/** Handle length (tension) always moves in whole steps of this size. */
+export const TENSION_STEP = 0.05;
+
+export type Snapped = { ok: true; value: number } | { ok: false; error: string };
+const badStep = (step: number): Snapped | null => (Number.isFinite(step) && step > 0 ? null : { ok: false, error: `The snap step ${String(step)} must be a number above 0.` });
+/** Nearest whole step, a tie going up. */
+const nearest = (v: number, step: number) => Math.floor(v / step + 0.5) * step;
+
+/** Snap a direction to the nearest multiple of `step` degrees, in [0,360) (360 becomes 0), at 3 decimals. */
+export function snapDir(dir: number, step: number): Snapped {
+  const bad = badStep(step);
+  if (bad) return bad;
+  return { ok: true, value: normDir(nearest(normDir(dir), step)) };
+}
+
+/** Snap a tension to the nearest multiple of `step`, at 3 decimals. Never below one step: a tension of 0 could not be dragged again. */
+export function snapTension(tension: number, step: number): Snapped {
+  const bad = badStep(step);
+  if (bad) return bad;
+  return { ok: true, value: Math.max(round3(step), round3(nearest(tension, step))) };
+}
+
+/** Snap the result of `dragHandle`. A refused drag passes through unchanged. */
+export function snapHandleDrag(drag: ReturnType<typeof dragHandle>, steps: { angleStep: number; tensionStep: number }): ReturnType<typeof dragHandle> {
+  if (!drag.ok) return drag;
+  const d = snapDir(drag.dir, steps.angleStep);
+  if (!d.ok) return d;
+  const t = snapTension(drag.tension, steps.tensionStep);
+  if (!t.ok) return t;
+  return { ok: true, dir: d.value, tension: t.value };
+}
