@@ -1,16 +1,16 @@
 "use client";
 import { useState } from "react";
-import { CaseLower, CaseUpper, Check, CircleAlert, CircleDashed, Ellipsis, Hash, Languages, Pilcrow, Sigma, Type, type LucideIcon } from "lucide-react";
-import { Accordion, Button, Content, Grid, HStack, Text, ToggleGroup } from "#toolcrib";
+import { CaseLower, CaseUpper, CircleAlert, Ellipsis, Hash, Languages, Pilcrow, Sigma, Type, type LucideIcon } from "lucide-react";
+import { Accordion, Button, Content, Grid, HStack, Text, ToggleGroup, VStack } from "#toolcrib";
 import type { CodepointEntry } from "@core/index.ts";
 import { codepointLabel, groupCodepoints } from "./unicode.ts";
 import { PageHeading } from "./PageHeading.tsx";
 
-// Three looks that differ in fill, icon and enabled state, never in colour alone.
+// Three looks that differ in fill and enabled state. Only an error carries an icon, so it never relies on colour alone.
 const LOOK = {
-  built: { variant: "primary", icon: <Check aria-hidden size={14} /> },
+  built: { variant: "primary", icon: undefined },
   error: { variant: "danger", icon: <CircleAlert aria-hidden size={14} /> },
-  missing: { variant: "ghost", icon: <CircleDashed aria-hidden size={14} /> },
+  missing: { variant: "ghost", icon: undefined },
 } as const;
 
 const GROUP_ICON: Record<string, LucideIcon> = { "letter-upper": CaseUpper, "letter-lower": CaseLower, digit: Hash, punctuation: Pilcrow, symbol: Sigma, mark: Type, other: Ellipsis };
@@ -48,7 +48,7 @@ export function UnicodeView({ fonts, codepoints, onOpenGlyph, font: controlled, 
                   onClick={() => { if (e.glyph) onOpenGlyph?.(font, e.glyph); }}
                   aria-label={`${e.char} ${codepointLabel(e.codepoint)} ${e.status}`}
                 >
-                  {e.char} {codepointLabel(e.codepoint)}
+                  <VStack gap="xs" align="center"><Text as="span">{e.char}</Text><Text as="span" size="sm">{codepointLabel(e.codepoint)}</Text></VStack>
                 </Button>
               ))}
             </Grid>
