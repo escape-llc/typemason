@@ -30,6 +30,10 @@ export function App({ launcher, jobs, readOutput }: { launcher?: Launcher; jobs?
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<{ font: string; glyph: string } | null>(null);
   const [editing, setEditing] = useState(false);
+  const [editorDirty, setEditorDirty] = useState(false);
+  const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
+  // Every way out of the editor (sidebar, breadcrumb) goes through here: with unsaved edits it asks first.
+  const guard = (leave: () => void) => { if (editing && editorDirty) setPendingLeave(() => leave); else leave(); };
   const [uniFont, setUniFont] = useState<string | undefined>(undefined);
 
   useEffect(() => {
@@ -93,7 +97,7 @@ export function App({ launcher, jobs, readOutput }: { launcher?: Launcher; jobs?
         <AppShell.Sidebar>
           <Sidebar
             aria-label="Views" activeId={view}
-            onItemClick={(id) => { setOpen(null); setView(id === "diagnostics" || id === "unicode" || id === "jobs" ? id : "overview"); }}
+            onItemClick={(id) => guard(() => { setOpen(null); setView(id === "diagnostics" || id === "unicode" || id === "jobs" ? id : "overview"); })}
             items={[
               { id: "overview", label: "Overview", icon: <LayoutDashboard aria-hidden size={16} /> },
               { id: "unicode", label: "Unicode", icon: <Languages aria-hidden size={16} /> },
@@ -107,16 +111,22 @@ export function App({ launcher, jobs, readOutput }: { launcher?: Launcher; jobs?
               puts the overflow on an inner viewport, and the page needs one plain scroll container to reset on navigation. */}
           <div key={open ? `glyph/${open.font}/${open.glyph}` : view} data-testid="page-scroll" style={{ height: "100%", overflowY: "auto", overflowX: "hidden" }}>
           <Breadcrumb>
-            {open ? <Breadcrumb.Item onClick={() => setOpen(null)}>Unicode</Breadcrumb.Item> : <Breadcrumb.Item>{PAGE[view]}</Breadcrumb.Item>}
-            {open && <Breadcrumb.Item onClick={() => setOpen(null)}>{open.font}</Breadcrumb.Item>}
-            {open && (editing ? <Breadcrumb.Item onClick={() => setEditing(false)}>Glyph {open.glyph}</Breadcrumb.Item> : <Breadcrumb.Item>Glyph {open.glyph}</Breadcrumb.Item>)}
+            {open ? <Breadcrumb.Item onClick={() => guard(() => setOpen(null))}>Unicode</Breadcrumb.Item> : <Breadcrumb.Item>{PAGE[view]}</Breadcrumb.Item>}
+            {open && <Breadcrumb.Item onClick={() => guard(() => setOpen(null))}>{open.font}</Breadcrumb.Item>}
+            {open && (editing ? <Breadcrumb.Item onClick={() => guard(() => setEditing(false))}>Glyph {open.glyph}</Breadcrumb.Item> : <Breadcrumb.Item>Glyph {open.glyph}</Breadcrumb.Item>)}
             {open && editing && <Breadcrumb.Item>Edit</Breadcrumb.Item>}
           </Breadcrumb>
+          {pendingLeave && (
+            <Alert subtheme="warning" action={<HStack gap="sm">
+              <Button size="sm" variant="outline" onClick={() => { const go = pendingLeave; setPendingLeave(null); go(); }}>Discard changes</Button>
+              <Button size="sm" variant="outline" onClick={() => setPendingLeave(null)}>Keep editing</Button>
+            </HStack>}><Alert.Description>You have unsaved changes.</Alert.Description></Alert>
+          )}
           {error && <Alert subtheme="error"><Alert.Description>{error}</Alert.Description></Alert>}
           {ws?.notice && <Alert subtheme="warning"><Alert.Description>{ws.notice}</Alert.Description></Alert>}
           {!ws ? (error ? null : <div role="status"><Text as="p">Loading workspace…</Text></div>)
             : view === "overview" ? <OverviewView counts={loaded.counts} errors={t.errors} warnings={t.warnings} />
-            : open && editing && glyphFile ? <GlyphEditor key={`${open.font}/${open.glyph}`} font={open.font} glyph={open.glyph} masters={loaded.masters[open.font] ?? []} source={glyphFile.text} inspectSource={inspectSource} save={saveSource} onClose={() => setEditing(false)} />
+            : open && editing && glyphFile ? <GlyphEditor key={`${open.font}/${open.glyph}`} font={open.font} glyph={open.glyph} masters={loaded.masters[open.font] ?? []} source={glyphFile.text} inspectSource={inspectSource} save={saveSource} onClose={() => setEditing(false)} onDirtyChange={setEditorDirty} />
             : open ? <GlyphView key={`${open.font}/${open.glyph}`} font={open.font} glyph={open.glyph} masters={loaded.masters[open.font] ?? []} inspect={(m) => loaded.inspect(open.font, open.glyph, m)!} workspace={ws?.path ?? ""} editKnot={editKnot} lockedKnots={locks} onEdit={glyphFile ? () => setEditing(true) : undefined} />
             : view === "unicode" ? <UnicodeView fonts={loaded.fonts} codepoints={loaded.codepoints} font={uniFont} onFontChange={setUniFont} onOpenGlyph={(font, glyph) => setOpen({ font, glyph })} />
             : view === "jobs" && jobs ? <JobsView client={jobs} readOutput={readOutput} />
