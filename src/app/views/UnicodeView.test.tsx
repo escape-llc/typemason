@@ -10,8 +10,8 @@ import { UnicodeView } from "./UnicodeView.tsx";
  *  - each accordion header is a button (the Accordion trigger) whose accessible name contains the group label and its counts
  *    "<n> built, <n> error, <n> missing", has aria-expanded true/false, and contains an svg.lucide (the group icon);
  *  - a collapsed section's cells are not reachable by role (hidden), so queryByRole("button", {name}) is null.
- * Cells: a <button> named "<char> U+XXXX <status>" containing an svg with class lucide-check (built), lucide-circle-alert (error),
- * lucide-circle-dashed (missing). A missing cell is disabled. No data-testid="unicode-detail", no "Open glyph" button.
+ * Cells: a <button> named "<char> U+XXXX <status>"; built and missing carry no svg, error has svg.lucide-circle-alert (owner ruling 2026-12-25);
+ * the char and the U+XXXX label are two separate elements. A missing cell is disabled. No data-testid="unicode-detail", no "Open glyph" button.
  */
 afterEach(cleanup);
 
@@ -62,22 +62,45 @@ describe("UnicodeView accordion", () => {
 });
 
 describe("UnicodeView cells", () => {
-  it("each status has its own icon class and none shares it", () => {
+  // Owner ruling (issue #94, 2026-12-25): built and missing tiles carry no icon; the error tile keeps lucide-circle-alert.
+  it("built and missing tiles contain no svg", () => {
     show();
-    expect(cell("B U+0042 built").querySelector("svg.lucide-check")).not.toBeNull();
-    expect(cell("C U+0043 error").querySelector("svg.lucide-circle-alert")).not.toBeNull();
-    expect(cell("A U+0041 missing").querySelector("svg.lucide-circle-dashed")).not.toBeNull();
-    expect(cell("B U+0042 built").querySelector("svg.lucide-circle-alert, svg.lucide-circle-dashed")).toBeNull();
-    expect(cell("C U+0043 error").querySelector("svg.lucide-check, svg.lucide-circle-dashed")).toBeNull();
-    expect(cell("A U+0041 missing").querySelector("svg.lucide-check, svg.lucide-circle-alert")).toBeNull();
+    expect(cell("B U+0042 built").querySelector("svg")).toBeNull();
+    expect(cell("1 U+0031 built").querySelector("svg")).toBeNull();
+    expect(cell("A U+0041 missing").querySelector("svg")).toBeNull();
+    expect(cell("2 U+0032 missing").querySelector("svg")).toBeNull();
   });
 
-  it("icons are decorative (aria-hidden) and the aria-label keeps the form '<char> U+XXXX <status>'", () => {
+  it("the error tile keeps its alert icon (decorative), and no check or dashed circle", () => {
     show();
-    expect(cell("B U+0042 built").querySelector("svg")!.getAttribute("aria-hidden")).toBe("true");
+    const c = cell("C U+0043 error");
+    expect(c.querySelector("svg.lucide-circle-alert")).not.toBeNull();
+    expect(c.querySelector("svg.lucide-check, svg.lucide-circle-dashed")).toBeNull();
+    expect(c.querySelector("svg")!.getAttribute("aria-hidden")).toBe("true");
+  });
+
+  it("every tile shows the character first and the U+XXXX label second, in two separate elements", () => {
+    show();
+    for (const [name, ch, label] of [["B U+0042 built", "B", "U+0042"], ["A U+0041 missing", "A", "U+0041"], ["C U+0043 error", "C", "U+0043"]] as const) {
+      const c = cell(name);
+      const texts = Array.from(c.querySelectorAll("*")).filter((el) => el.children.length === 0 && (el.textContent ?? "").trim() !== "");
+      const charEl = texts.find((el) => el.textContent!.trim() === ch)!;
+      const codeEl = texts.find((el) => el.textContent!.trim() === label)!;
+      expect(charEl, name).toBeTruthy();
+      expect(codeEl, name).toBeTruthy();
+      expect(charEl === codeEl).toBe(false);
+      expect(charEl.contains(codeEl) || codeEl.contains(charEl)).toBe(false);
+      expect(charEl.compareDocumentPosition(codeEl) & Node.DOCUMENT_POSITION_FOLLOWING, name).toBeTruthy();
+      expect(charEl.textContent).not.toContain("U+");
+    }
+  });
+
+  it("the accessible name keeps the form char, U+XXXX, status", () => {
+    show();
     expect(cell("2 U+0032 missing")).toBeTruthy();
+    expect(cell("B U+0042 built")).toBeTruthy();
+    expect(cell("C U+0043 error")).toBeTruthy();
   });
-
   it("a missing cell is disabled; built and error cells are not", () => {
     show();
     expect((cell("A U+0041 missing") as HTMLButtonElement).disabled).toBe(true);
