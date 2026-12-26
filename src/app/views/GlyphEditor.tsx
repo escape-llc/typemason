@@ -47,6 +47,25 @@ export function GlyphEditor({ font, glyph, masters, source, inspectSource, save,
   const strokes = (ins?.instances ?? []).filter((i) => i.kind === "stroke");
   const activeInst = active ? strokes.find((i) => i.id === active.instance) : undefined;
   const activeKnot = active && activeInst ? activeInst.knots[active.index] : undefined; // gone after an undo: nothing is active
+  // One chain for the live preview and for the release, so what you see while dragging is what lands: snap, write into the text, refuse anything that adds an error.
+  const planDrag = (g: HandleDrag): { ok: true; source: string; ins: Inspected } | { ok: false; errors: string[] } => {
+    if (!ins || !active || !activeInst || !activeKnot) return { ok: false, errors: [] };
+    const dragged = snapHandleDrag(dragHandle({ at: activeKnot.at, dir: activeKnot.dir, tension: activeKnot.tension ?? activeInst.tension ?? 0 }, g.side, g.from, [g.x, g.y]), { angleStep, tensionStep: TENSION_STEP }); // always snapped: free-hand drags deform curves
+    if (!dragged.ok) return { ok: false, errors: [dragged.error] };
+    const plan = planKnotHandleEdit(history.present, glyph, active.instance, active.index, { dir: dragged.dir, tension: dragged.tension }, { values: ins.scope ?? {} });
+    if (!plan.ok) return { ok: false, errors: plan.errors };
+    const after = inspectSource(plan.source, master);
+    const before = errorMessages(ins);
+    const added = [...errorMessages(after)].filter((m) => !before.has(m));
+    if (added.length > 0 || !after) return { ok: false, errors: added };
+    return { ok: true, source: plan.source, ins: after };
+  };
+  // While a handle is being dragged the drawing shows what releasing would produce; a refused drag shows the committed drawing.
+  const preview = gesture?.kind === "handle" && gesture.moved ? planDrag(gesture) : null;
+  const vIns = preview?.ok ? preview.ins : ins;
+  const vStrokes = (vIns?.instances ?? []).filter((x) => x.kind === "stroke");
+  const vInst = active ? vStrokes.find((x) => x.id === active.instance) : undefined;
+  const vKnot = active && vInst ? vInst.knots[active.index] : undefined;
   const colorOf = (id: string) => colors.parts[(ins?.instances ?? []).findIndex((i) => i.id === id)]!;
 
   const toFont = (svg: SVGSVGElement, clientX: number, clientY: number): Pt => {
@@ -69,14 +88,10 @@ export function GlyphEditor({ font, glyph, masters, source, inspectSource, save,
       return;
     }
     if (!ins || !active || !activeInst || !activeKnot) return;
-    const dragged = snapHandleDrag(dragHandle({ at: activeKnot.at, dir: activeKnot.dir, tension: activeKnot.tension ?? activeInst.tension ?? 0 }, g.side, g.from, [g.x, g.y]), { angleStep, tensionStep: TENSION_STEP }); // always snapped: free-hand drags deform curves
-    if (!dragged.ok) { setErrors([dragged.error]); return; }
-    const plan = planKnotHandleEdit(history.present, glyph, active.instance, active.index, { dir: dragged.dir, tension: dragged.tension }, { values: ins.scope ?? {} });
-    if (!plan.ok) { setErrors(plan.errors); return; }
-    const before = errorMessages(ins);
-    const added = [...errorMessages(inspectSource(plan.source, master))].filter((m) => !before.has(m));
-    if (added.length > 0) { setErrors(added); return; }
-    apply(plan.source);
+    const [rx, ry] = toFont(e.currentTarget, e.clientX, e.clientY); // the release position decides
+    const planned = planDrag({ ...g, x: rx, y: ry });
+    if (!planned.ok) { setErrors(planned.errors); return; }
+    apply(planned.source);
   };
   const doSave = async () => {
     const text = history.present;
@@ -103,8 +118,8 @@ export function GlyphEditor({ font, glyph, masters, source, inspectSource, save,
 
   const box = ins ? glyphBox(ins) : { x: 0, y: 0, w: 1, h: 1 };
   const handleAt = (side: "in" | "out"): Pt | undefined => {
-    const h = side === "in" ? activeKnot?.handleIn : activeKnot?.handleOut;
-    return h ? (gesture?.kind === "handle" && gesture.side === side ? [gesture.x, gesture.y] : h) : undefined;
+    const h = side === "in" ? vKnot?.handleIn : vKnot?.handleOut;
+    return h;
   };
 
   return (
@@ -136,34 +151,34 @@ export function GlyphEditor({ font, glyph, masters, source, inspectSource, save,
       )}
       {errors.length > 0 && <Alert subtheme="error"><Alert.Description>{errors.map((m) => <div key={m}>{m}</div>)}</Alert.Description></Alert>}
       {/* toolcrib has no fixed-size surface: a raw box keeps the drawing large and from shrinking. Theme variables only. */}
-      <div data-testid="edit-canvas" style={{ boxSizing: "border-box", width: "100%", height: "36rem", minHeight: "32rem", flexShrink: 0, background: "var(--ai-bg-surface)", border: "0.0625rem solid var(--ai-border)", borderRadius: "var(--ai-radius-sm)" }}>
+      <div data-testid="edit-canvas" style={{ userSelect: "none", boxSizing: "border-box", width: "100%", height: "36rem", minHeight: "32rem", flexShrink: 0, background: "var(--ai-bg-surface)", border: "0.0625rem solid var(--ai-border)", borderRadius: "var(--ai-radius-sm)" }}>
         <svg role="img" aria-label={`${glyph} ${master}`} viewBox={`${box.x} ${-(box.y + box.h)} ${box.w} ${box.h}`} width="100%" height="100%"
           onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => setG(null)} onPointerDown={(e) => { if (e.target === e.currentTarget) swallowClick.current = false; }}
           onClick={(e) => { if (swallowClick.current) { swallowClick.current = false; return; } if (e.target === e.currentTarget) setActive(null); }}>
           <g transform="scale(1,-1)">
-            {(ins?.instances ?? []).flatMap((i) => i.outline.map((c) => <path key={c.id} data-part={i.id} d={contourPath(c)} fill={colorOf(i.id).fill} stroke={colorOf(i.id).stroke} strokeWidth={2} vectorEffect="non-scaling-stroke" />))}
-            {strokes.map((i) => <path key={i.id} data-part={i.id} d={centreLinePath(i)} fill="none" stroke={colorOf(i.id).stroke} strokeWidth={2} vectorEffect="non-scaling-stroke" />)}
-            {activeKnot && (["in", "out"] as const).map((side) => {
+            {(vIns?.instances ?? []).flatMap((i) => i.outline.map((c) => <path key={c.id} data-part={i.id} d={contourPath(c)} fill={colorOf(i.id).fill} stroke={colorOf(i.id).stroke} strokeWidth={2} vectorEffect="non-scaling-stroke" />))}
+            {vStrokes.map((i) => <path key={i.id} data-part={i.id} d={centreLinePath(i)} fill="none" stroke={colorOf(i.id).stroke} strokeWidth={2} vectorEffect="non-scaling-stroke" />)}
+            {vKnot && (["in", "out"] as const).map((side) => {
               const h = handleAt(side);
-              return h && <line key={side} x1={activeKnot.at[0]} y1={activeKnot.at[1]} x2={h[0]} y2={h[1]} stroke={colors.handles} strokeWidth={2} vectorEffect="non-scaling-stroke" />;
+              return h && <line key={side} x1={vKnot.at[0]} y1={vKnot.at[1]} x2={h[0]} y2={h[1]} stroke={colors.handles} strokeWidth={2} vectorEffect="non-scaling-stroke" />;
             })}
-            {strokes.flatMap((i) => i.knots.map((k, n) => {
-              const on = active?.instance === i.id && active.index === n && activeKnot !== undefined;
+            {vStrokes.flatMap((i) => i.knots.map((k, n) => {
+              const on = active?.instance === i.id && active.index === n && vKnot !== undefined;
               return (
                 <circle key={`${i.id}.${n}`} data-testid={`edit-knot-${i.id}-${n}`} data-active={on ? "true" : "false"} cx={k.at[0]} cy={k.at[1]} r={on ? 18 : 14}
                   fill={on ? colors.locked : colorOf(i.id).stroke} stroke={on ? colorOf(i.id).stroke : undefined} strokeWidth={on ? 3 : undefined} style={{ cursor: "pointer" }}
                   onPointerDown={(e) => { e.currentTarget.ownerSVGElement?.setPointerCapture?.(e.pointerId); swallowClick.current = true; /* pointer capture sends the click to the svg */ setG({ kind: "knot", instance: i.id, index: n, moved: false, sx: e.clientX, sy: e.clientY }); }} />
               );
             }))}
-            {activeKnot && (["in", "out"] as const).map((side) => {
+            {vKnot && (["in", "out"] as const).map((side) => {
               const h = handleAt(side);
-              const rest = side === "in" ? activeKnot.handleIn : activeKnot.handleOut;
+              const rest = side === "in" ? vKnot.handleIn : vKnot.handleOut;
               return h && rest && (
                 <circle key={side} data-testid={`edit-handle-${side}`} cx={h[0]} cy={h[1]} r={14} fill={colors.handles} style={{ cursor: "grab" }}
                   onPointerDown={(e) => { e.currentTarget.ownerSVGElement?.setPointerCapture?.(e.pointerId); swallowClick.current = true; setG({ kind: "handle", side, from: rest, x: rest[0], y: rest[1], moved: false }); }} />
               );
             })}
-            {strokes.flatMap((i) => i.knots.map((k, n) => (
+            {vStrokes.flatMap((i) => i.knots.map((k, n) => (
               <text key={`${i.id}.${n}`} transform={`translate(${k.at[0] + 18},${k.at[1] + 18}) scale(1,-1)`} fontSize={40} fontWeight="bold" fill={colors.labels.knot} {...HALO} pointerEvents="none">{k.name ?? n}</text>
             )))}
           </g>
@@ -173,11 +188,11 @@ export function GlyphEditor({ font, glyph, masters, source, inspectSource, save,
         <div data-testid="edit-angle-step">
           <ToggleGroup aria-label="Angle step" type="single" value={String(angleStep)} onChange={(v) => { const n = Number(Array.isArray(v) ? v[0] : v); if (ANGLE_STEPS.some((a) => a === n)) setAngleStep(n); }} options={ANGLE_STEPS.map((a) => ({ value: String(a), label: String(a) }))} />
         </div>
-        {activeKnot && active ? (
+        {vKnot && active ? (
           <VStack gap="xs" data-testid="edit-panel-knot">
-            <Text as="p" weight="bold">{active.instance} / {activeKnot.name ?? active.index}</Text>
-            <Text as="p" size="sm" mono>dir {activeKnot.dir.toFixed(2)}</Text>
-            <Text as="p" size="sm" mono>tension {(activeKnot.tension ?? activeInst?.tension ?? 0).toFixed(3)}</Text>
+            <Text as="p" weight="bold">{active.instance} / {vKnot.name ?? active.index}</Text>
+            <Text as="p" size="sm" mono>dir {vKnot.dir.toFixed(2)}</Text>
+            <Text as="p" size="sm" mono>tension {(vKnot.tension ?? vInst?.tension ?? 0).toFixed(3)}</Text>
             <Text as="p" size="sm" mono>step {angleStep}</Text>
             <Text as="p" size="sm" mono>step {TENSION_STEP}</Text>
             <Text as="p" size="sm" tone="secondary">Drag a handle to rotate it and scale its length. Drags snap to the step.</Text>
