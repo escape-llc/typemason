@@ -389,8 +389,11 @@ describe("GlyphEditor: errors and refusal", () => {
   it("an error the current text already has does not refuse the edit", () => {
     const c = setup({ extra: { when: () => true, diag: { severity: "error", message: "glyph C: already broken" } } });
     edit(c, 0, "out", 0, 60);
-    expect(alerts()).toHaveLength(0);
+    // Parity ruling: with Diagnostics on, a glyph that has an error shows the view page's "This glyph has errors" alert. That is not a refusal:
+    // no other alert may appear, and the edit is recorded.
+    expect(alerts().filter((a) => !/This glyph has errors/.test(a.textContent ?? ""))).toHaveLength(0);
     expect(status()).toBe("Unsaved changes");
+    expect(off(btn("Undo"))).toBe(false);
   });
 
   it("a new warning does not refuse the edit", () => {

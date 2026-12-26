@@ -126,7 +126,7 @@ export function App({ launcher, jobs, readOutput }: { launcher?: Launcher; jobs?
           {ws?.notice && <Alert subtheme="warning"><Alert.Description>{ws.notice}</Alert.Description></Alert>}
           {!ws ? (error ? null : <div role="status"><Text as="p">Loading workspace…</Text></div>)
             : view === "overview" ? <OverviewView counts={loaded.counts} errors={t.errors} warnings={t.warnings} />
-            : open && editing && glyphFile ? <GlyphEditor key={`${open.font}/${open.glyph}`} font={open.font} glyph={open.glyph} masters={loaded.masters[open.font] ?? []} source={glyphFile.text} inspectSource={inspectSource} save={saveSource} onClose={() => setEditing(false)} onDirtyChange={setEditorDirty} />
+            : open && editing && glyphFile ? <GlyphEditor key={`${open.font}/${open.glyph}`} font={open.font} glyph={open.glyph} masters={loaded.masters[open.font] ?? []} source={glyphFile.text} inspectSource={inspectSource} save={saveSource} onClose={() => setEditing(false)} onDirtyChange={setEditorDirty} workspace={ws?.path ?? ""} />
             : open ? <GlyphView key={`${open.font}/${open.glyph}`} font={open.font} glyph={open.glyph} masters={loaded.masters[open.font] ?? []} inspect={(m) => loaded.inspect(open.font, open.glyph, m)!} workspace={ws?.path ?? ""} editKnot={editKnot} lockedKnots={locks} onEdit={glyphFile ? () => setEditing(true) : undefined} />
             : view === "unicode" ? <UnicodeView fonts={loaded.fonts} codepoints={loaded.codepoints} font={uniFont} onFontChange={setUniFont} onOpenGlyph={(font, glyph) => setOpen({ font, glyph })} />
             : view === "jobs" && jobs ? <JobsView client={jobs} readOutput={readOutput} />
