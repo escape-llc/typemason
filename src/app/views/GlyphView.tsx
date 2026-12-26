@@ -4,7 +4,8 @@ import { Layers, ListChecks, ListTree, PencilRuler, Shapes, Stethoscope } from "
 import { PageHeading } from "./PageHeading.tsx";
 import { Accordion, Alert, Button, Checkbox, Content, HStack, Switch, Text, Toggle, ToggleGroup, VStack } from "#toolcrib";
 import type { Inspected } from "@core/index.ts";
-import { LAYERS, METRIC_TOKENS, centreLinePath, contourPath, glyphBox, glyphColors, layersKey, parseLayers, type GuideId, type LayerId } from "./glyphview.ts";
+import { LAYERS, centreLinePath, contourPath, glyphBox, glyphColors, layersKey, parseLayers, type LayerId } from "./glyphview.ts";
+import { GuideLegend, GuideLines } from "./GlyphGuides.tsx";
 
 type Store = Pick<Storage, "getItem" | "setItem">;
 
@@ -22,8 +23,6 @@ const portGroups = (ports: readonly { name: string; at: readonly [number, number
   return [...groups.values()];
 };
 const r2 = (n: number) => Math.round(n * 100) / 100; // 2 decimals: the raw values carry float noise
-const GUIDES: { id: GuideId; label: string }[] = [{ id: "baseline", label: "Baseline" }, { id: "left", label: "Left edge" }, { id: "advance", label: "Advance" }, { id: "right", label: "Right edge" }, { id: "xheight", label: "x-height" }, { id: "cap", label: "Cap height" }, { id: "ascender", label: "Ascender" }, { id: "descender", label: "Descender" }];
-const metricY = (ins: Inspected, id: GuideId): number | undefined => (id in METRIC_TOKENS ? ins.scope?.[METRIC_TOKENS[id as keyof typeof METRIC_TOKENS]] : undefined);
 
 const Heading = ({ icon: Icon, children }: { icon: typeof Layers; children: string }) => <HStack gap="sm" align="center"><Icon aria-hidden size={18} /><Text as="span" weight="bold">{children}</Text></HStack>;
 
@@ -78,7 +77,6 @@ export function GlyphView({ font, glyph, masters, inspect, workspace, storage, e
     const result = await editKnot(d.instance, d.index, { x: d.x, y: d.y }, master);
     setErrors(result.ok ? [] : result.errors);
   };
-  const guide = (x1: number, y1: number, x2: number, y2: number, id: GuideId) => <line key={id} data-guide={id} x1={x1} y1={y1} x2={x2} y2={y2} stroke={colors.guides[id]} strokeWidth={1} vectorEffect="non-scaling-stroke" />;
   return (
     <Content gap="md">
       <PageHeading icon={Shapes}>Glyph {glyph} ({font})</PageHeading>
@@ -90,15 +88,7 @@ export function GlyphView({ font, glyph, masters, inspect, workspace, storage, e
       <div data-testid="drawing-area" style={{ width: "100%", height: "24rem", minHeight: "24rem", flexShrink: 0, background: "var(--ai-bg-surface)", border: "0.0625rem solid var(--ai-border)", borderRadius: "var(--ai-radius-sm)" }}>
           <svg role="img" onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => setBoth(null)} aria-label={`${glyph} ${master}`} viewBox={`${box.x} ${-(box.y + box.h)} ${box.w} ${box.h}`} width="100%" height="100%">
             <g transform="scale(1,-1)">
-              {layers.guides && (
-                <g data-layer="guides">
-                  {guide(box.x, 0, box.x + box.w, 0, "baseline")}
-                  {guide(0, box.y, 0, box.y + box.h, "left")}
-                  {guide(ins.advance, box.y, ins.advance, box.y + box.h, "advance")}
-                  {guide(ins.bbox.maxX, box.y, ins.bbox.maxX, box.y + box.h, "right")}
-                  {GUIDES.map((g) => { const y = metricY(ins, g.id); return y === undefined ? null : guide(box.x, y, box.x + box.w, y, g.id); })}
-                </g>
-              )}
+              {layers.guides && <GuideLines ins={ins} box={box} colors={colors} />}
               {layers.outline && (
                 <g data-layer="outline">
                   {shown.flatMap((i) => i.outline.map((c) => (
@@ -160,17 +150,7 @@ export function GlyphView({ font, glyph, masters, inspect, workspace, storage, e
               <HStack gap="md" wrap>
                 {LAYERS.map((l) => <Switch key={l.id} label={l.label} checked={layers[l.id]} onChange={(on) => toggle(l.id, on)} />)}
               </HStack>
-              {layers.guides && (
-                <HStack gap="md" wrap data-testid="guide-legend">
-                  {GUIDES.filter((g) => !(g.id in METRIC_TOKENS) || metricY(ins, g.id) !== undefined).map((g) => (
-                    <HStack key={g.id} gap="xs" align="center">
-                      {/* toolcrib has no colour swatch; a themed-size box with the guide's wheel colour. */}
-                      <span data-guide-swatch={g.id} data-color={colors.guides[g.id]} style={{ display: "inline-block", width: "0.75rem", height: "0.75rem", borderRadius: "var(--ai-radius-sm)", background: colors.guides[g.id] }} />
-                      <Text as="span" size="sm">{g.label}</Text>
-                    </HStack>
-                  ))}
-                </HStack>
-              )}
+              {layers.guides && <GuideLegend ins={ins} colors={colors} />}
         </VStack> },
         { value: "parts", title: <Heading icon={ListChecks}>Parts</Heading>, content: (
               <VStack gap="sm" data-testid="parts-list">
