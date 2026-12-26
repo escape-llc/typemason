@@ -48,10 +48,14 @@ export function GlyphEditor({ font, glyph, masters, source, inspectSource, save,
   const activeInst = active ? strokes.find((i) => i.id === active.instance) : undefined;
   const activeKnot = active && activeInst ? activeInst.knots[active.index] : undefined; // gone after an undo: nothing is active
   // One chain for the live preview and for the release, so what you see while dragging is what lands: snap, write into the text, refuse anything that adds an error.
-  const planDrag = (g: HandleDrag): { ok: true; source: string; ins: Inspected } | { ok: false; errors: string[] } => {
-    if (!ins || !active || !activeInst || !activeKnot) return { ok: false, errors: [] };
-    const dragged = snapHandleDrag(dragHandle({ at: activeKnot.at, dir: activeKnot.dir, tension: activeKnot.tension ?? activeInst.tension ?? 0 }, g.side, g.from, [g.x, g.y]), { angleStep, tensionStep: TENSION_STEP }); // always snapped: free-hand drags deform curves
-    if (!dragged.ok) return { ok: false, errors: [dragged.error] };
+  // The cheap half: where the drag lands once snapped. Many pointer moves land on the same snapped result.
+  const snapDrag = (g: HandleDrag) => {
+    if (!ins || !active || !activeInst || !activeKnot) return { ok: false as const, error: "" };
+    return snapHandleDrag(dragHandle({ at: activeKnot.at, dir: activeKnot.dir, tension: activeKnot.tension ?? activeInst.tension ?? 0 }, g.side, g.from, [g.x, g.y]), { angleStep, tensionStep: TENSION_STEP }); // always snapped: free-hand drags deform curves
+  };
+  // The dear half: write the snapped result into the text and inspect it (reloads the foundry), refusing anything that adds an error.
+  const planSnapped = (dragged: { dir: number; tension: number }): { ok: true; source: string; ins: Inspected } | { ok: false; errors: string[] } => {
+    if (!ins || !active) return { ok: false, errors: [] };
     const plan = planKnotHandleEdit(history.present, glyph, active.instance, active.index, { dir: dragged.dir, tension: dragged.tension }, { values: ins.scope ?? {} });
     if (!plan.ok) return { ok: false, errors: plan.errors };
     const after = inspectSource(plan.source, master);
@@ -60,8 +64,23 @@ export function GlyphEditor({ font, glyph, masters, source, inspectSource, save,
     if (added.length > 0 || !after) return { ok: false, errors: added };
     return { ok: true, source: plan.source, ins: after };
   };
+  const snapKey = (d: ReturnType<typeof snapDrag>) => (d.ok ? `${d.dir}|${d.tension}` : `refused:${d.error}`);
+  const livePlan = useRef<{ key: string; result: ReturnType<typeof planSnapped> } | null>(null);
+  // Release reuses the preview when it landed on the same snapped result, so it does not inspect the same text twice.
+  const planDrag = (g: HandleDrag): { ok: true; source: string; ins: Inspected } | { ok: false; errors: string[] } => {
+    const dragged = snapDrag(g);
+    if (!dragged.ok) return { ok: false, errors: dragged.error ? [dragged.error] : [] };
+    const cached = livePlan.current;
+    return cached && cached.key === snapKey(dragged) ? cached.result : planSnapped(dragged);
+  };
   // While a handle is being dragged the drawing shows what releasing would produce; a refused drag shows the committed drawing.
-  const preview = gesture?.kind === "handle" && gesture.moved ? planDrag(gesture) : null;
+  // Computed only when the snapped result changes, not on every pointer move.
+  const liveSnap = gesture?.kind === "handle" && gesture.moved ? snapDrag(gesture) : null;
+  const liveKey = liveSnap ? snapKey(liveSnap) : "";
+  const preview = useMemo(() => (liveSnap ? (liveSnap.ok ? planSnapped(liveSnap) : { ok: false as const, errors: [] as string[] }) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- liveKey stands for liveSnap; planSnapped reads only these
+    [liveKey, history.present, master, active?.instance, active?.index, ins]);
+  livePlan.current = liveSnap && preview ? { key: liveKey, result: preview } : null;
   const vIns = preview?.ok ? preview.ins : ins;
   const vStrokes = (vIns?.instances ?? []).filter((x) => x.kind === "stroke");
   const vInst = active ? vStrokes.find((x) => x.id === active.instance) : undefined;
