@@ -249,14 +249,17 @@ describe("GlyphEditor: handles", () => {
 });
 
 describe("GlyphEditor: dragging a handle", () => {
-  it("while dragging, the handle dot follows the pointer", () => {
+  // Owner rulings (always snapped, live schematic): the dot follows the SNAPPED result, not the raw pointer.
+  // Drop (10,40) from knot (0,0), tension 0.5, handle (30,0): angle atan2(40,10) = 75.96 -> 75 (step 15); length sqrt(1700) = 41.23,
+  // raw tension 0.5 * 41.23 / 30 = 0.687 -> 0.7; handle length 60 * 0.7 = 42 -> (42 cos 75, 42 sin 75) = (10.87, 40.57).
+  it("while dragging, the handle dot follows the snapped result", () => {
     const c = setup();
     select(c, 0);
     const h = hOut()!;
     fireEvent.pointerDown(h, { pointerId: 1, ...c.client(30, 0) });
     fireEvent.pointerMove(c.svg, { pointerId: 1, ...c.client(10, 40) });
-    expect(num(hOut()!, "cx")).toBeCloseTo(10, 1);
-    expect(num(hOut()!, "cy")).toBeCloseTo(40, 1);
+    expect(num(hOut()!, "cx")).toBeCloseTo(10.87, 1);
+    expect(num(hOut()!, "cy")).toBeCloseTo(40.57, 1);
   });
 
   it("nothing is recorded until release", () => {

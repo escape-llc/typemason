@@ -11,5 +11,6 @@ export default defineConfig({
   define: { __REPO_ROOT__: JSON.stringify(fileURLToPath(new URL(".", import.meta.url)).replace(/[\\/]+$/, "").replaceAll("\\", "/")) },
   clearScreen: false,
   server: { port: 1420, strictPort: true, fs: { allow: ["."] } },
-  test: { environment: "jsdom", include: ["src/app/**/*.test.{ts,tsx}"] },
+  // Whole-app tests reload the foundry through the compiler; the shared CI runner is about three times slower than a laptop, so 5 s (the default) is too tight.
+  test: { environment: "jsdom", include: ["src/app/**/*.test.{ts,tsx}"], testTimeout: 20_000 },
 });

@@ -85,7 +85,7 @@ export function GlyphView({ font, glyph, masters, inspect, workspace, storage, e
         <ToggleGroup aria-label="Master" type="single" value={master} onChange={(v) => { const n = Array.isArray(v) ? v[0] : v; if (n) { setMaster(n); setSelected(null); } }} options={masters.map((m) => ({ value: m, label: m }))} />
       )}
       {/* toolcrib has no fixed-size surface: a raw box keeps the drawing from shrinking in the flex column. Theme variables only. */}
-      <div data-testid="drawing-area" style={{ width: "100%", height: "24rem", minHeight: "24rem", flexShrink: 0, background: "var(--ai-bg-surface)", border: "0.0625rem solid var(--ai-border)", borderRadius: "var(--ai-radius-sm)" }}>
+      <div data-testid="drawing-area" style={{ userSelect: "none", width: "100%", height: "24rem", minHeight: "24rem", flexShrink: 0, background: "var(--ai-bg-surface)", border: "0.0625rem solid var(--ai-border)", borderRadius: "var(--ai-radius-sm)" }}>
           <svg role="img" onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => setBoth(null)} aria-label={`${glyph} ${master}`} viewBox={`${box.x} ${-(box.y + box.h)} ${box.w} ${box.h}`} width="100%" height="100%">
             <g transform="scale(1,-1)">
               {layers.guides && <GuideLines ins={ins} box={box} colors={colors} />}
