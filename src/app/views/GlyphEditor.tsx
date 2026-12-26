@@ -1,11 +1,12 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, PencilRuler, Redo2, Save, Undo2 } from "lucide-react";
+import { ArrowLeft, Layers, ListChecks, PencilRuler, Redo2, Save, Undo2 } from "lucide-react";
 import { PageHeading } from "./PageHeading.tsx";
-import { Alert, Button, Content, HStack, Text, ToggleGroup, VStack } from "#toolcrib";
+import { Accordion, Alert, Button, Checkbox, Content, HStack, Switch, Text, ToggleGroup, VStack } from "#toolcrib";
 import { ANGLE_STEPS, DEFAULT_ANGLE_STEP, TENSION_STEP, dragHandle, planKnotHandleEdit, snapHandleDrag, type Inspected } from "@core/index.ts";
 import { canRedo, canUndo, isDirty, markSaved, newHistory, record, redo, undo, type History } from "./editHistory.ts";
-import { centreLinePath, contourPath, glyphBox, glyphColors } from "./glyphview.ts";
+import { LAYERS, centreLinePath, contourPath, glyphBox, glyphColors, layersKey, parseLayers, type LayerId } from "./glyphview.ts";
+import { GuideLegend, GuideLines, HALO, portGroups } from "./GlyphGuides.tsx";
 
 export type SaveResult = { ok: true } | { ok: false; errors: string[] };
 type Pt = readonly [number, number];
@@ -14,7 +15,6 @@ type Press = { kind: "knot"; instance: string; index: number; moved: boolean; sx
 const CLICK_SLOP_PX = 4; // a press that ends closer than this to where it began is a click, not a drag (real mice jitter)
 type HandleDrag = { kind: "handle"; side: "in" | "out"; from: Pt; x: number; y: number; moved: boolean };
 
-const HALO = { stroke: "hsl(0, 0%, 100%)", strokeWidth: 6, paintOrder: "stroke", strokeLinejoin: "round" } as const;
 const errorMessages = (ins: Inspected | null) => new Set((ins?.diagnostics ?? []).filter((d) => d.severity === "error").map((d) => d.message));
 
 /**
@@ -22,13 +22,19 @@ const errorMessages = (ins: Inspected | null) => new Set((ins?.diagnostics ?? []
  * (rotate writes the knot's dir, scale writes its tension). Edits live in memory as an undo/redo history and reach the
  * file only through Save.
  */
-export function GlyphEditor({ font, glyph, masters, source, inspectSource, save, onClose, onDirtyChange }: {
+type Store = Pick<Storage, "getItem" | "setItem">;
+/** The layers the editor offers a switch for. Knots and handles are always drawn here: they are what is being edited. */
+const EDIT_LAYERS = LAYERS.filter((l) => l.id !== "knots" && l.id !== "handles");
+
+export function GlyphEditor({ font, glyph, masters, source, inspectSource, save, onClose, onDirtyChange, workspace = "", storage }: {
   font: string; glyph: string; masters: string[]; source: string;
   inspectSource(text: string, master: string): Inspected | null;
   save(text: string): Promise<SaveResult>;
   onClose(): void;
   /** Called whenever there are unsaved edits or not, and with false when the screen goes away. */
   onDirtyChange?(dirty: boolean): void;
+  /** Where the layer switches are stored, shared with the glyph page. */
+  workspace?: string; storage?: Store;
 }) {
   const [history, setHistory] = useState<History>(() => newHistory(source));
   const [master, setMaster] = useState(masters[0] ?? "");
@@ -38,6 +44,19 @@ export function GlyphEditor({ font, glyph, masters, source, inspectSource, save,
   const [gesture, setGesture] = useState<Press | HandleDrag | null>(null);
   const gestureRef = useRef<Press | HandleDrag | null>(null);
   const swallowClick = useRef(false);
+  const store: Store = storage ?? localStorage;
+  const [layers, setLayers] = useState(() => parseLayers(store.getItem(layersKey(workspace))));
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
+  const toggleLayer = (id: LayerId, on: boolean) => {
+    // Store the whole map: the knots and handles settings of the glyph page stay as they were.
+    const next = { ...layers, [id]: on };
+    setLayers(next);
+    store.setItem(layersKey(workspace), JSON.stringify(next));
+  };
+  const showPart = (id: string, on: boolean) => {
+    setHidden((h) => { const n = new Set(h); if (on) n.delete(id); else n.add(id); return n; });
+    if (!on) setActive((a) => (a && a.instance === id ? null : a));
+  };
   const [angleStep, setAngleStep] = useState<number>(DEFAULT_ANGLE_STEP);
   const setG = (g: Press | HandleDrag | null) => { gestureRef.current = g; setGesture(g); };
 
@@ -85,6 +104,8 @@ export function GlyphEditor({ font, glyph, masters, source, inspectSource, save,
   const vStrokes = (vIns?.instances ?? []).filter((x) => x.kind === "stroke");
   const vInst = active ? vStrokes.find((x) => x.id === active.instance) : undefined;
   const vKnot = active && vInst ? vInst.knots[active.index] : undefined;
+  const vShown = (vIns?.instances ?? []).filter((x) => !hidden.has(x.id));
+  const vShownStrokes = vShown.filter((x) => x.kind === "stroke");
   const colorOf = (id: string) => colors.parts[(ins?.instances ?? []).findIndex((i) => i.id === id)]!;
 
   const toFont = (svg: SVGSVGElement, clientX: number, clientY: number): Pt => {
@@ -175,13 +196,15 @@ export function GlyphEditor({ font, glyph, masters, source, inspectSource, save,
           onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => setG(null)} onPointerDown={(e) => { if (e.target === e.currentTarget) swallowClick.current = false; }}
           onClick={(e) => { if (swallowClick.current) { swallowClick.current = false; return; } if (e.target === e.currentTarget) setActive(null); }}>
           <g transform="scale(1,-1)">
-            {(vIns?.instances ?? []).flatMap((i) => i.outline.map((c) => <path key={c.id} data-part={i.id} d={contourPath(c)} fill={colorOf(i.id).fill} stroke={colorOf(i.id).stroke} strokeWidth={2} vectorEffect="non-scaling-stroke" />))}
-            {vStrokes.map((i) => <path key={i.id} data-part={i.id} d={centreLinePath(i)} fill="none" stroke={colorOf(i.id).stroke} strokeWidth={2} vectorEffect="non-scaling-stroke" />)}
+            {layers.guides && vIns && <GuideLines ins={vIns} box={box} colors={colors} />}
+            {layers.outline && <g data-layer="outline">{vShown.flatMap((i) => i.outline.map((c) => <path key={c.id} data-part={i.id} d={contourPath(c)} fill={colorOf(i.id).fill} stroke={colorOf(i.id).stroke} strokeWidth={2} vectorEffect="non-scaling-stroke" />))}</g>}
+            {layers.skeleton && <g data-layer="skeleton">{vShownStrokes.map((i) => <path key={i.id} data-part={i.id} d={centreLinePath(i)} fill="none" stroke={colorOf(i.id).stroke} strokeWidth={2} vectorEffect="non-scaling-stroke" />)}</g>}
+            {layers.ports && <g data-layer="ports">{vShown.flatMap((i) => i.ports.map((p) => <circle key={`${i.id}.${p.name}`} data-part={i.id} cx={p.at[0]} cy={p.at[1]} r={14} fill="none" stroke={colors.ports} strokeDasharray="6 4" strokeWidth={3} vectorEffect="non-scaling-stroke" />))}</g>}
             {vKnot && (["in", "out"] as const).map((side) => {
               const h = handleAt(side);
               return h && <line key={side} x1={vKnot.at[0]} y1={vKnot.at[1]} x2={h[0]} y2={h[1]} stroke={colors.handles} strokeWidth={2} vectorEffect="non-scaling-stroke" />;
             })}
-            {vStrokes.flatMap((i) => i.knots.map((k, n) => {
+            {vShownStrokes.flatMap((i) => i.knots.map((k, n) => {
               const on = active?.instance === i.id && active.index === n && vKnot !== undefined;
               return (
                 <circle key={`${i.id}.${n}`} data-testid={`edit-knot-${i.id}-${n}`} data-active={on ? "true" : "false"} cx={k.at[0]} cy={k.at[1]} r={on ? 18 : 14}
@@ -197,9 +220,18 @@ export function GlyphEditor({ font, glyph, masters, source, inspectSource, save,
                   onPointerDown={(e) => { e.currentTarget.ownerSVGElement?.setPointerCapture?.(e.pointerId); swallowClick.current = true; setG({ kind: "handle", side, from: rest, x: rest[0], y: rest[1], moved: false }); }} />
               );
             })}
-            {vStrokes.flatMap((i) => i.knots.map((k, n) => (
-              <text key={`${i.id}.${n}`} transform={`translate(${k.at[0] + 18},${k.at[1] + 18}) scale(1,-1)`} fontSize={40} fontWeight="bold" fill={colors.labels.knot} {...HALO} pointerEvents="none">{k.name ?? n}</text>
-            )))}
+            {layers.labels && (
+              <g data-layer="labels">
+                {vShownStrokes.flatMap((i) => i.knots.map((k, n) => (
+                  <text key={`${i.id}.${n}`} data-testid={`label-${i.id}-${n}`} data-part={i.id} transform={`translate(${k.at[0] + 18},${k.at[1] + 18}) scale(1,-1)`} fontSize={40} fontWeight="bold" fill={colors.labels.knot} {...HALO} pointerEvents="none">{k.name ?? n}</text>
+                )))}
+                {layers.ports && vShown.flatMap((i) => portGroups(i.ports).map((g) => (
+                  <text key={`${i.id}.p.${g.key}`} data-part={i.id} transform={`translate(${g.at[0] - 16},${g.at[1] - 44}) scale(1,-1)`} textAnchor="end" fontSize={40} fontWeight="bold" fontStyle="italic" fill={colors.labels.port} {...HALO} pointerEvents="none">
+                    {g.names.map((name, n) => <tspan key={name} x="0" dy={n === 0 ? undefined : "1.1em"} data-testid={`label-port-${i.id}-${name}`}>{name}</tspan>)}
+                  </text>
+                )))}
+              </g>
+            )}
           </g>
         </svg>
       </div>
@@ -218,6 +250,28 @@ export function GlyphEditor({ font, glyph, masters, source, inspectSource, save,
           </VStack>
         ) : <Text as="p" size="sm" tone="secondary">Select a knot to edit its handles.</Text>}
       </VStack>
+      {layers.diagnostics && (vIns?.diagnostics ?? []).some((d) => d.severity === "error") && <Alert subtheme="error"><Alert.Description>This glyph has errors; the drawing shows what could be built.</Alert.Description></Alert>}
+      <Accordion type="multiple" defaultValue={["layers", "parts"]} items={[
+        { value: "layers", title: <HStack gap="sm" align="center"><Layers aria-hidden size={18} /><Text as="span" weight="bold">Layers</Text></HStack>, content: (
+          <VStack gap="md" data-testid="edit-layers">
+            <HStack gap="md" wrap>
+              {EDIT_LAYERS.map((l) => <Switch key={l.id} label={l.label} checked={layers[l.id]} onChange={(on) => toggleLayer(l.id, on)} />)}
+            </HStack>
+            {layers.guides && vIns && <GuideLegend ins={vIns} colors={colors} />}
+          </VStack>
+        ) },
+        { value: "parts", title: <HStack gap="sm" align="center"><ListChecks aria-hidden size={18} /><Text as="span" weight="bold">Parts</Text></HStack>, content: (
+          <VStack gap="sm" data-testid="parts-list">
+            {(ins?.instances ?? []).map((i) => (
+              <HStack key={i.id} gap="md" align="center" data-testid={`part-row-${i.id}`}>
+                {/* toolcrib has no colour swatch; a themed-size box with the part's wheel colour. */}
+                <span data-testid={`part-swatch-${i.id}`} data-color={colorOf(i.id).stroke} style={{ display: "inline-block", width: "0.75rem", height: "0.75rem", borderRadius: "var(--ai-radius-sm)", background: colorOf(i.id).stroke }} />
+                <Checkbox label={`Show ${i.id}`} checked={!hidden.has(i.id)} onChange={(on) => showPart(i.id, on)} />
+              </HStack>
+            ))}
+          </VStack>
+        ) },
+      ]} />
     </Content></div>
   );
 }

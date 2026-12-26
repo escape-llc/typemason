@@ -5,23 +5,10 @@ import { PageHeading } from "./PageHeading.tsx";
 import { Accordion, Alert, Button, Checkbox, Content, HStack, Switch, Text, Toggle, ToggleGroup, VStack } from "#toolcrib";
 import type { Inspected } from "@core/index.ts";
 import { LAYERS, centreLinePath, contourPath, glyphBox, glyphColors, layersKey, parseLayers, type LayerId } from "./glyphview.ts";
-import { GuideLegend, GuideLines } from "./GlyphGuides.tsx";
+import { GuideLegend, GuideLines, HALO, portGroups } from "./GlyphGuides.tsx";
 
 type Store = Pick<Storage, "getItem" | "setItem">;
 
-// The drawing is raw SVG on purpose: toolcrib has no drawing components. Colours are the theme's CSS variables.
-// Labels get a white halo so they stay readable over fills and lines.
-const HALO = { stroke: "hsl(0, 0%, 100%)", strokeWidth: 6, paintOrder: "stroke", strokeLinejoin: "round" } as const;
-/** Ports of one instance that land on the same whole font unit share a label, one name per line. */
-const portGroups = (ports: readonly { name: string; at: readonly [number, number] }[]) => {
-  const groups = new Map<string, { key: string; at: readonly [number, number]; names: string[] }>();
-  for (const p of ports) {
-    const key = `${Math.round(p.at[0])},${Math.round(p.at[1])}`;
-    const g = groups.get(key);
-    if (g) g.names.push(p.name); else groups.set(key, { key, at: p.at, names: [p.name] });
-  }
-  return [...groups.values()];
-};
 const r2 = (n: number) => Math.round(n * 100) / 100; // 2 decimals: the raw values carry float noise
 
 const Heading = ({ icon: Icon, children }: { icon: typeof Layers; children: string }) => <HStack gap="sm" align="center"><Icon aria-hidden size={18} /><Text as="span" weight="bold">{children}</Text></HStack>;

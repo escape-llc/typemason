@@ -3,6 +3,19 @@ import { HStack, Text } from "#toolcrib";
 import type { Inspected } from "@core/index.ts";
 import { METRIC_TOKENS, type GlyphColors, type GuideId } from "./glyphview.ts";
 
+// The drawing is raw SVG on purpose: toolcrib has no drawing components. Colours are the theme's CSS variables.
+// Labels get a white halo so they stay readable over fills and lines.
+export const HALO = { stroke: "hsl(0, 0%, 100%)", strokeWidth: 6, paintOrder: "stroke", strokeLinejoin: "round" } as const;
+/** Ports of one instance that land on the same whole font unit share a label, one name per line. */
+export const portGroups = (ports: readonly { name: string; at: readonly [number, number] }[]) => {
+  const groups = new Map<string, { key: string; at: readonly [number, number]; names: string[] }>();
+  for (const p of ports) {
+    const key = `${Math.round(p.at[0])},${Math.round(p.at[1])}`;
+    const g = groups.get(key);
+    if (g) g.names.push(p.name); else groups.set(key, { key, at: p.at, names: [p.name] });
+  }
+  return [...groups.values()];
+};
 // The guide lines and their legend, shared by the glyph page and the edit screen so the two cannot drift apart.
 export const GUIDES: { id: GuideId; label: string }[] = [{ id: "baseline", label: "Baseline" }, { id: "left", label: "Left edge" }, { id: "advance", label: "Advance" }, { id: "right", label: "Right edge" }, { id: "xheight", label: "x-height" }, { id: "cap", label: "Cap height" }, { id: "ascender", label: "Ascender" }, { id: "descender", label: "Descender" }];
 export const metricY = (ins: Inspected, id: GuideId): number | undefined => (id in METRIC_TOKENS ? ins.scope?.[METRIC_TOKENS[id as keyof typeof METRIC_TOKENS]] : undefined);
