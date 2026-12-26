@@ -18,3 +18,17 @@ jobs:
       - run: npm test
       - run: npm run typecheck
       - run: npm run check
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Playwright's own Chromium here; on a developer machine the config uses the installed Edge.
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+        env:
+          E2E_CHANNEL: ""
