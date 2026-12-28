@@ -238,7 +238,9 @@ describe("KE08 the Unlock tangents switch", () => {
 });
 
 describe("KE09 drags on a corner", () => {
-  it("locked out drag on b: to (190,40) is a = 0, dir = 0 - out turn 45 = -45 -> 315; tension 0.5 * 90 / 60 = 0.75; only dir and tension change", () => {
+  // KE14: b (100,40), out scale 2, dropped at (190,40): L = 90, a = 0, dir = 0 - 45 = -45 -> 315. Segment b -> c (150,80), c din = 0: parallel to the
+  // new dout 0, so the fallback. d = |(50,40)| = 64.031 <= L: capped. Smallest tension reaching d in the fallback: 3 * S / c = 3 * 0.5 / 2 = 0.75.
+  it("locked out drag on b: to (190,40) is a = 0, dir = 0 - out turn 45 = -45 -> 315; capped (fallback, c = 2): tension 3 * 0.5 / 2 = 0.75; only dir and tension change", () => {
     const c = setup();
     edit(c, 1, "out", 190, 40);
     const want = SRC.replace(B_LINE, B_LINE.replace("dir: 45,", "dir: 315,").replace("tension: 0.5,", "tension: 0.75,"));
@@ -246,13 +248,16 @@ describe("KE09 drags on a corner", () => {
     expect(status()).toBe("Unsaved changes");
   });
 
-  it("locked in drag on b: to (100,10): at - to = (0,30), a = 90, dir = 90 - (-45) = 135; length 30 keeps tension 0.5", () => {
+  // KE14: din = 90, a dout = 0: the lines y = 0 and x = 100 meet at M = (100,0), |bM| = 40 (both t, s > 0), c (in scale) = 1; L = 30 < d = 107.7:
+  // tension = 30 / (1 * 40) = 0.75.
+  it("locked in drag on b: to (100,10): at - to = (0,30), a = 90, dir = 90 - (-45) = 135; tension 30 / 40 = 0.75", () => {
     const c = setup();
     edit(c, 1, "in", 100, 10);
-    expect(lastText(c.inspectSource.mock)).toBe(SRC.replace(B_LINE, B_LINE.replace("dir: 45,", "dir: 135,")));
+    expect(lastText(c.inspectSource.mock)).toBe(SRC.replace(B_LINE, B_LINE.replace("dir: 45,", "dir: 135,").replace("tension: 0.5,", "tension: 0.75,")));
   });
 
-  it("unlocked out drag on b: to (10,40) is a = 180, turn = 180 - 45 = 135, scale = 2 * 90 / 60 = 3; dir, tension and in unchanged", () => {
+  // KE15: L = 90 >= d = 64.031 (segment b -> c, parallel tangents: fallback): capped, smallest scale reaching d is 3 * S / T = 3 * 0.5 / 0.5 = 3.
+  it("unlocked out drag on b: to (10,40) is a = 180, turn = 180 - 45 = 135, capped scale 3 * 0.5 / 0.5 = 3; dir, tension and in unchanged", () => {
     const c = setup();
     unlock(c, 1);
     dragTo(c, hOut()!, 10, 40);
@@ -261,27 +266,30 @@ describe("KE09 drags on a corner", () => {
     expect(status()).toBe("Unsaved changes");
   });
 
-  it("unlocked in drag on b: to (100,-20): a = 90, turn = 90 - 45 = 45, scale = 1 * 60 / 30 = 2; only b's in map changes", () => {
+  // KE15: din = 90, a dout = 0: M = (100,0), |bM| = 40, T = 0.5, L = 60 < d: scale = L / (T * t) = 60 / (0.5 * 40) = 3.
+  it("unlocked in drag on b: to (100,-20): a = 90, turn = 90 - 45 = 45, scale = 60 / (0.5 * 40) = 3; only b's in map changes", () => {
     const c = setup();
     unlock(c, 1);
     dragTo(c, hIn()!, 100, -20);
     const text = lastText(c.inspectSource.mock);
     expect(changedLines(text)).toEqual([lineOf(B_LINE)]);
     const b = knots(text)[1]!, b0 = knots(SRC)[1]!;
-    expect(b.in).toEqual({ turn: 45, scale: 2 });
+    expect(b.in).toEqual({ turn: 45, scale: 3 });
     expect({ ...b, in: undefined }).toEqual({ ...b0, in: undefined });
     // the out map is byte-identical
     expect(text.split("\n")[lineOf(B_LINE)]).toContain("out: { turn: 45, scale: 2 }");
     expect(text.split("\n")[lineOf(B_LINE)]).toContain("dir: 45, width: 10, tension: 0.5,");
   });
 
-  it("unlocked out drag on the smooth knot c: to (150,140) is a = 90, turn 90, scale 1 * 60 / 30 = 2: c gains out { turn: 90, scale: 2 } only", () => {
+  // KE15: c (150,80) T = 0.5, dropped at (150,140): L = 60, turn 90. c's next knot is e (200,80), d = 50; e's din = 90 (dir 90, no in turn): parallel to the drop
+  // direction 90, so the fallback. L = 60 >= d = 50: capped; the smallest scale reaching d is 3 * S / T = 3 * 0.5 / 0.5 = 3 (on a step, stays 3).
+  it("unlocked out drag on the smooth knot c: to (150,140) is a = 90, turn 90, capped fallback scale 3: c gains out { turn: 90, scale: 3 } only", () => {
     const c = setup();
     unlock(c, 2);
     dragTo(c, hOut()!, 150, 140);
     const text = lastText(c.inspectSource.mock);
     expect(changedLines(text)).toEqual([lineOf(C_LINE)]);
-    expect(knots(text)[2]).toEqual({ ...knots(SRC)[2], out: { turn: 90, scale: 2 } });
+    expect(knots(text)[2]).toEqual({ ...knots(SRC)[2], out: { turn: 90, scale: 3 } });
     expect(text.split("\n")[lineOf(C_LINE)]!.startsWith("          - { name: c, at: [150, 80], dir: 0, width: 10, tension: 0.5")).toBe(true);
     expect(knot(2).getAttribute("data-corner")).toBe("true");
   });
@@ -454,7 +462,7 @@ describe("KE12 undo, redo, Save and the dirty guard for the new edits", () => {
   it("an unlocked drag and a Make smooth undo one at a time; the switch adds no step", () => {
     const c = setup();
     unlock(c, 2);
-    dragTo(c, hOut()!, 150, 140); // c gains out { turn: 90, scale: 2 }
+    dragTo(c, hOut()!, 150, 140); // c gains out { turn: 90, scale: 3 }
     const afterDrag = lastText(c.inspectSource.mock);
     fireEvent.click(sw()); // switch off: no step
     select(c, 1);

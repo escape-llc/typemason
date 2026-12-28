@@ -147,7 +147,7 @@ const lastText = (m: { calls: any[][] }) => m.calls[m.calls.length - 1]![0] as s
 /*
  * Contract: issue #122 "Contract: snapping for handle drags". Fixture and harness as GlyphEditor.test.tsx: knot a at (0,0), dir 0,
  * tension 0.5, out handle at (30,0) (the fake draws a handle 60 * tension long). Dragging that handle to the point at angle T and
- * distance L gives raw dir T and raw tension 0.5 * L / 30 (dragHandle). Snapping: nearest multiple of the angle step (default 15)
+ * distance L gives raw dir T and a raw tension from the real segment a -> b (100,40), b din 0 (KE14, hand derived at each test). Snapping: nearest multiple of the angle step (default 15)
  * and of 0.05, ties half up, never a tension below 0.05.
  */
 const toXY = (angle: number, len: number): [number, number] => [len * Math.cos((angle * Math.PI) / 180), len * Math.sin((angle * Math.PI) / 180)];
@@ -227,14 +227,16 @@ describe("GlyphEditor snapping: the panel shows the steps", () => {
 });
 
 describe("GlyphEditor snapping: a handle drag lands on the step grid", () => {
-  // Raw: angle 20, length 35 -> dir 20, tension 0.5 * 35 / 30 = 0.58333. Step 15: 20/15 = 1.33 -> 1 -> 15. Tension 0.58333/0.05 = 11.67 -> 12 -> 0.6.
-  it("default step 15: a drag to angle 20, length 35 writes dir 15 and tension 0.6", () => {
+  // Raw: angle 20, length 35 -> dir 20. KE14: the line y = 40 meets the 20 degree line at t = 40 / sin 20 = 116.95, s = 100 - 116.95 cos 20 = -9.9 < 0,
+  // so the fallback: d/3 = sqrt(11600) / 3 = 35.901, tension = 35 * 0.5 / 35.901 = 0.4875 -> 0.487 -> 9.74 steps -> 10 -> 0.5.
+  // Step 15: 20/15 = 1.33 -> 1 -> 15.
+  it("default step 15: a drag to angle 20, length 35 writes dir 15 and tension 0.5", () => {
     const c = setup();
     select(c, 0);
     dragTo(c, screen.getByTestId("edit-handle-out"), ...toXY(20, 35));
     const a = knots(lastText(c.inspectSource.mock))[0]!;
     expect(a.dir).toBe(15);
-    expect(a.tension).toBe(0.6);
+    expect(a.tension).toBe(0.5);
     expect(status()).toBe("Unsaved changes");
   });
 
@@ -254,11 +256,11 @@ describe("GlyphEditor snapping: a handle drag lands on the step grid", () => {
     expect(knots(lastText(c.inspectSource.mock))[0]!.dir).toBe(25);
   });
 
-  // Step 45: 30/45 = 0.67 -> 1 -> 45.
+  // Step 45: 30/45 = 0.67 -> 1 -> 45. KE14: at 30 degrees t = 40 / sin 30 = 80, s = 100 - 80 cos 30 = 30.7 > 0 (they meet); length 40: tension 40 / 80 = 0.5.
   it("step 45: angle 30 snaps to 45", () => {
     const c = setup();
     fireEvent.click(stepItem(45));
-    edit(c, 0, "out", ...toXY(30, 30));
+    edit(c, 0, "out", ...toXY(30, 40));
     const a = knots(lastText(c.inspectSource.mock))[0]!;
     expect(a.dir).toBe(45);
     expect(a.tension).toBe(0.5);
@@ -272,7 +274,7 @@ describe("GlyphEditor snapping: a handle drag lands on the step grid", () => {
     expect(knots(lastText(c.inspectSource.mock))[0]!.dir).toBe(45);
   });
 
-  // Raw tension 0.5 * 0.6 / 30 = 0.01 -> rounds to 0, floored at one step 0.05. Angle 0 stays 0.
+  // Raw (KE14): angle 0 is parallel to b din 0, so the fallback: tension 0.6 * 0.5 / 35.901 = 0.0084 -> 0.008, floored at one step 0.05. Angle 0 stays 0.
   it("a tiny handle (length 0.6) never gets tension 0: it is 0.05", () => {
     const c = setup();
     edit(c, 0, "out", 0.6, 0);
@@ -281,43 +283,45 @@ describe("GlyphEditor snapping: a handle drag lands on the step grid", () => {
     expect(a.dir).toBe(0);
   });
 
-  it("an in handle snaps too: b in handle dropped at in-side angle 100 snaps to 105, length 30 keeps tension 0.5", () => {
+  it("an in handle snaps too: b in handle dropped at in-side angle 100 snaps to 105, length 30 gives tension 0.75", () => {
     const c = setup();
     // In handle: dir is the angle of (knot - handle). Drop the handle at b + 30 * (cos(280), sin(280)) so the in-side angle is 280 - 180 = 100.
-    // 100/15 = 6.67 -> 7 -> 105. Length 30 -> tension 0.5.
+    // 100/15 = 6.67 -> 7 -> 105. KE14: din = 100, a dout = 0: the y = 0 line meets b - s * unit(100) at s = 40 / sin 100 = 40.617 (t = 107.05, both > 0),
+    // K = b so the distance is 40.617; tension = 30 / 40.617 = 0.7386 -> 0.739 -> 14.78 steps -> 15 -> 0.75.
     const [dx, dy] = toXY(280, 30);
     edit(c, 1, "in", 100 + dx, 40 + dy);
     const b = knots(lastText(c.inspectSource.mock))[1]!;
     expect(b.dir).toBe(105);
-    expect(b.tension).toBe(0.5);
+    expect(b.tension).toBe(0.75);
   });
 
   it("a drag near 360 wraps to 0 and a result of 0 is still ok: angle 352.6 (step 15) -> 23.5 steps rounds to 24 -> 360 -> dir 0", () => {
     const c = setup();
-    // a is dir 0 already, so first move it to 90 (tension 1), then drag it back round to 352.6.
-    edit(c, 0, "out", 0, 60); // dir 90, tension 1 (all snap-neutral)
+    // a is dir 0 already, so first move it to 90 (tension 1.5, KE14: M = (0,40), t = 40, 60 / 40), then drag it back round to 352.6.
+    // KE14 for 352.6: the line y = 40 is behind a (t = 40 / sin 352.6 < 0), so the fallback: tension = 60 * 0.5 / 35.901 = 0.8356 -> 0.836 -> 16.72 steps -> 17 -> 0.85.
+    edit(c, 0, "out", 0, 60); // dir 90, tension 1.5 (all snap-neutral)
     const h = screen.getByTestId("edit-handle-out");
     dragTo(c, h, ...toXY(352.6, 60));
     const a = knots(lastText(c.inspectSource.mock))[0]!;
     expect(a.dir).toBe(0);
-    expect(a.tension).toBe(1);
+    expect(a.tension).toBe(0.85);
   });
 
-  it("an exact multiple is unchanged by snapping (the existing example: out handle to (0,60) is dir 90, tension 1)", () => {
+  it("an exact multiple is unchanged by snapping (the existing example: out handle to (0,60) is dir 90, tension 1.5)", () => {
     const c = setup();
     edit(c, 0, "out", 0, 60);
     const a = knots(lastText(c.inspectSource.mock))[0]!;
     expect(a.dir).toBe(90);
-    expect(a.tension).toBe(1);
+    expect(a.tension).toBe(1.5);
   });
 });
 
 describe("GlyphEditor snapping: a drag whose snapped result equals the current value records nothing", () => {
-  // Raw: angle 5, length 31 -> dir 5 -> 5/15 = 0.33 -> 0 (the current dir); tension 0.5 * 31 / 30 = 0.5167 -> 10.33 steps -> 10 -> 0.5 (the current tension).
-  it("angle 5, length 31 snaps back to dir 0, tension 0.5: stays clean, Undo disabled, text unchanged, no alert", () => {
+  // Raw: angle 5, length 36 -> dir 5 -> 5/15 = 0.33 -> 0 (the current dir); KE14 fallback (the y = 40 line is far ahead, s < 0): tension 36 * 0.5 / 35.901 = 0.5014 -> 0.501 -> 10.02 steps -> 10 -> 0.5 (the current tension).
+  it("angle 5, length 36 snaps back to dir 0, tension 0.5: stays clean, Undo disabled, text unchanged, no alert", () => {
     const c = setup();
     select(c, 0);
-    dragTo(c, screen.getByTestId("edit-handle-out"), ...toXY(5, 31));
+    dragTo(c, screen.getByTestId("edit-handle-out"), ...toXY(5, 36));
     expect(status()).toBe("Saved");
     expect(off(btn("Undo"))).toBe(true);
     expect(off(btn("Save"))).toBe(true);
@@ -329,7 +333,7 @@ describe("GlyphEditor snapping: a drag whose snapped result equals the current v
   it("the handle goes back to its drawn place (30, 0) after such a drag", () => {
     const c = setup();
     select(c, 0);
-    dragTo(c, screen.getByTestId("edit-handle-out"), ...toXY(5, 31));
+    dragTo(c, screen.getByTestId("edit-handle-out"), ...toXY(5, 36));
     expect(num(screen.getByTestId("edit-handle-out"), "cx")).toBeCloseTo(30, 1);
     expect(num(screen.getByTestId("edit-handle-out"), "cy")).toBeCloseTo(0, 1);
   });
@@ -337,16 +341,16 @@ describe("GlyphEditor snapping: a drag whose snapped result equals the current v
   it("the same drag with step 5 is a real change (5 is a multiple of 5): dir 5 is written", () => {
     const c = setup();
     fireEvent.click(stepItem(5));
-    edit(c, 0, "out", ...toXY(5, 31));
+    edit(c, 0, "out", ...toXY(5, 36));
     expect(status()).toBe("Unsaved changes");
     expect(knots(lastText(c.inspectSource.mock))[0]!.dir).toBe(5);
   });
 
   it("after an edit, dragging to something that snaps to the new current value again records nothing more (one Undo returns to the saved text)", () => {
     const c = setup();
-    edit(c, 0, "out", 0, 60); // dir 90, tension 1
+    edit(c, 0, "out", 0, 60); // dir 90, tension 1.5
     dragTo(c, screen.getByTestId("edit-handle-out"), ...toXY(92, 61)); // 92 -> 90; see below
-    // Handle is now 60 long at 90 (tension 1): raw tension = 1 * 61 / 60 = 1.0167 -> 20.33 steps -> 20 -> 1. dir 92 -> 90.
+    // KE14 at 92 degrees: t = 40 / sin 92 = 40.024, s = 100 - 40.024 * cos 92 = 101.4 > 0 (they meet); tension = 61 / 40.024 = 1.524 -> 30.48 steps -> 30 -> 1.5. dir 92 -> 90.
     fireEvent.click(btn("Undo"));
     expect(lastText(c.inspectSource.mock)).toBe(SRC);
     expect(status()).toBe("Saved");

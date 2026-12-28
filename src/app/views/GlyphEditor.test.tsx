@@ -250,16 +250,17 @@ describe("GlyphEditor: handles", () => {
 
 describe("GlyphEditor: dragging a handle", () => {
   // Owner rulings (always snapped, live schematic): the dot follows the SNAPPED result, not the raw pointer.
-  // Drop (10,40) from knot (0,0), tension 0.5, handle (30,0): angle atan2(40,10) = 75.96 -> 75 (step 15); length sqrt(1700) = 41.23,
-  // raw tension 0.5 * 41.23 / 30 = 0.687 -> 0.7; handle length 60 * 0.7 = 42 -> (42 cos 75, 42 sin 75) = (10.87, 40.57).
+  // Drop (10,40) from knot a (0,0): angle atan2(40,10) = 75.96 -> 75 (step 15). KE14: the segment a -> b (100,40); b's din = 0, so the
+  // tangent lines are y = 0 + t sin(75.96) and y = 40; the drop is ON y = 40, so M is the drop point itself and t = L = sqrt(1700) = 41.23;
+  // tension = L / t = 1 exactly (uncapped: L < d = 107.7). The fake draws a handle 60 * tension = 60 long: (60 cos 75, 60 sin 75) = (15.53, 57.96).
   it("while dragging, the handle dot follows the snapped result", () => {
     const c = setup();
     select(c, 0);
     const h = hOut()!;
     fireEvent.pointerDown(h, { pointerId: 1, ...c.client(30, 0) });
     fireEvent.pointerMove(c.svg, { pointerId: 1, ...c.client(10, 40) });
-    expect(num(hOut()!, "cx")).toBeCloseTo(10.87, 1);
-    expect(num(hOut()!, "cy")).toBeCloseTo(40.57, 1);
+    expect(num(hOut()!, "cx")).toBeCloseTo(15.53, 1);
+    expect(num(hOut()!, "cy")).toBeCloseTo(57.96, 1);
   });
 
   it("nothing is recorded until release", () => {
@@ -271,51 +272,60 @@ describe("GlyphEditor: dragging a handle", () => {
     expect(off(btn("Undo"))).toBe(true);
   });
 
-  // Hand arithmetic: knot a at (0,0), tension 0.5, out handle at (30,0) dragged to (0,60): angle 90 degrees,
-  // length 60 / 30 = x2, so tension 0.5 * 2 = 1.
-  it("dragging a's out handle from (30,0) to (0,60) writes dir 90 and tension 1 to that knot only", () => {
+  // Hand arithmetic (KE14): knot a at (0,0) dragged to (0,60): angle 90 degrees, L = 60. Segment a -> b (100,40), b's din = 0:
+  // the lines x = 0 and y = 40 meet at M = (0,40), t = 40 (s = 100 > 0). tension = L / t = 60 / 40 = 1.5 (L < d = 107.7, uncapped).
+  it("dragging a's out handle from (30,0) to (0,60) writes dir 90 and tension 1.5 to that knot only", () => {
     const c = setup();
     edit(c, 0, "out", 0, 60);
     const t = lastText(c.inspectSource.mock);
     const ks = knots(t);
     expect(ks[0]!.dir).toBe(90);
-    expect(ks[0]!.tension).toBe(1);
+    expect(ks[0]!.tension).toBe(1.5);
     expect(ks[0]!.name).toBe("a");
     expect(ks.slice(1)).toEqual(knots(SRC).slice(1));
     expect(status()).toBe("Unsaved changes");
   });
 
-  it("the drawing follows the new text: a's out handle is now at (0, 60 * tension 1) = (0,60)", () => {
+  it("the drawing follows the new text: a's out handle is now at (0, 60 * tension 1.5) = (0,90) in the fake's drawing", () => {
     const c = setup();
     edit(c, 0, "out", 0, 60);
     expect(num(hOut()!, "cx")).toBeCloseTo(0, 1);
-    expect(num(hOut()!, "cy")).toBeCloseTo(60, 1);
+    expect(num(hOut()!, "cy")).toBeCloseTo(90, 1);
   });
 
-  // b's in handle (70,40); the in handle points against the direction. To (100,100): offset (0,60); in side angle = atan2(-60, -0) = -90 = 270; length 60/30 -> tension 1.
-  it("dragging b's in handle from (70,40) to (100,100) writes dir 270 and tension 1", () => {
+  // KE14 fallback. b's in handle dropped at (100,100): K = b (100,40), L = 60, in-side angle = angle of (b - to) = (0,-60) = 270, so din = 270.
+  // Segment a -> b: a's dout = 0. Lines: y = 0 (from a) and x = 100 (from b, going down): they meet at (100,0), which is s = -40 behind b
+  // (s < 0), so the segment is in the fallback. d = |(100,40)| = sqrt(11600) = 107.703, d/3 = 35.901, S = 0.5:
+  // tension = L * S / (d/3) = 60 * 0.5 / 35.901 = 0.8356 -> 0.836; snap (0.05): 16.72 steps -> 17 -> 0.85.
+  it("dragging b's in handle from (70,40) to (100,100) writes dir 270 and tension 0.85 (fallback, then snapped)", () => {
     const c = setup();
     edit(c, 1, "in", 100, 100);
     const b = knots(lastText(c.inspectSource.mock))[1]!;
     expect(b.dir).toBe(270);
-    expect(b.tension).toBe(1);
+    expect(b.tension).toBe(0.85);
   });
 
-  // Pulling the out handle straight along its direction only scales: (130,40) to (115,40) is half the length: tension 0.25, dir unchanged 0.
-  it("scaling b's out handle along its direction (130,40) to (115,40) halves the tension to 0.25 and keeps dir 0", () => {
+  // KE14 fallback. b's out handle dropped at (115,40): L = 15, direction 0. Segment b -> c (150,80), c's din = stem_dir = 0: the tangents
+  // are parallel, so the fallback. d = |(50,40)| = 64.031, d/3 = 21.344, S = 0.5: tension = 15 * 0.5 / 21.344 = 0.3514 -> 0.351;
+  // snap: 7.02 steps -> 7 -> 0.35. (The old ratio rule gave 0.25.)
+  it("pulling b's out handle along its direction from (130,40) to (115,40) writes tension 0.35 and keeps dir 0", () => {
     const c = setup();
     edit(c, 1, "out", 115, 40);
     const b = knots(lastText(c.inspectSource.mock))[1]!;
     expect(b.dir).toBe(0);
-    expect(b.tension).toBe(0.25);
+    expect(b.tension).toBe(0.35);
   });
 
-  it("a knot without its own tension gets one written (c out handle (180,80) to (210,80): dir 0 is stem_dir, so only tension 1 is added)", () => {
+  // KE14 capped. c (150,80) out handle dropped at (210,80): L = 60, direction 0 (= stem_dir, so dir is not rewritten). Segment c -> d (200,100),
+  // d's din = 45: y = 80 meets the line through d at 45 degrees at s = 20/sin 45 = 28.284 -> M = (200 - 20, 80) = (180,80), t = 30.
+  // d = |(50,20)| = 53.852, and L = 60 >= d, so the handle is capped: the smallest tension reaching d is d / t = 53.852 / 30 = 1.7951 -> 1.795;
+  // capped snaps UP (KE18): 35.9 steps -> 36 -> 1.8. (The old ratio rule gave 1.)
+  it("a knot without its own tension gets one written (c out handle to (210,80), past the cap: dir stays stem_dir, tension 1.8)", () => {
     const c = setup();
     edit(c, 2, "out", 210, 80);
     const k = knots(lastText(c.inspectSource.mock))[2]!;
     expect(k.dir).toBe("stem_dir");
-    expect(k.tension).toBe(1);
+    expect(k.tension).toBe(1.8);
   });
 
   it("a press and release at the same place changes nothing (no edit, no alert, not dirty)", () => {
@@ -335,8 +345,10 @@ describe("GlyphEditor: dragging a handle", () => {
     select(c, 1);
     fireEvent.pointerDown(hOut()!, { pointerId: 1, ...c.client(130, 40) });
     fireEvent.pointerMove(c.svg, { pointerId: 1, ...c.client(160, 70) });
-    fireEvent.pointerMove(c.svg, { pointerId: 1, ...c.client(130, 40) });
-    fireEvent.pointerUp(c.svg, { pointerId: 1, ...c.client(130, 40) });
+    // KE14: the fake draws the handle at (130,40), but under the real rule the point that gives b.out its current dir 0 and tension 0.5 is
+    // the fallback point (b -> c, parallel tangents): L = 0.5 * (d/3) / S = 21.344 (d = 64.031), i.e. (121.34, 40). Dropping back there changes nothing.
+    fireEvent.pointerMove(c.svg, { pointerId: 1, ...c.client(121.34, 40) });
+    fireEvent.pointerUp(c.svg, { pointerId: 1, ...c.client(121.34, 40) });
     expect(status()).toBe("Saved");
     expect(off(btn("Undo"))).toBe(true);
   });
@@ -599,12 +611,12 @@ describe("GlyphEditor: side panel", () => {
     expect(screen.getByTestId("edit-panel-knot").textContent).toContain("tension 0.500");
   });
 
-  it("the numbers follow an edit: after a's out handle goes to (0,60) the panel reads dir 90.00 and tension 1.000", () => {
+  it("the numbers follow an edit: after a's out handle goes to (0,60) the panel reads dir 90.00 and tension 1.500", () => {
     const c = setup();
     edit(c, 0, "out", 0, 60);
     const p = screen.getByTestId("edit-panel-knot").textContent!;
     expect(p).toContain("dir 90.00");
-    expect(p).toContain("tension 1.000");
+    expect(p).toContain("tension 1.500");
   });
 
   it("an unnamed knot is shown by its index", () => {

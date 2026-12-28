@@ -3,7 +3,7 @@
 import type { Contour, Diagnostic, Outline, Point, Segment, Shape, Skeleton, Source, Stroke } from "./contracts.ts";
 
 const DEG = Math.PI / 180;
-const PARALLEL = 1e-9;
+export const PARALLEL = 1e-9;
 const HORIZONTAL = 1e-3;
 
 function where(item: Stroke | Shape, glyph: string): Pick<Diagnostic, "span" | "doc" | "path" | "text"> {

@@ -156,9 +156,10 @@ const lastText = (m: { calls: any[][] }) => m.calls[m.calls.length - 1]![0] as s
  *  4. A drag that snaps to the current values shows no change and records nothing.
  *  5. The edit canvas (and the glyph page drawing area) is user-select: none.
  * Geometry of the fake: a handle is 60 * tension long along dir. Knot a: at (0,0), dir 0, tension 0.5, out handle at (30,0).
- * Snap steps: 15 degrees, 0.05 tension. Raw result of dropping at angle T, distance L: dir T, tension 0.5 * L / 30.
- *   (0,30):  dir 90, tension 0.5   -> handle (0,30)          (0,60): dir 90, tension 1 -> handle (0,60)
- *   angle 20, L 35: dir 20 -> 15, tension 0.5833 -> 0.6 -> handle 36 * (cos 15, sin 15) = (34.77, 9.32)
+ * Snap steps: 15 degrees, 0.05 tension. Raw result of dropping at angle T, distance L (KE14, segment a -> b (100,40), b din 0):
+ *   (0,30):  dir 90, M = (0,40), t = 40, tension 30 / 40 = 0.75 -> fake handle 60 * 0.75 = (0,45)
+ *   (0,60):  dir 90, tension 60 / 40 = 1.5                      -> fake handle (0,90)
+ *   angle 20, L 35: dir 20 -> 15; the tangents do not meet (s < 0), fallback tension 35 * 0.5 / 35.901 = 0.487 -> 0.5 -> handle 30 * (cos 15, sin 15) = (28.98, 7.76)
  */
 const out = () => screen.getByTestId("edit-handle-out");
 const pos = (el: Element) => ({ x: Number(el.getAttribute("cx")), y: Number(el.getAttribute("cy")) });
@@ -192,7 +193,7 @@ describe("live preview during a handle drag", () => {
     const o0 = outlineD(c.svg), s0 = skeletonD(c.svg);
     begin(c);
     move(c, 0, 30);
-    near(out(), 0, 30);
+    near(out(), 0, 45);
     expect(outlineD(c.svg)).not.toBe(o0);
     expect(skeletonD(c.svg)).not.toBe(s0);
   });
@@ -203,20 +204,20 @@ describe("live preview during a handle drag", () => {
     move(c, 0, 30);
     const o1 = outlineD(c.svg), s1 = skeletonD(c.svg);
     move(c, 0, 60);
-    near(out(), 0, 60);
+    near(out(), 0, 90);
     expect(outlineD(c.svg)).not.toBe(o1);
     expect(skeletonD(c.svg)).not.toBe(s1);
     move(c, 0, 30);
-    near(out(), 0, 30);
+    near(out(), 0, 45);
     expect(outlineD(c.svg)).toBe(o1);
     expect(skeletonD(c.svg)).toBe(s1);
   });
 
-  it("the preview is snapped: dropping at angle 20, length 35 shows dir 15, tension 0.6 (handle at (34.77, 9.32))", () => {
+  it("the preview is snapped: dropping at angle 20, length 35 shows dir 15, tension 0.5 (handle at (28.98, 7.76))", () => {
     const c = setup();
     begin(c);
     move(c, ...polar(20, 35));
-    near(out(), 34.77, 9.32);
+    near(out(), 28.98, 7.76);
   });
 
   it("the knot dots do not move, and the other knots' handles are not shown", () => {
@@ -245,39 +246,39 @@ describe("live preview during a handle drag", () => {
     begin(c);
     move(c, 0, 30);
     expect(panel()).toContain("dir 90.00");
-    expect(panel()).toContain("tension 0.500");
+    expect(panel()).toContain("tension 0.750");
     move(c, 0, 60);
     expect(panel()).toContain("dir 90.00");
-    expect(panel()).toContain("tension 1.000");
+    expect(panel()).toContain("tension 1.500");
     move(c, ...polar(20, 35));
     expect(panel()).toContain("dir 15.00");
-    expect(panel()).toContain("tension 0.600");
+    expect(panel()).toContain("tension 0.500");
   });
 });
 
 describe("release commits the last preview", () => {
-  it("the committed geometry equals the last preview and the text has dir 90, tension 1", () => {
+  it("the committed geometry equals the last preview and the text has dir 90, tension 1.5", () => {
     const c = setup();
     begin(c);
     move(c, 0, 30);
     move(c, 0, 60);
     const o = outlineD(c.svg), s = skeletonD(c.svg);
     release(c, 0, 60);
-    near(out(), 0, 60);
+    near(out(), 0, 90);
     expect(outlineD(c.svg)).toBe(o);
     expect(skeletonD(c.svg)).toBe(s);
     const a = knots(lastText(c.inspectSource.mock))[0]!;
     expect(a.dir).toBe(90);
-    expect(a.tension).toBe(1);
+    expect(a.tension).toBe(1.5);
     expect(status()).toBe("Unsaved changes");
   });
 
-  it("the release position decides if it differs from the last move: moves to (0,30), release at (0,60) commits tension 1", () => {
+  it("the release position decides if it differs from the last move: moves to (0,30), release at (0,60) commits tension 1.5", () => {
     const c = setup();
     begin(c);
     move(c, 0, 30);
     release(c, 0, 60);
-    expect(knots(lastText(c.inspectSource.mock))[0]!.tension).toBe(1);
+    expect(knots(lastText(c.inspectSource.mock))[0]!.tension).toBe(1.5);
   });
 
   it("one drag is one undo entry: a single Undo restores the original drawing and the clean state", () => {
@@ -303,8 +304,9 @@ describe("release commits the last preview", () => {
     release(c, 0, 60);
     fireEvent.pointerDown(out(), { pointerId: 1, ...c.client(0, 60) });
     move(c, 0, 30);
-    near(out(), 0, 30);
-    expect(panel()).toContain("tension 0.500");
+    near(out(), 0, 45);
+    // KE14: the committed tension (1.5) does not enter; (0,30) gives 30 / 40 = 0.75 whatever came before.
+    expect(panel()).toContain("tension 0.750");
   });
 });
 
@@ -371,19 +373,19 @@ describe("refused drags and cancel revert the preview", () => {
 });
 
 describe("a drag that snaps back shows no change", () => {
-  // Angle 5, length 31: raw dir 5 -> 0 (step 15), tension 0.5167 -> 0.5. Equal to the current values.
+  // Angle 5, length 36: raw dir 5 -> 0 (step 15); fallback tension 36 * 0.5 / 35.901 = 0.5014 -> 0.5. Equal to the current values.
   it("the drawing stays as committed during the drag, and release records nothing", () => {
     const c = setup();
     select(c, 0);
     const o0 = outlineD(c.svg), s0 = skeletonD(c.svg);
     begin(c);
-    move(c, ...polar(5, 31));
+    move(c, ...polar(5, 36));
     expect(outlineD(c.svg)).toBe(o0);
     expect(skeletonD(c.svg)).toBe(s0);
     near(out(), 30, 0);
     expect(panel()).toContain("dir 0.00");
     expect(panel()).toContain("tension 0.500");
-    release(c, ...polar(5, 31));
+    release(c, ...polar(5, 36));
     expect(status()).toBe("Saved");
     expect(off(btn("Undo"))).toBe(true);
     expect(alerts()).toHaveLength(0);

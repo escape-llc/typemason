@@ -148,10 +148,12 @@ const lastText = (m: { calls: any[][] }) => m.calls[m.calls.length - 1]![0] as s
  * Rule (owner/coordinator, 2026-12-26): during a handle drag `inspectSource` is called at most once per DISTINCT snapped result (dir, tension),
  * plus the baseline calls. Many pointermoves that snap to the same dir/tension must not inspect again; entering a new snapped cell inspects at most
  * once; release adds at most one more call. Returning to an earlier cell may or may not re-inspect (not asserted).
- * Geometry: knot a at (0,0), dir 0, tension 0.5, out handle (30,0). A drop at angle T (deg), distance L has raw dir T and raw tension 0.5 * L / 30.
- * Step 15 degrees and 0.05: angles 0..3 snap to dir 0. L = 45 -> 0.75, L = 60 -> 1.0, L = 75 -> 1.25. Lengths within +-0.5 of those stay in the
- * same cell (0.5 * 0.5 / 30 = 0.0083 < half a step 0.025).
- * Cells: A = (0, 0.75), B = (0, 1.0), C = (0, 1.25).
+ * Geometry (KE14, rewritten for #140): knot a at (0,0), dir 0; the segment a -> b (100,40), b din 0, d = 107.703, d/3 = 35.901, S = 0.5.
+ * For angles 0..3 degrees the line y = 40 is reached at t = 40 / sin(angle) >= 764 (or never, at 0), so M is far beyond b (s < 0): always the
+ * FALLBACK. Raw tension = L * S / (d/3) = L * 0.013927. Angles 0..3 snap to dir 0 (step 15).
+ * L = 46.67 -> 0.65 (cell A), L = 61.03 -> 0.85 (cell B), L = 75.39 -> 1.05 (cell C) (all uncapped, L < d). Lengths within +-0.5 of those stay in the
+ * same cell (0.5 * 0.013927 = 0.007 < half a step 0.025).
+ * Cells: A = (0, 0.65), B = (0, 0.85), C = (0, 1.05).
  */
 const polar = (angle: number, len: number): [number, number] => [len * Math.cos((angle * Math.PI) / 180), len * Math.sin((angle * Math.PI) / 180)];
 const calls = (c: ReturnType<typeof setup>) => c.inspectSource.mock.calls.length;
@@ -167,57 +169,57 @@ describe("live preview inspects once per distinct snapped result", () => {
 
   it("seven moves inside one snapped cell inspect at most once", () => {
     const { c, baseline } = start();
-    for (const [a, l] of [[0, 45], [1, 44.6], [2, 45.4], [3, 45], [0.5, 44.8], [1.5, 45.2], [2.5, 45.1]] as const) move(c, a, l);
+    for (const [a, l] of [[0, 46.67], [1, 46.27], [2, 47.07], [3, 46.67], [0.5, 46.47], [1.5, 46.87], [2.5, 46.77]] as const) move(c, a, l);
     expect(calls(c) - baseline).toBeLessThanOrEqual(1);
   });
 
   it("after the first move into a cell, further moves in the same cell add no call at all", () => {
     const { c } = start();
-    move(c, 0, 45);
+    move(c, 0, 46.67);
     const after = calls(c);
-    for (const [a, l] of [[1, 44.6], [2, 45.4], [3, 45], [0.5, 44.8], [1.5, 45.2], [2.5, 45.1]] as const) move(c, a, l);
+    for (const [a, l] of [[1, 46.27], [2, 47.07], [3, 46.67], [0.5, 46.47], [1.5, 46.87], [2.5, 46.77]] as const) move(c, a, l);
     expect(calls(c)).toBe(after);
   });
 
   it("entering a new snapped cell inspects at most once more", () => {
     const { c } = start();
-    move(c, 0, 45);
+    move(c, 0, 46.67);
     const inA = calls(c);
-    move(c, 0, 60);
+    move(c, 0, 61.03);
     expect(calls(c) - inA).toBeLessThanOrEqual(1);
     const inB = calls(c);
-    move(c, 1, 60.3);
+    move(c, 1, 61.33);
     expect(calls(c)).toBe(inB);
-    move(c, 0, 75);
+    move(c, 0, 75.39);
     expect(calls(c) - inB).toBeLessThanOrEqual(1);
   });
 
   it("a 20-move drag over three distinct snapped cells, then release, makes at most baseline + 3 + 1 inspect calls", () => {
     const { c, baseline } = start();
     const seq: Array<[number, number]> = [
-      [0, 45], [1, 44.6], [2, 45.4], [3, 45], [0.5, 44.8], [1.5, 45.2], [2.5, 45.1],
-      [0, 60], [1, 59.6], [2, 60.4], [3, 60], [0.5, 59.8], [1.5, 60.2], [2.5, 60.1],
-      [0, 75], [1, 74.6], [2, 75.4], [3, 75], [0.5, 74.8], [1.5, 75.2],
+      [0, 46.67], [1, 46.27], [2, 47.07], [3, 46.67], [0.5, 46.47], [1.5, 46.87], [2.5, 46.77],
+      [0, 61.03], [1, 60.63], [2, 61.43], [3, 61.03], [0.5, 60.83], [1.5, 61.23], [2.5, 61.13],
+      [0, 75.39], [1, 74.99], [2, 75.79], [3, 75.39], [0.5, 75.19], [1.5, 75.59],
     ];
     expect(seq).toHaveLength(20);
     for (const [a, l] of seq) move(c, a, l);
     const during = calls(c) - baseline;
     expect(during).toBeLessThanOrEqual(3);
-    fireEvent.pointerUp(c.svg, { pointerId: 1, ...c.client(...polar(1.5, 75.2)) });
+    fireEvent.pointerUp(c.svg, { pointerId: 1, ...c.client(...polar(1.5, 75.59)) });
     expect(calls(c) - baseline).toBeLessThanOrEqual(3 + 1);
-    // And it did commit the last cell: dir 0, tension 1.25.
+    // And it did commit the last cell: dir 0, tension 1.05 (75.59 * 0.013927 = 1.0527 -> 1.053 -> 21.06 steps -> 21).
     const a = knots(lastText(c.inspectSource.mock))[0]!;
     expect(a.dir).toBe(0);
-    expect(a.tension).toBe(1.25);
+    expect(a.tension).toBe(1.05);
     expect(status()).toBe("Unsaved changes");
   });
 
   it("a drag that snaps back to the current values inspects nothing new while it stays there", () => {
     const { c } = start();
-    move(c, 5, 31); // base: dir 5 -> 0, tension 0.5 * 31 / 30 = 0.5167 -> 10.33 steps -> 0.5, the committed values
+    move(c, 5, 36); // fallback: 36 * 0.013927 = 0.5014 -> 10.03 steps -> 0.5; dir 5 -> 0: the committed values
     const after = calls(c);
-    move(c, 4, 30.5); // tension 0.508 -> 10.17 steps -> 0.5; angle 4 -> dir 0
-    move(c, 6, 31.2); // tension 0.5 * 31.2 / 30 = 0.52 -> 10.4 steps -> 0.5; (31.5 would be 0.525, the tie that rounds up to 0.55, a different cell)
+    move(c, 4, 35.5); // tension 0.4944 -> 9.89 steps -> 0.5; angle 4 -> dir 0
+    move(c, 6, 36.4); // tension 0.5070 -> 10.14 steps -> 0.5; angle 6 -> dir 0
     expect(calls(c)).toBe(after);
   });
 });
