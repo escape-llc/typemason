@@ -138,7 +138,7 @@ export function App({ launcher, jobs, readOutput }: { launcher?: Launcher; jobs?
         <AppShell.Main>
           {/* AppShell.Main clips its content, so every page scrolls inside this box. Raw element: toolcrib's ScrollArea
               puts the overflow on an inner viewport, and the page needs one plain scroll container to reset on navigation. */}
-          <div key={open ? `glyph/${open.font}/${open.glyph}` : view} data-testid="page-scroll" style={{ height: "100%", overflowY: "auto", overflowX: "hidden" }}>
+          <div key={open ? `glyph/${open.font}/${open.glyph}` : view} data-testid="page-scroll" style={{ height: "100%", overflowY: "auto", overflowX: "hidden", ...(open ? { display: "flex", flexDirection: "column" } : {}) /* a glyph screen fills the page height */ }}>
           <Breadcrumb>
             {open ? <Breadcrumb.Item onClick={() => guard(() => go({ page: "unicode" }))}>Unicode</Breadcrumb.Item> : <Breadcrumb.Item>{PAGE[view]}</Breadcrumb.Item>}
             {open && <Breadcrumb.Item onClick={() => guard(() => go({ page: "unicode" }))}>{open.font}</Breadcrumb.Item>}
