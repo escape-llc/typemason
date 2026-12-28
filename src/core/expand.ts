@@ -47,9 +47,54 @@ function area(start: Point, segs: Segment[]): number {
   return a / 2;
 }
 
-/** Side point of a knot: sign -1 is right of travel (dir - 90), +1 is left (dir + 90). */
-function side(k: Stroke["knots"][number], sign: 1 | -1): Point {
-  return add(k.at, mul(unit(k.dir + 90 * sign), k.width / 2));
+type StrokeKnot = Stroke["knots"][number];
+/** A knot's handle directions (SPEC 6, corner knots): arriving (din) and leaving (dout). Without in/out both are `dir`. */
+export const dirIn = (k: StrokeKnot): number => k.dir + (k.in?.turn ?? 0);
+export const dirOut = (k: StrokeKnot): number => k.dir + (k.out?.turn ?? 0);
+/** The corner angle dout - din, reduced to (-180, 180]. */
+export function cornerAngle(k: StrokeKnot): number {
+  const t = (((dirOut(k) - dirIn(k)) % 360) + 360) % 360;
+  return t > 180 ? t - 360 : t;
+}
+/**
+ * The tension of one side of a knot, for `curve`: undefined when the knot has neither its own `tension` nor a `scale` on that side
+ * (the stroke's tension applies and the fallback is unscaled); else (own tension, else the stroke's) times the scale.
+ */
+export function sideTension(s: { tension: number }, k: StrokeKnot, which: "in" | "out"): number | undefined {
+  const scale = k[which]?.scale;
+  if (k.tension === undefined && scale === undefined) return undefined;
+  return (k.tension ?? s.tension) * (scale ?? 1);
+}
+
+/** Side point of a knot: sign -1 is right of travel (dir - 90), +1 is left (dir + 90). A corner knot gets its miter point. */
+function side(k: StrokeKnot, sign: 1 | -1): Point {
+  if (k.in === undefined && k.out === undefined) return add(k.at, mul(unit(k.dir + 90 * sign), k.width / 2));
+  const tau = cornerAngle(k);
+  return add(k.at, mul(unit(dirIn(k) + tau / 2 + 90 * sign), k.width / 2 / Math.cos((tau / 2) * DEG)));
+}
+
+/** Corner errors of a knot (SPEC 6): |τ| over 120, and the inner side folding over itself against either arm. */
+function cornerErrors(s: Stroke, glyph: string, i: number, prev: StrokeKnot | undefined, next: StrokeKnot | undefined, errors: Diagnostic[]): boolean {
+  const k = s.knots[i]!;
+  if (k.in === undefined && k.out === undefined) return false;
+  const label = `stroke ${s.id} knot ${k.name ?? `#${i + 1}`}`;
+  const tau = cornerAngle(k);
+  if (Math.abs(tau) > 120) {
+    errors.push({ severity: "error", ...where(s, glyph), message: `${label}: corner angle ${tau} degrees (dout - din) is over the limit of 120. Expected |angle| of 120 or less; make a sharper corner from two strokes and a trim` });
+    return true;
+  }
+  const r = (k.width / 2) * Math.tan((Math.abs(tau) / 2) * DEG);
+  if (r === 0) return false;
+  let bad = false;
+  for (const [arm, other] of [["previous", prev], ["next", next]] as const) {
+    if (!other) continue;
+    const d = dist(k.at, other.at);
+    if (r >= d) {
+      bad = true;
+      errors.push({ severity: "error", ...where(s, glyph), message: `${label}: the inner side folds over itself: r = ${r} (width / 2 * tan(|angle| / 2), angle ${tau}) is not less than the distance ${d} to the ${arm} knot. Expected a shorter corner width or a longer arm` });
+    }
+  }
+  return bad;
 }
 
 /** Slide a side point along the knot direction until it reaches the knot's y. */
@@ -179,6 +224,7 @@ function openStroke(s: Stroke, glyph: string, errors: Diagnostic[], trimmed: Tri
     return undefined;
   }
   let bad = false;
+  for (let i = 0; i < n; i++) if (cornerErrors(s, glyph, i, ks[i - 1], ks[i + 1], errors)) bad = true;
   if (s.cut === "flat") {
     for (const [label, k] of [["start", ks[0]!], ["end", ks[n - 1]!]] as const) {
       if (trimmed[label]?.left && trimmed[label]?.right) continue;   // trims on both sides replace the cut of its end
@@ -203,9 +249,10 @@ function openStroke(s: Stroke, glyph: string, errors: Diagnostic[], trimmed: Tri
   const isCurve = s.geometry === "curve";
   const seg = (P: Point, Q: Point, tP: Point, tQ: Point, kP?: number, kQ?: number): Segment =>
     isCurve ? curve(P, Q, tP, tQ, s.tension, kP, kQ) : { type: "line", to: Q };
-  for (let i = 0; i < n - 1; i++) segs.push(seg(R[i]!, R[i + 1]!, unit(ks[i]!.dir), unit(ks[i + 1]!.dir), ks[i]!.tension, ks[i + 1]!.tension));
+  // Between knots i and j = i + 1: leave i along its out side, arrive at j along its in side; the left side runs backwards.
+  for (let i = 0; i < n - 1; i++) segs.push(seg(R[i]!, R[i + 1]!, unit(dirOut(ks[i]!)), unit(dirIn(ks[i + 1]!)), sideTension(s, ks[i]!, "out"), sideTension(s, ks[i + 1]!, "in")));
   segs.push({ type: "line", to: L[n - 1]! });
-  for (let i = n - 1; i > 0; i--) segs.push(seg(L[i]!, L[i - 1]!, mul(unit(ks[i]!.dir), -1), mul(unit(ks[i - 1]!.dir), -1), ks[i]!.tension, ks[i - 1]!.tension));
+  for (let i = n - 1; i > 0; i--) segs.push(seg(L[i]!, L[i - 1]!, mul(unit(dirIn(ks[i]!)), -1), mul(unit(dirOut(ks[i - 1]!)), -1), sideTension(s, ks[i]!, "in"), sideTension(s, ks[i - 1]!, "out")));
   segs.push({ type: "line", to: R[0]! });
   return { id: s.id, start: R[0]!, segments: segs };
 }
@@ -217,20 +264,23 @@ function ring(s: Stroke, glyph: string, errors: Diagnostic[]): Contour[] | undef
     errors.push({ severity: "error", ...where(s, glyph), message: `ring ${s.id}: needs at least 3 knots, found ${n}` });
     return undefined;
   }
+  let bad = false;
+  for (let i = 0; i < n; i++) if (cornerErrors(s, glyph, i, ks[(i + n - 1) % n], ks[(i + 1) % n], errors)) bad = true;
+  if (bad) return undefined;
   const R = ks.map((k) => side(k, -1));
   const outer: Segment[] = [];
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % n;
-    outer.push(curve(R[i]!, R[j]!, unit(ks[i]!.dir), unit(ks[j]!.dir), s.tension, ks[i]!.tension, ks[j]!.tension));
+    outer.push(curve(R[i]!, R[j]!, unit(dirOut(ks[i]!)), unit(dirIn(ks[j]!)), s.tension, sideTension(s, ks[i]!, "out"), sideTension(s, ks[j]!, "in")));
   }
   // counter: left-of-travel points in reverse order starting from the first knot (top, right, bottom, left)
   const order = [0, ...Array.from({ length: n - 1 }, (_, i) => n - 1 - i)];
   const L = order.map((i) => side(ks[i]!, 1));
-  const rev = order.map((i) => mul(unit(ks[i]!.dir), -1));
   const inner: Segment[] = [];
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % n;
-    inner.push(curve(L[i]!, L[j]!, rev[i]!, rev[j]!, s.tension, ks[order[i]!]!.tension, ks[order[j]!]!.tension));
+    const a = ks[order[i]!]!, b = ks[order[j]!]!;   // the counter runs backwards: leave a along its in side, arrive at b along its out side
+    inner.push(curve(L[i]!, L[j]!, mul(unit(dirIn(a)), -1), mul(unit(dirOut(b)), -1), s.tension, sideTension(s, a, "in"), sideTension(s, b, "out")));
   }
   return [
     { id: s.id, start: R[0]!, segments: outer },

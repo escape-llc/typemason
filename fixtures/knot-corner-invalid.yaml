@@ -1,0 +1,13 @@
+# Must-fail cases for a corner knot's `in` / `out` (issue #138, law K09). `stage` is where the error must appear: `load` (schema) or
+# `bind` (a bare negative `scale` literal). Each case edits one valid file of the sample foundry, on an interior knot; the error text
+# (formatted diagnostic plus its path) must contain `message`. Driven by src/core/knot-corner.test.ts.
+- { stage: load, file: glyphs/C_.yaml, replace: "dir: 180, width: hairline }", by: "dir: 180, width: hairline, in: 5 }", message: "knots[1].in" }
+- { stage: load, file: glyphs/C_.yaml, replace: "dir: 180, width: hairline }", by: "dir: 180, width: hairline, in: [0, 10] }", message: "knots[1].in" }
+- { stage: load, file: glyphs/C_.yaml, replace: "dir: 180, width: hairline }", by: "dir: 180, width: hairline, in: {} }", message: "knots[1].in" }
+- { stage: load, file: glyphs/C_.yaml, replace: "dir: 180, width: hairline }", by: "dir: 180, width: hairline, out: { angle: 10 } }", message: "knots[1].out" }
+- { stage: load, file: glyphs/C_.yaml, replace: "dir: 180, width: hairline }", by: "dir: 180, width: hairline, out: { turn: 10, size: 2 } }", message: "knots[1].out" }
+- { stage: load, file: glyphs/C_.yaml, replace: "dir: 180, width: hairline }", by: "dir: 180, width: hairline, in: { turn: [1] } }", message: "knots[1].in" }
+- { stage: load, file: parts/ends.yaml, replace: "- { name: bend, at: [0.25 * sweep, 0 - 0.75 * drop], dir: 315, width: weight }", by: "- { name: bend, at: [0.25 * sweep, 0 - 0.75 * drop], dir: 315, width: weight, out: 0.5 }", message: "knots[1].out" }
+- { stage: load, file: parts/ends.yaml, replace: "- { name: bend, at: [0.25 * sweep, 0 - 0.75 * drop], dir: 315, width: weight }", by: "- { name: bend, at: [0.25 * sweep, 0 - 0.75 * drop], dir: 315, width: weight, in: { scale: { ratio: 1 } } }", message: "knots[1].in" }
+- { stage: bind, file: glyphs/C_.yaml, replace: "dir: 180, width: hairline }", by: "dir: 180, width: hairline, in: { scale: -0.5 } }", message: crown }
+- { stage: bind, file: parts/ends.yaml, replace: "- { name: bend, at: [0.25 * sweep, 0 - 0.75 * drop], dir: 315, width: weight }", by: "- { name: bend, at: [0.25 * sweep, 0 - 0.75 * drop], dir: 315, width: weight, out: { turn: 5, scale: -1 } }", message: bend }

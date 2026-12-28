@@ -53,7 +53,10 @@ export interface PlacedInfo {
   ports: { name: string; at: Point; dir?: number; width?: number }[];
   attaches: AttachInfo[];
 }
-interface KnotValue { name?: string; at: Point; dir: number; width: number; tension?: number }
+interface KnotValue { name?: string; at: Point; dir: number; width: number; tension?: number; in?: { turn?: number; scale?: number }; out?: { turn?: number; scale?: number } }
+/** The in/out of a knot, only as given (SPEC 5: corner knots). */
+const cornersOf = (k: { in?: { turn?: number; scale?: number }; out?: { turn?: number; scale?: number } }) =>
+  ({ ...(k.in !== undefined ? { in: { ...k.in } } : {}), ...(k.out !== undefined ? { out: { ...k.out } } : {}) });
 
 type Get = (path: string) => Value;
 
@@ -84,6 +87,19 @@ function knotsAt(doc: Doc, value: unknown, path: string, get: Get): KnotValue[] 
       const t = evalAt(doc, k.tension, `${p}.tension`, get);
       if (t < 0) throw new ExprError(`${doc.kind}/${doc.metadata.name} ${p}.tension: tension must not be below 0, got ${t}`);
       out.tension = t;
+    }
+    for (const which of ["in", "out"] as const) {
+      const c = k?.[which];
+      if (c === undefined) continue;
+      const label = `${doc.kind}/${doc.metadata.name} ${p}.${which}${typeof k?.name === "string" ? ` (knot ${k.name})` : ""}`;
+      const side: { turn?: number; scale?: number } = {};
+      if (c.turn !== undefined) side.turn = Math.round(evalAt(doc, c.turn, `${p}.${which}.turn`, get) * 1e9) / 1e9 + 0;
+      if (c.scale !== undefined) {
+        const sc = evalAt(doc, c.scale, `${p}.${which}.scale`, get);
+        if (sc < 0) throw new ExprError(`${label}: scale must not be below 0, got ${sc}. Expected 0 or more`);
+        side.scale = sc;
+      }
+      out[which] = side;
     }
     return out;
   });
@@ -261,7 +277,11 @@ function build(part: Doc, u: any, withPath: string, gdoc: Doc, glyphGet: Get, to
       list = k;
     } else list = knotsAt(part, s.curve.knots, "spec.curve.knots", partGet);
     for (const k of list) if (k.width < 0) throw new ExprError(`a knot width must not be negative, got ${k.width}`);
-    geo.knots = list.map((k) => ({ ...(k.name !== undefined ? { name: k.name } : {}), at: k.at, dir: k.dir, width: k.width, ...(k.tension !== undefined ? { tension: k.tension } : {}) }));
+    list.forEach((k, i) => {
+      if ((k.in !== undefined || k.out !== undefined) && (i === 0 || i === list.length - 1))
+        throw new ExprError(`knot ${k.name ?? `#${i + 1}`}: in/out on the ${i === 0 ? "first" : "last"} knot of an open stroke. Expected a corner knot to have a segment on both sides`);
+    });
+    geo.knots = list.map((k) => ({ ...(k.name !== undefined ? { name: k.name } : {}), at: k.at, dir: k.dir, width: k.width, ...(k.tension !== undefined ? { tension: k.tension } : {}), ...cornersOf(k) }));
     const first = geo.knots[0]!, last = geo.knots[geo.knots.length - 1]!;
     geo.ports.set("start", { at: first.at, dir: first.dir, width: first.width });
     geo.ports.set("end", { at: last.at, dir: last.dir, width: last.width });
@@ -310,7 +330,14 @@ function transform(geo: Geo, u: any, at: string, gdoc: Doc, glyphGet: Get, place
     return o;
   };
 
-  let knots: Knot[] = geo.knots.map((k) => ({ ...k, at: fp(k.at), dir: fd(k.dir) }));
+  // A single-axis flip is a mirror: every turn changes sign; in and out keep their sides (SPEC 5).
+  const mirror = flip === "horizontal" || flip === "vertical";
+  const ft = (s: { turn?: number; scale?: number } | undefined) =>
+    s === undefined ? undefined : { ...s, ...(s.turn !== undefined && mirror ? { turn: s.turn === 0 ? 0 : -s.turn } : {}) };
+  let knots: Knot[] = geo.knots.map((k) => {
+    const { in: i, out: o, ...rest } = k;
+    return { ...rest, at: fp(k.at), dir: fd(k.dir), ...(i !== undefined ? { in: ft(i)! } : {}), ...(o !== undefined ? { out: ft(o)! } : {}) };
+  });
   let points: Point[] = geo.points.map(fp);
   const single = flip === "horizontal" || flip === "vertical";
   if (single && geo.closed) knots = [knots[0]!, ...knots.slice(1).reverse()].map((k) => ({ ...k, dir: k.dir + 180 }));
@@ -366,7 +393,7 @@ function transform(geo: Geo, u: any, at: string, gdoc: Doc, glyphGet: Get, place
       return { ownPort: mine, targetInstance, targetPort, join: u.join === "smooth" ? "smooth" : "butt", transform: tf };
     });
   }
-  out.knots = knots.map((k) => ({ ...(k.name !== undefined ? { name: k.name } : {}), at: mapPoint(k.at, P0, m, T), dir: reduce(k.dir + angle), width: k.width, ...(k.tension !== undefined ? { tension: k.tension } : {}) }));
+  out.knots = knots.map((k) => ({ ...(k.name !== undefined ? { name: k.name } : {}), at: mapPoint(k.at, P0, m, T), dir: reduce(k.dir + angle), width: k.width, ...(k.tension !== undefined ? { tension: k.tension } : {}), ...cornersOf(k) }));
   out.points = points.map((p) => mapPoint(p, P0, m, T));
   for (const [n, p] of ports) {
     const o: Port = { at: mapPoint(p.at, P0, m, T) };
