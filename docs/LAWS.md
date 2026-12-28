@@ -138,6 +138,23 @@ Started 2026-12-20 from SPEC.md, AGENTS.md and the contracts of issues #11 and #
 | K12 | `place` | Output has `in`/`out` only when given, only the fields given; turn rounded to 9 decimals, not reduced | SPEC §5; issue #138 | `knot-corner.test.ts` | |
 | K13 | `inspect` | handleIn lies along din and handleOut along dout, each with its side's tension | issue #138 | `knot-corner.test.ts` | |
 
+## Knot editing (`knotedit.ts`, `GlyphEditor.tsx`; issue #141)
+
+| Id | Where | Law | Source | Proof | Notes |
+|---|---|---|---|---|---|
+| KE01 | `inspect` | `InspectedKnot` carries `in`/`out` as placed, only when given, only the fields given | issue #141; K12 | `knot-unlock.test.ts` | |
+| KE02 | `dragHandle` | Locked drag: new `dir` = handle angle − the dragged side's turn; tension rule unchanged; a smooth knot behaves exactly as before | issue #141 | `knot-unlock.test.ts` | |
+| KE03 | `dragCornerHandle` | Unlocked drag: turn = handle angle − dir in (−180, 180]; scale = (scale, else 1) × drop ÷ start distance; 3 decimals; four named refusals | issue #141 | `knot-unlock.test.ts` | |
+| KE04 | `snapCornerDrag` | turn snaps to the angle step and stays in (−180, 180]; scale snaps to 0.05, never below one step | issue #141 | `knot-unlock.test.ts` | |
+| KE05 | `planKnotHandleEdit` | in/out fields written as plain decimals: replaced, added inside the map, or the map added after the last pair; a formula field locks the whole call; every other byte kept | issue #141; SPEC rule 6 | `knot-unlock.test.ts` | |
+| KE06 | `planKnotHandleEdit` | `smooth` deletes the `in` and `out` pairs whole; with other fields it is an error | issue #141 | `knot-unlock.test.ts` | |
+| KE07 | `planKnotHandleEdit` | A same-value edit writes nothing | issue #141 | `knot-unlock.test.ts` | |
+| KE08 | editor | "Unlock tangents" is off on open, kept across selection, never stored, disabled on end knots of an open stroke | issue #141; K08 | `GlyphEditor.unlock.test.tsx` | |
+| KE09 | editor | Locked drags write dir/tension only; unlocked drags write only that side's turn/scale; any drag adding an error is refused | issue #141 | `GlyphEditor.unlock.test.tsx` | |
+| KE10 | editor | "Make smooth" is enabled only on a corner knot and is one undo step | issue #141 | `GlyphEditor.unlock.test.tsx` | |
+| KE11 | editor | The panel shows each side's turn and scale (defaults 0 and 1); a corner knot's circle has `data-corner="true"` | issue #141 | `GlyphEditor.unlock.test.tsx` | |
+| KE12 | editor | Undo, redo, Save and the dirty guard cover every new edit | issue #141 | `GlyphEditor.unlock.test.tsx` | |
+
 ## Narration only (not laws)
 
 Behaviour a test pins because the code does it today, with no source outside the code. These catch regressions but never set a Coverage entry.
