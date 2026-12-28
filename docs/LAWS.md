@@ -120,6 +120,24 @@ Started 2026-12-20 from SPEC.md, AGENTS.md and the contracts of issues #11 and #
 | N03 | `navigate`, `sameLocation` | No two adjacent entries are the same location; navigating to the current location is a no-op (same object) | owner choice (App navigation history); issue #122 | `navHistory.test.ts` | |
 | N04 | `NavHistory` | The history never exceeds `HISTORY_LIMIT` (100) entries and the index is always in range; no function mutates its input (the limit of 100 is unsourced, the arbiter's choice) | owner choice (App navigation history); issue #122 | `navHistory.test.ts` | |
 
+## Corner knots (`place.ts`, `expand.ts`, `inspect.ts`; SPEC §5 and §6; issue #138)
+
+| Id | Applies to | Law | Source | Test | Notes |
+|---|---|---|---|---|---|
+| K01 | `expand` | din = dir + in.turn, dout = dir + out.turn; τ = dout - din reduced to (-180, 180] | SPEC §6 Corner knots; issue #138 | `knot-corner.test.ts` | |
+| K02 | `expand` | Every segment i→i+1 (centreline, both sides, either traversal) uses knot i's out side and knot i+1's in side | SPEC §6; issue #138 | `knot-corner.test.ts` | |
+| K03 | `expand` | A side's tension is (knot, else stroke tension) × scale; the fallback scales whenever the knot has its own tension or the side has a scale | SPEC §6; issue #138 | `knot-corner.test.ts` | |
+| K04 | `expand` | A corner knot gives one point per side, the miter `at + (w/2)/cos(τ/2)·unit(din + τ/2 ± 90)` | SPEC §6; issue #138 | `knot-corner.test.ts` | |
+| K05 | `expand` | `in`/`out` never change contours, point counts or segment types; masters stay compatible | AGENTS rule 5; issue #138 | `knot-corner.test.ts` | |
+| K06 | `expand` | \|τ\| > 120 is an error naming the source and knot | comparison proof (7 at 110-119 clean, 2 at 155 broken); issue #138 | `knot-corner.test.ts` | the exact limit of 120 is unsourced, the arbiter's choice; owner to confirm |
+| K07 | `expand` | r = (w/2)·tan(\|τ\|/2) ≥ either arm's centreline length is a fold error | SPEC §6; issue #138 | `knot-corner.test.ts` | |
+| K08 | `place` | `in`/`out` on the first or last knot of an open stroke is an error | SPEC §5; issue #138 | `knot-corner.test.ts` | |
+| K09 | `schema`, `bind`, `place` | Empty or malformed `in`/`out` is a load error; a bare negative `scale` literal a bind error; a negative value a place error | SPEC §5; issue #138 | `knot-corner.test.ts` | |
+| K10 | `place` | turn and scale carried by rotate/scale/attach/trim; single-axis flip negates turn and never swaps in/out (only rings are closed; their knots carry neither) | SPEC §5; issue #138 | `knot-corner.test.ts` | |
+| K11 | `place` | A named knot's port keeps the knot's `dir` | SPEC §5; issue #138 | `knot-corner.test.ts` | |
+| K12 | `place` | Output has `in`/`out` only when given, only the fields given; turn rounded to 9 decimals, not reduced | SPEC §5; issue #138 | `knot-corner.test.ts` | |
+| K13 | `inspect` | handleIn lies along din and handleOut along dout, each with its side's tension | issue #138 | `knot-corner.test.ts` | |
+
 ## Narration only (not laws)
 
 Behaviour a test pins because the code does it today, with no source outside the code. These catch regressions but never set a Coverage entry.

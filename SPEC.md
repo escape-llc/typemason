@@ -128,6 +128,16 @@ about the part's origin, rotate, translate.
   (a bare negative literal is a bind error naming the knot; a negative value is a place error). It never changes the number of points or
   the segment types, so compatibility between masters is unaffected, and it is carried unchanged through flip, rotate, scale, attach and
   trim (a flip that reverses a closed stroke keeps each knot's own tension). In the output a knot has `tension` only when it was given.
+- **Corner knots: `in` and `out` (optional).** A knot of a curve stroke or of a `knots` param may carry `in` and/or `out`, each a map
+  with `turn` and/or `scale` (ratio expressions; an empty map is a load error). `in` is the side arriving from the previous knot, `out`
+  the side leaving to the next. That side's direction is `dir + turn` (turn 0 when omitted) and its tension is the knot's tension (its
+  own, else the stroke's) times `scale` (1 when omitted). Both are relative, so changing `dir` turns the whole corner and changing
+  `tension` resizes both handles without changing the corner's shape. A bare negative `scale` literal is a bind error naming the knot; a
+  negative value is a place error. `in` or `out` on the first or last knot of an open stroke is an error naming the knot (a corner needs a
+  segment on both sides). `turn` and `scale` are carried unchanged through rotate, scale, attach and trim. A single-axis flip negates
+  every `turn` and never swaps `in` and `out` (only rings are closed, and their knots carry neither); `flip: both` changes neither. A named
+  knot's port keeps the knot's `dir`. In the output a knot has `in`/`out` only when given, with only the fields given, evaluated (a
+  `turn` is rounded to 9 decimals and not reduced).
 - Two `attach`es are the similarity that carries own port 1 to target 1 and own port 2 to target 2. It is an error if
   the two own ports, or the two targets, are less than 1e-9 apart. Every `dir` is rotated by the transform's angle, not recomputed.
 - `place` evaluates in `use` order, so `at`, `with` and later instances see the port values (`x y dir width`, glyph
@@ -158,6 +168,16 @@ Handles, for a segment from P to Q at distance d, with unit tangents tP and tQ a
   Where the fallback applies, a knot that has its own `tension` scales that handle to `d / 3 * (knot tension / stroke tension)`, at most d
   (so setting a knot's tension to the stroke's changes nothing); with a stroke tension of 0 the fallback is not scaled. Sides, caps and
   rings follow the same rule, each handle taking the tension of the knot it belongs to.
+- **Corner knots.** At a knot with `in`/`out`, din = `dir + in.turn` and dout = `dir + out.turn`; the corner angle τ is dout - din
+  reduced to (-180, 180]. Every segment between knot i and knot i+1 (centreline and both sides, whichever way a side is traversed) uses
+  knot i's out direction and out tension and knot i+1's in direction and in tension; the left side, running backwards, uses those
+  directions + 180. A side's tension is (knot tension, else stroke tension) × `scale`; in the fallback its handle is
+  d / 3 × (side tension / stroke tension), at most d, whenever the knot has its own `tension` or that side has a `scale`.
+  The knot still gives exactly one point per side: the miter, where the offset rails of the two sides meet,
+  `at + (w/2) / cos(τ/2) · unit(din + τ/2 ± 90)` (left +, right -). With τ = 0 it is the ordinary side point.
+  |τ| > 120 is an error. With h = w/2 and r = h · tan(|τ|/2) (how far the inner point sits back along each arm), it is an error
+  if r is at least the distance from the knot to the previous knot or to the next one: the inner side would fold over itself.
+  Both errors name the stroke's source and the knot. A sharper corner is made from two strokes and a `trim`.
 
 Ends follow the stroke's `cut`. `square` joins the two side points of the end knot. `flat` makes the cap horizontal:
 each side point slides along the line through it parallel to the knot's `dir` until it reaches the knot's y. A flat cut at an end
