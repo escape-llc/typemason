@@ -136,7 +136,7 @@ const TEST_PARTS: F[] = [
     + "      - { name: k2, at: [20 * u, 5 * u], dir: 180, width: u, in: { turn: -170 }, out: { turn: 170 } }\n"
     + "      - { name: k3, at: [30 * u, 0], dir: 0, width: u, in: { turn: 10 / 3 } }\n"
     + "      - { name: k4, at: [40 * u, 0], dir: 0, width: u }\n"),
-  // K05: a corner whose turn and width differ per master (stem: regular 84, bold 145); cm0 is the same stroke without it.
+  // K05: a corner whose turn and width differ per master (stem: regular 87.36, bold 150.8); cm0 is the same stroke without it.
   part("cm", "  curve:\n    tension: 0.55\n    knots:\n"
     + "      - { name: a, at: [0, 0], dir: 0, width: stem }\n"
     + "      - { name: corner, at: [30 * u, 0], dir: 0, width: stem, out: { turn: 30 + stem / u, scale: 0.9 } }\n"
@@ -673,9 +673,10 @@ test("place K11: a later instance can attach to a corner knot's port and gets th
 });
 
 test("place K05: a corner whose turn and width change per master gives the same contours, points and segment types in every master", () => {
-  // out.turn = 30 + stem / u: regular 30 + 84/10 = 38.4; bold 30 + 145/10 = 44.5 (stem = 0.168 * 500 and 0.29 * 500).
-  close(knotOf(placed(["{ id: t, part: cm }"], "regular")[0]!, "corner").out?.turn, 38.4, "regular turn");
-  close(knotOf(placed(["{ id: t, part: cm }"], "bold")[0]!, "corner").out?.turn, 44.5, "bold turn");
+  // out.turn = 30 + stem / u: regular 30 + 87.36/10 = 38.736; bold 30 + 150.8/10 = 45.08
+  // (stem = 0.168 * x_height and 0.29 * x_height, x_height = 0.52 * upm = 520 in grotesque.yaml).
+  close(knotOf(placed(["{ id: t, part: cm }"], "regular")[0]!, "corner").out?.turn, 38.736, "regular turn");
+  close(knotOf(placed(["{ id: t, part: cm }"], "bold")[0]!, "corner").out?.turn, 45.08, "bold turn");
   const shapeOf = (part: string, m: string) => built([`{ id: t, part: ${part} }`], m).map((c) => c.segments.map((s) => s.type));
   const ref = shapeOf("cm0", "regular");
   for (const m of MASTERS) assert.deepEqual(shapeOf("cm", m), ref, m);
