@@ -1,0 +1,11 @@
+# Edits that must still load and bind with no error: a corner knot, `in` / `out` with `turn` and `scale` (issue #138; SPEC section 5).
+# Each case edits one valid file of the sample foundry, always on an interior knot (an end knot of an open stroke may not carry them, K08).
+# Driven by src/core/knot-corner.test.ts.
+- { file: glyphs/C_.yaml, replace: "dir: 180, width: hairline }", by: "dir: 180, width: hairline, in: { turn: -10 }, out: { turn: 10, scale: 0.9 } }" }
+- { file: glyphs/C_.yaml, replace: "dir: 180, width: hairline }", by: "dir: 180, width: hairline, in: { scale: 1.2 } }" }
+- { file: glyphs/C_.yaml, replace: "dir: 180, width: hairline }", by: "dir: 180, width: hairline, out: { turn: -25 } }" }
+- { file: glyphs/C_.yaml, replace: "dir: 180, width: hairline }", by: "dir: 180, width: hairline, in: { turn: 0, scale: 1 } }" }
+- { file: glyphs/C_.yaml, replace: "dir: 180, width: hairline }", by: "dir: 180, width: hairline, tension: 0.4, in: { turn: 0 - 5, scale: round_tension / 0.58 } }" }
+- { file: glyphs/C_.yaml, replace: "dir: 180, width: hairline }", by: "dir: 180, width: hairline, out: { scale: 0 } }" }
+- { file: glyphs/C_.yaml, replace: "dir: 180, width: hairline }", by: "dir: 180, width: hairline, out: { turn: 400 } }" }
+- { file: parts/ends.yaml, replace: "- { name: bend, at: [0.25 * sweep, 0 - 0.75 * drop], dir: 315, width: weight }", by: "- { name: bend, at: [0.25 * sweep, 0 - 0.75 * drop], dir: 315, width: weight, in: { turn: 10 }, out: { turn: -10, scale: 1.1 } }" }
