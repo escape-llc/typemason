@@ -162,7 +162,19 @@ function typeKnots(doc: Doc, v: unknown, path: string, resolve: Resolver, what: 
     if (k?.dir !== undefined) typeAt(doc, k.dir, `${path}[${i}].dir`, resolve, "ratio", `${what} knot dir`, sink);
     if (k?.width !== undefined) typeAt(doc, k.width, `${path}[${i}].width`, resolve, "length", `${what} knot width`, sink);
     if (k?.tension !== undefined) typeKnotTension(doc, k, `${path}[${i}].tension`, resolve, what, sink);
+    for (const which of ["in", "out"] as const) if (k?.[which] && typeof k[which] === "object") typeKnotCorner(doc, k, which, `${path}[${i}].${which}`, resolve, what, sink);
   });
+}
+/** A corner side: `turn` and `scale` are ratios. A bare negative `scale` literal is wrong at once, naming the knot; a negative `turn` is fine. */
+function typeKnotCorner(doc: Doc, k: any, which: "in" | "out", path: string, resolve: Resolver, what: string, sink: Sink): void {
+  const label = typeof k.name === "string" ? `knot ${k.name}` : "knot";
+  const c = k[which];
+  if (c.turn !== undefined) typeAt(doc, c.turn, `${path}.turn`, resolve, "ratio", `${what} ${label} ${which}.turn`, sink);
+  if (c.scale !== undefined) {
+    const { expr } = typeAt(doc, c.scale, `${path}.scale`, resolve, "ratio", `${what} ${label} ${which}.scale`, sink);
+    const n = literalOf(expr);
+    if (expr && n !== undefined && n < 0) sink.err(expr.source, `${what} ${label}: ${which}.scale must not be below 0, got ${n}. Expected 0 or more`);
+  }
 }
 /** A tension is a ratio. A bare negative literal is wrong at once; one that depends on a name is place's to judge. */
 function typeTension(doc: Doc, v: unknown, path: string, resolve: Resolver, sink: Sink): void {

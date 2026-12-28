@@ -86,6 +86,19 @@ definitions:
       tension:
         description: Optional handle length ratio at this knot (both handles); the stroke's tension when omitted.
         $ref: "#/definitions/expr"
+      in:
+        description: Corner side arriving from the previous knot; handle direction dir + turn, tension times scale.
+        $ref: "#/definitions/cornerSide"
+      out:
+        description: Corner side leaving to the next knot; handle direction dir + turn, tension times scale.
+        $ref: "#/definitions/cornerSide"
+  cornerSide:
+    type: object
+    minProperties: 1
+    additionalProperties: false
+    properties:
+      turn: { description: Degrees added to the knot's dir for this side., $ref: "#/definitions/expr" }
+      scale: { description: Factor on the knot's tension for this side; 0 or more., $ref: "#/definitions/expr" }
   knots: { type: array, minItems: 2, items: { $ref: "#/definitions/knot" } }
   partSpec:
     type: object

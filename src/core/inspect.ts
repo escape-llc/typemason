@@ -8,7 +8,7 @@
 // Pure: no Node or DOM APIs.
 import type { Contour, Diagnostic, Outline, Point, Stroke } from "./contracts.ts";
 import { type Bound, assertBound } from "./bound.ts";
-import { type TrimRecord, curve, expandDetailed } from "./expand.ts";
+import { type TrimRecord, curve, dirIn, dirOut, expandDetailed, sideTension } from "./expand.ts";
 import { type AttachInfo, placeDetailed } from "./place.ts";
 import { criticalTs, spaceDetailed } from "./space.ts";
 
@@ -87,7 +87,7 @@ function knotsWithHandles(s: Stroke): InspectedKnot[] {
   const last = s.closed ? ks.length : ks.length - 1;
   for (let i = 0; i < last; i++) {
     const j = (i + 1) % ks.length;
-    const seg = curve(ks[i]!.at, ks[j]!.at, unit(ks[i]!.dir), unit(ks[j]!.dir), s.tension, ks[i]!.tension, ks[j]!.tension);
+    const seg = curve(ks[i]!.at, ks[j]!.at, unit(dirOut(ks[i]!)), unit(dirIn(ks[j]!)), s.tension, sideTension(s, ks[i]!, "out"), sideTension(s, ks[j]!, "in"));
     if (seg.type !== "curve") continue;
     out[i]!.handleOut = seg.c1;
     out[j]!.handleIn = seg.c2;
