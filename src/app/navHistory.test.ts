@@ -194,7 +194,8 @@ describe("goBack and goForward", () => {
     expect(goForward(h)).toBe(h);
     const h2 = navigate(h, U);
     expect(goForward(h2)).toBe(h2);
-    expect(goBack(goBack(h2))).toBe(goBack(h2));
+    const b = goBack(h2);
+    expect(goBack(b)).toBe(b);
   });
   it("move the index by one and never change the entries", () => {
     let h = createHistory(A);
