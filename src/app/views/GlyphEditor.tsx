@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Layers, ListChecks, PencilRuler, Redo2, Save, Undo2 } from "lucide-react";
 import { PageHeading } from "./PageHeading.tsx";
 import { Accordion, Alert, Button, Checkbox, Content, HStack, Switch, Text, ToggleGroup, VStack } from "#toolcrib";
-import { ANGLE_STEPS, DEFAULT_ANGLE_STEP, TENSION_STEP, dragHandle, planKnotHandleEdit, snapHandleDrag, type Inspected } from "@core/index.ts";
+import { ANGLE_STEPS, DEFAULT_ANGLE_STEP, SCALE_STEP, TENSION_STEP, dragCornerHandle, dragHandle, planKnotHandleEdit, snapCornerDrag, snapHandleDrag, type Inspected, type KnotHandleEdit } from "@core/index.ts";
 import { canRedo, canUndo, isDirty, markSaved, newHistory, record, redo, undo, type History } from "./editHistory.ts";
 import { LAYERS, centreLinePath, contourPath, glyphBox, glyphColors, layersKey, parseLayers, type LayerId } from "./glyphview.ts";
 import { GuideLegend, GuideLines, HALO, portGroups } from "./GlyphGuides.tsx";
@@ -14,6 +14,8 @@ type Active = { instance: string; index: number };
 type Press = { kind: "knot"; instance: string; index: number; moved: boolean; sx: number; sy: number };
 const CLICK_SLOP_PX = 4; // a press that ends closer than this to where it began is a click, not a drag (real mice jitter)
 type HandleDrag = { kind: "handle"; side: "in" | "out"; from: Pt; x: number; y: number; moved: boolean };
+
+type Snapped = { ok: true; mode: "locked"; dir: number; tension: number } | { ok: true; mode: "unlocked"; side: "in" | "out"; turn: number; scale: number } | { ok: false; error: string };
 
 const errorMessages = (ins: Inspected | null) => new Set((ins?.diagnostics ?? []).filter((d) => d.severity === "error").map((d) => d.message));
 
@@ -58,6 +60,7 @@ export function GlyphEditor({ font, glyph, masters, source, inspectSource, save,
     if (!on) setActive((a) => (a && a.instance === id ? null : a));
   };
   const [angleStep, setAngleStep] = useState<number>(DEFAULT_ANGLE_STEP);
+  const [unlock, setUnlock] = useState(false); // never stored: off whenever the screen opens
   const setG = (g: Press | HandleDrag | null) => { gestureRef.current = g; setGesture(g); };
 
   const ins = useMemo(() => inspectSource(history.present, master), [inspectSource, history.present, master]);
@@ -68,14 +71,23 @@ export function GlyphEditor({ font, glyph, masters, source, inspectSource, save,
   const activeKnot = active && activeInst ? activeInst.knots[active.index] : undefined; // gone after an undo: nothing is active
   // One chain for the live preview and for the release, so what you see while dragging is what lands: snap, write into the text, refuse anything that adds an error.
   // The cheap half: where the drag lands once snapped. Many pointer moves land on the same snapped result.
-  const snapDrag = (g: HandleDrag) => {
+  // Locked (the default) a drag writes the knot's dir and tension; unlocked it writes the dragged side's turn and scale (K08: never on an open stroke's end knots).
+  const atEnd = !!active && !!activeInst && !activeInst.closed && (active.index === 0 || active.index === activeInst.knots.length - 1);
+  const unlocked = unlock && !atEnd;
+  const snapDrag = (g: HandleDrag): Snapped => {
     if (!ins || !active || !activeInst || !activeKnot) return { ok: false as const, error: "" };
-    return snapHandleDrag(dragHandle({ at: activeKnot.at, dir: activeKnot.dir, tension: activeKnot.tension ?? activeInst.tension ?? 0 }, g.side, g.from, [g.x, g.y]), { angleStep, tensionStep: TENSION_STEP }); // always snapped: free-hand drags deform curves
+    const knotArg = { at: activeKnot.at, dir: activeKnot.dir, tension: activeKnot.tension ?? activeInst.tension ?? 0, ...(activeKnot.in ? { in: activeKnot.in } : {}), ...(activeKnot.out ? { out: activeKnot.out } : {}) };
+    if (unlocked) {
+      const d = snapCornerDrag(dragCornerHandle(knotArg, g.side, g.from, [g.x, g.y]), { angleStep, scaleStep: SCALE_STEP });
+      return d.ok ? { ok: true, mode: "unlocked", side: g.side, turn: d.turn, scale: d.scale } : d;
+    }
+    const d = snapHandleDrag(dragHandle(knotArg, g.side, g.from, [g.x, g.y]), { angleStep, tensionStep: TENSION_STEP }); // always snapped: free-hand drags deform curves
+    return d.ok ? { ok: true, mode: "locked", dir: d.dir, tension: d.tension } : d;
   };
-  // The dear half: write the snapped result into the text and inspect it (reloads the foundry), refusing anything that adds an error.
-  const planSnapped = (dragged: { dir: number; tension: number }): { ok: true; source: string; ins: Inspected } | { ok: false; errors: string[] } => {
+  // The dear half: write the edit into the text and inspect it (reloads the foundry), refusing anything that adds an error.
+  const planEdit = (edit: KnotHandleEdit): { ok: true; source: string; ins: Inspected } | { ok: false; errors: string[] } => {
     if (!ins || !active) return { ok: false, errors: [] };
-    const plan = planKnotHandleEdit(history.present, glyph, active.instance, active.index, { dir: dragged.dir, tension: dragged.tension }, { values: ins.scope ?? {} });
+    const plan = planKnotHandleEdit(history.present, glyph, active.instance, active.index, edit, { values: ins.scope ?? {} });
     if (!plan.ok) return { ok: false, errors: plan.errors };
     const after = inspectSource(plan.source, master);
     const before = errorMessages(ins);
@@ -83,7 +95,9 @@ export function GlyphEditor({ font, glyph, masters, source, inspectSource, save,
     if (added.length > 0 || !after) return { ok: false, errors: added };
     return { ok: true, source: plan.source, ins: after };
   };
-  const snapKey = (d: ReturnType<typeof snapDrag>) => (d.ok ? `${d.dir}|${d.tension}` : `refused:${d.error}`);
+  const planSnapped = (d: Extract<Snapped, { ok: true }>) => planEdit(d.mode === "locked" ? { dir: d.dir, tension: d.tension } : { [d.side]: { turn: d.turn, scale: d.scale } });
+  // The key names the mode and every field written, so a locked and an unlocked drag never share a cached plan.
+  const snapKey = (d: Snapped) => (!d.ok ? `refused:${d.error}` : d.mode === "locked" ? `locked|${d.dir}|${d.tension}` : `unlocked|${d.side}|${d.turn}|${d.scale}`);
   const livePlan = useRef<{ key: string; result: ReturnType<typeof planSnapped> } | null>(null);
   // Release reuses the preview when it landed on the same snapped result, so it does not inspect the same text twice.
   const planDrag = (g: HandleDrag): { ok: true; source: string; ins: Inspected } | { ok: false; errors: string[] } => {
@@ -98,7 +112,7 @@ export function GlyphEditor({ font, glyph, masters, source, inspectSource, save,
   const liveKey = liveSnap ? snapKey(liveSnap) : "";
   const preview = useMemo(() => (liveSnap ? (liveSnap.ok ? planSnapped(liveSnap) : { ok: false as const, errors: [] as string[] }) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- liveKey stands for liveSnap; planSnapped reads only these
-    [liveKey, history.present, master, active?.instance, active?.index, ins]);
+    [liveKey, history.present, master, active?.instance, active?.index, ins]); // liveKey names the mode and the fields written
   livePlan.current = liveSnap && preview ? { key: liveKey, result: preview } : null;
   const vIns = preview?.ok ? preview.ins : ins;
   const vStrokes = (vIns?.instances ?? []).filter((x) => x.kind === "stroke");
@@ -132,6 +146,12 @@ export function GlyphEditor({ font, glyph, masters, source, inspectSource, save,
     const planned = planDrag({ ...g, x: rx, y: ry });
     if (!planned.ok) { setErrors(planned.errors); return; }
     apply(planned.source);
+  };
+  // Make smooth: delete the knot's in and out, through the same refusal chain as a drag.
+  const makeSmooth = () => {
+    const planned = planEdit({ smooth: true });
+    if (!planned.ok) { setErrors(planned.errors); return; }
+    if (planned.source !== history.present) apply(planned.source);
   };
   const doSave = async () => {
     const text = history.present;
@@ -193,6 +213,7 @@ export function GlyphEditor({ font, glyph, masters, source, inspectSource, save,
       {/* toolcrib has no fixed-size surface: a raw box keeps the drawing large and from shrinking. Theme variables only. */}
       <div data-testid="edit-canvas" style={{ userSelect: "none", boxSizing: "border-box", width: "100%", height: "36rem", minHeight: "32rem", flexShrink: 0, background: "var(--ai-bg-surface)", border: "0.0625rem solid var(--ai-border)", borderRadius: "var(--ai-radius-sm)" }}>
         <svg role="img" aria-label={`${glyph} ${master}`} viewBox={`${box.x} ${-(box.y + box.h)} ${box.w} ${box.h}`} width="100%" height="100%"
+          style={{ touchAction: "none", userSelect: "none" }} /* raw svg: no touch scroll or text selection may start inside the drawing */
           onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => setG(null)} onPointerDown={(e) => { if (e.target === e.currentTarget) swallowClick.current = false; }}
           onClick={(e) => { if (swallowClick.current) { swallowClick.current = false; return; } if (e.target === e.currentTarget) setActive(null); }}>
           <g transform="scale(1,-1)">
@@ -207,9 +228,9 @@ export function GlyphEditor({ font, glyph, masters, source, inspectSource, save,
             {vShownStrokes.flatMap((i) => i.knots.map((k, n) => {
               const on = active?.instance === i.id && active.index === n && vKnot !== undefined;
               return (
-                <circle key={`${i.id}.${n}`} data-testid={`edit-knot-${i.id}-${n}`} data-active={on ? "true" : "false"} cx={k.at[0]} cy={k.at[1]} r={on ? 18 : 14}
+                <circle key={`${i.id}.${n}`} data-testid={`edit-knot-${i.id}-${n}`} data-active={on ? "true" : "false"} data-corner={k.in !== undefined || k.out !== undefined ? "true" : "false"} cx={k.at[0]} cy={k.at[1]} r={on ? 18 : 14}
                   fill={on ? colors.locked : colorOf(i.id).stroke} stroke={on ? colorOf(i.id).stroke : undefined} strokeWidth={on ? 3 : undefined} style={{ cursor: "pointer" }}
-                  onPointerDown={(e) => { e.currentTarget.ownerSVGElement?.setPointerCapture?.(e.pointerId); swallowClick.current = true; /* pointer capture sends the click to the svg */ setG({ kind: "knot", instance: i.id, index: n, moved: false, sx: e.clientX, sy: e.clientY }); }} />
+                  onPointerDown={(e) => { e.preventDefault(); e.currentTarget.ownerSVGElement?.setPointerCapture?.(e.pointerId); swallowClick.current = true; /* pointer capture sends the click to the svg */ setG({ kind: "knot", instance: i.id, index: n, moved: false, sx: e.clientX, sy: e.clientY }); }} />
               );
             }))}
             {vKnot && (["in", "out"] as const).map((side) => {
@@ -217,7 +238,7 @@ export function GlyphEditor({ font, glyph, masters, source, inspectSource, save,
               const rest = side === "in" ? vKnot.handleIn : vKnot.handleOut;
               return h && rest && (
                 <circle key={side} data-testid={`edit-handle-${side}`} cx={h[0]} cy={h[1]} r={14} fill={colors.handles} style={{ cursor: "grab" }}
-                  onPointerDown={(e) => { e.currentTarget.ownerSVGElement?.setPointerCapture?.(e.pointerId); swallowClick.current = true; setG({ kind: "handle", side, from: rest, x: rest[0], y: rest[1], moved: false }); }} />
+                  onPointerDown={(e) => { e.preventDefault(); e.currentTarget.ownerSVGElement?.setPointerCapture?.(e.pointerId); swallowClick.current = true; setG({ kind: "handle", side, from: rest, x: rest[0], y: rest[1], moved: false }); }} />
               );
             })}
             {layers.labels && (
@@ -239,14 +260,20 @@ export function GlyphEditor({ font, glyph, masters, source, inspectSource, save,
         <div data-testid="edit-angle-step">
           <ToggleGroup aria-label="Angle step" type="single" value={String(angleStep)} onChange={(v) => { const n = Number(Array.isArray(v) ? v[0] : v); if (ANGLE_STEPS.some((a) => a === n)) setAngleStep(n); }} options={ANGLE_STEPS.map((a) => ({ value: String(a), label: String(a) }))} />
         </div>
+        <HStack gap="md" align="center" wrap>
+          <Switch label="Unlock tangents" checked={unlocked} disabled={!activeKnot || atEnd} onChange={setUnlock} data-testid="edit-unlock" />
+          <Button size="sm" variant="outline" disabled={!activeKnot || (activeKnot.in === undefined && activeKnot.out === undefined)} onClick={makeSmooth} data-testid="edit-make-smooth">Make smooth</Button>
+        </HStack>
         {vKnot && active ? (
           <VStack gap="xs" data-testid="edit-panel-knot">
             <Text as="p" weight="bold">{active.instance} / {vKnot.name ?? active.index}</Text>
             <Text as="p" size="sm" mono>dir {vKnot.dir.toFixed(2)}</Text>
-            <Text as="p" size="sm" mono>tension {(vKnot.tension ?? vInst?.tension ?? 0).toFixed(3)}</Text>
+            <Text as="p" size="sm" mono>{`tension ${(vKnot.tension ?? vInst?.tension ?? 0).toFixed(3)} `}</Text>
+            {/* Each line ends in a space so the screen's text reads as separate words. */}
+            {(["in", "out"] as const).map((side) => { const s = vKnot[side]; return s && <Text key={side} as="p" size="sm" mono>{`${side} turn ${(s.turn ?? 0).toFixed(2)} scale ${(s.scale ?? 1).toFixed(3)} `}</Text>; })}
             <Text as="p" size="sm" mono>step {angleStep}</Text>
             <Text as="p" size="sm" mono>step {TENSION_STEP}</Text>
-            <Text as="p" size="sm" tone="secondary">Drag a handle to rotate it and scale its length. Drags snap to the step.</Text>
+            <Text as="p" size="sm" tone="secondary">{unlocked ? "Drag a handle to turn this side and scale its length. Drags snap to the step." : "Drag a handle to rotate it and scale its length. Drags snap to the step."}</Text>
           </VStack>
         ) : <Text as="p" size="sm" tone="secondary">Select a knot to edit its handles.</Text>}
       </VStack>
