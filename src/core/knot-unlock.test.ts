@@ -549,7 +549,10 @@ test("KE05: written as plain decimals at 3 decimals, -0 as 0 (12.34567 -> 12.346
   t(30.1, "30.1");
   t(-12.5, "-12.5");
   assert.equal(okSrc(fe(1, { out: { scale: 1.23449 } })), flowWith("scale: 1.5 }", "scale: 1.234 }"));
-  assert.equal(okSrc(fe(2, { out: { turn: -0.0001 } })), flowWith(PLAIN, PLAIN.replace("tension: 0.4 }", "tension: 0.4, out: { turn: 0 } }")), "a new field: -0 as 0");
+  // Arbiter ruling on #141: a missing turn/scale counts as its default (0/1), so a new side whose fields all round to the default writes nothing.
+  assert.equal(okSrc(fe(2, { out: { turn: -0.0001 } })), FLOW, "a new side at the default turn (-0.0001 rounds to 0): nothing written");
+  assert.equal(okSrc(fe(2, { out: { turn: -0.0001, scale: 1 } })), FLOW, "a new side at both defaults: nothing written");
+  assert.equal(okSrc(fe(2, { out: { turn: -0.0001, scale: 2 } })), flowWith(PLAIN, PLAIN.replace("tension: 0.4 }", "tension: 0.4, out: { scale: 2 } }")), "only the non-default field is written");
 });
 test("KE05: a scale of 0 is allowed and written (bend out scale 0)", () => {
   assert.equal(okSrc(fe(1, { out: { scale: 0 } })), flowWith("scale: 1.5 }", "scale: 0 }"));

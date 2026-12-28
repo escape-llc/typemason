@@ -17,7 +17,7 @@ type HandleDrag = { kind: "handle"; side: "in" | "out"; from: Pt; x: number; y: 
 
 type Snapped = { ok: true; mode: "locked"; dir: number; tension: number } | { ok: true; mode: "unlocked"; side: "in" | "out"; turn: number; scale: number } | { ok: false; error: string };
 
-const errorMessages =(ins: Inspected | null) => new Set((ins?.diagnostics ?? []).filter((d) => d.severity === "error").map((d) => d.message));
+const errorMessages = (ins: Inspected | null) => new Set((ins?.diagnostics ?? []).filter((d) => d.severity === "error").map((d) => d.message));
 
 /**
  * The edit screen: a large drawing of one Glyph where one knot at a time is active and its two handles can be dragged

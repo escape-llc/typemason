@@ -219,9 +219,8 @@ export function planKnotHandleEdit(source: string, glyph: string, instance: stri
     for (const f of fields) {
       const v = round3(want[f]!);
       const cur = node ? get(node, f) : null;
-      // A field missing from an existing side counts as its default (turn 0, scale 1): asking for that writes nothing.
-      // A side missing altogether is written as asked (the frozen test "a new field: -0 as 0" requires `out: { turn: 0 }`).
-      if (!cur) { if (!node || v !== dflt[f]) adds.push(`${f}: ${fmt(v)}`); continue; }
+      // A missing field counts as its default (turn 0, scale 1): asking for that writes nothing, so no empty side map is ever added (arbiter ruling, #141).
+      if (!cur) { if (v !== dflt[f]) adds.push(`${f}: ${fmt(v)}`); continue; }
       const expr = isScalar(cur) ? String(cur.value).trim() : "";
       const sameNow = (now: number) => Math.abs(now - v) < 1e-6 || round3(now) === v;
       if (!PLAIN.test(expr)) {
