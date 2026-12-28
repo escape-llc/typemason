@@ -12,10 +12,9 @@ import { inspectGlyph } from "./inspect.ts";
 import * as ke from "./knotedit.ts";
 
 type Result = { ok: true; source: string } | { ok: false; errors: string[] };
-type Drag = { ok: true; dir: number; tension: number } | { ok: false; error: string };
+type Drag = { ok: true; dir: number; tension: number; capped?: boolean } | { ok: false; error: string };
 type Pt = [number, number];
 const planKnotHandleEdit = (ke as unknown as { planKnotHandleEdit: (s: string, g: string, i: string, k: number, e: { dir?: number; tension?: number }, c: { values: Record<string, number> }) => Result }).planKnotHandleEdit;
-const dragHandle = (ke as unknown as { dragHandle: (k: { at: Pt; dir: number; tension: number }, side: "in" | "out", from: Pt, to: Pt) => Drag }).dragHandle;
 
 // ================================================================ B. planKnotHandleEdit
 const FLOW = `# yaml-language-server: $schema=../schema/typemason.v1alpha1.schema.yaml
@@ -214,57 +213,60 @@ test("ruling 4: a tension added to a block map goes after the last pair's line, 
   assert.equal(okSrc(edit(src, "B", "s", 0, { tension: 0.5 })), want);
 });
 
-// ================================================================ C. dragHandle
+// ================================================================ C. dragHandle (rewritten for issue #140: KE14, KE16, KE17; direction part KE02 unchanged)
+// Stroke: prev (-40,10) dir 0; K = (10,10) dir 0 own tension 0.5 (index 1); next (60,40) dir 0; stroke tension S = 0.5, open.
+//   Segment K -> next: d = |(50,30)| = 58.31, d/3 = 19.44. Segment prev -> K: d = 50, d/3 = 16.667.
 const near = (got: number, want: number, what: string) => assert.ok(Math.abs(got - want) <= 1e-9, `${what}: expected ${want}, got ${got}`);
-const drag = (k: { at: Pt; dir: number; tension: number }, side: "in" | "out", from: Pt, to: Pt) => { const r = dragHandle(k, side, from, to); if (!r.ok) throw new Error(r.error); return r; };
-const K = { at: [10, 10] as Pt, dir: 0, tension: 0.5 };
+type DK = { at: Pt; dir: number; tension?: number };
+type DStroke = { closed: boolean; tension: number; knots: DK[] };
+const dragHandle2 = (ke as unknown as { dragHandle: (s: DStroke, i: number, side: "in" | "out", to: Pt) => (Drag & { capped?: boolean }) }).dragHandle;
+const K: DK = { at: [10, 10], dir: 0, tension: 0.5 };
+const ST: DStroke = { closed: false, tension: 0.5, knots: [{ at: [-40, 10], dir: 0 }, K, { at: [60, 40], dir: 0 }] };
+const drag = (side: "in" | "out", to: Pt, stroke: DStroke = ST) => { const r = dragHandle2(stroke, 1, side, to); if (!r.ok) throw new Error(r.error); return r; };
 
-test("dragHandle out: dropped straight above gives dir 90 and tension 0.5 * 20 / 10 = 1", () => {
-  const r = drag(K, "out", [20, 10], [10, 30]);
-  near(r.dir, 90, "dir"); near(r.tension, 1, "tension");
+test("dragHandle out: dropped straight above gives dir 90; dout 90 meets next's din 0 at M = (10,40), t = 30: tension 20 / 30 = 0.667", () => {
+  const r = drag("out", [10, 30]);
+  near(r.dir, 90, "dir"); near(r.tension, 0.667, "tension"); assert.equal(r.capped, false);
 });
 test("dragHandle out, the eight directions by quadrant (vector from the knot)", () => {
   const cases: [Pt, number][] = [[[20, 10], 0], [[20, 20], 45], [[10, 20], 90], [[0, 20], 135], [[0, 10], 180], [[0, 0], 225], [[10, 0], 270], [[20, 0], 315]];
-  for (const [to, want] of cases) near(drag(K, "out", [20, 10], to).dir, want, `to ${to}`);
+  for (const [to, want] of cases) near(drag("out", to).dir, want, `to ${to}`);
 });
 test("dragHandle out: a drop due east gives dir 0, never -0 or 360", () => {
-  const r = drag(K, "out", [20, 10], [30, 10]);
+  const r = drag("out", [30, 10]);
   assert.ok(!Object.is(r.dir, -0));
   assert.equal(r.dir, 0);
 });
-test("dragHandle out: scale uses the ratio of distances (diagonal: |(10,10)| / |(10,0)| = 1.41421356, tension 0.5 * that = 0.707)", () => {
-  const r = drag(K, "out", [20, 10], [20, 20]);
-  near(r.tension, 0.707, "tension");
+test("dragHandle out: the tension comes from the real segment, not a ratio (diagonal drop to (20,20): L = 14.142; at 45 degrees y = 40 is reached at t = 30 / sin 45 = 42.43, M = (40,40), s = 20 > 0; 14.142 / 42.43 = 0.333)", () => {
+  near(drag("out", [20, 20]).tension, 0.333, "tension");
 });
-test("dragHandle out: dir rounds to 3 decimals (vector (3,1): 18.43494882 gives 18.435; tension 0.5 * sqrt(10) / 10 = 0.158)", () => {
-  const r = drag(K, "out", [20, 10], [13, 11]);
-  near(r.dir, 18.435, "dir"); near(r.tension, 0.158, "tension");
+test("dragHandle out fallback: dir rounds to 3 decimals (vector (3,1): 18.43494882 gives 18.435); the tangents then meet behind next (s = 60 - 100 < 0), so d/3 = 19.436: tension 3.1623 * 0.5 / 19.436 = 0.081", () => {
+  const r = drag("out", [13, 11]);
+  near(r.dir, 18.435, "dir"); near(r.tension, 0.081, "tension");
 });
 test("dragHandle in: the in handle lies along dir + 180, so dir is the angle of (at - to): to the left gives 0", () => {
-  near(drag(K, "in", [0, 10], [0, 10]).dir, 0, "to == from, left");
-  near(drag(K, "in", [0, 10], [-5, 10]).dir, 0, "further left");
+  near(drag("in", [0, 10]).dir, 0, "left");
+  near(drag("in", [-5, 10]).dir, 0, "further left");
 });
 test("dragHandle in, quadrants: to above gives 270, to the right gives 180, to below gives 90", () => {
-  near(drag(K, "in", [0, 10], [10, 20]).dir, 270, "above");
-  near(drag(K, "in", [0, 10], [20, 10]).dir, 180, "right");
-  near(drag(K, "in", [0, 10], [10, 0]).dir, 90, "below");
-  near(drag(K, "in", [0, 10], [0, 0]).dir, 45, "below left: at - to = (10, 10)");
+  near(drag("in", [10, 20]).dir, 270, "above");
+  near(drag("in", [20, 10]).dir, 180, "right");
+  near(drag("in", [10, 0]).dir, 90, "below");
+  near(drag("in", [0, 0]).dir, 45, "below left: at - to = (10, 10)");
 });
-test("dragHandle in: scale as for out (from length 10, to length 10: tension stays 0.5; to length 20: 1)", () => {
-  near(drag(K, "in", [0, 10], [10, 20]).tension, 0.5, "same length");
-  near(drag(K, "in", [0, 10], [-10, 10]).tension, 1, "double length");
+test("dragHandle in: collinear tangents (prev dout 0, din 0) are the fallback, d/3 = 16.667, S = 0.5: L = 10 gives 0.3, L = 20 gives 0.6", () => {
+  near(drag("in", [0, 10]).tension, 0.3, "L 10");
+  near(drag("in", [-10, 10]).tension, 0.6, "L 20");
 });
 test("dragHandle: a knot dir other than 0 does not change the result (the angle is absolute)", () => {
-  near(drag({ ...K, dir: 123 }, "out", [20, 10], [10, 30]).dir, 90, "dir");
+  near(drag("out", [10, 30], { ...ST, knots: [ST.knots[0]!, { ...K, dir: 123 }, ST.knots[2]!] }).dir, 90, "dir");
 });
-test("dragHandle: errors, never a throw: to equals at, from equals at, knot tension 0", () => {
-  const a = dragHandle(K, "out", [20, 10], [10, 10]);
+test("dragHandle: a drop on the knot is an error, never a throw (the old 'started on its knot' and 'tension 0' refusals are gone: see KE17)", () => {
+  const a = dragHandle2(ST, 1, "out", [10, 10]);
   assert.equal(a.ok, false);
-  const b = dragHandle(K, "out", [10, 10], [20, 20]);
-  assert.equal(b.ok, false);
-  const c = dragHandle({ ...K, tension: 0 }, "out", [20, 10], [30, 10]);
-  assert.equal(c.ok, false);
-  for (const r of [a, b, c]) if (!r.ok) assert.ok(typeof r.error === "string" && r.error.length > 0);
+  if (!a.ok) assert.ok(typeof a.error === "string" && a.error.length > 0);
+  // a knot tension of 0 no longer refuses: the tension is found from the segment (20 / 30 = 0.667).
+  near(drag("out", [10, 30], { ...ST, knots: [ST.knots[0]!, { ...K, tension: 0 }, ST.knots[2]!] }).tension, 0.667, "tension 0 knot");
 });
 
 // ================================================================ A. Inspected stroke tension

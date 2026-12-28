@@ -341,7 +341,7 @@ describe("GlyphEditor handle presses are unchanged", () => {
     expect(active(1)).toBe("true");
   });
 
-  it("(6) a handle drag still edits (a's out handle (30,0) to (0,60): dir 90, tension 1), then the svg click does not clear the knot", () => {
+  it("(6) a handle drag still edits (a's out handle (30,0) to (0,60): dir 90, tension 1.5), then the svg click does not clear the knot", () => {
     const c = setup();
     pressKnot(c, 0, [[1, 0]]);
     const h = hOut()!;
@@ -351,7 +351,7 @@ describe("GlyphEditor handle presses are unchanged", () => {
     fireEvent.click(c.svg, c.client(0, 60));
     const a = knots(lastText(c.inspectSource.mock))[0]!;
     expect(a.dir).toBe(90);
-    expect(a.tension).toBe(1);
+    expect(a.tension).toBe(1.5); // KE14: M = (0,40), t = 40, L = 60 < d = 107.7: 60 / 40
     expect(status()).toBe("Unsaved changes");
     expect(active(0)).toBe("true");
   });

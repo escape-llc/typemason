@@ -3,8 +3,8 @@
 // Every expected value is the contract text or hand arithmetic shown in a comment; nothing was computed by running code.
 // Reference formulas (oracles written from the contract's definitions, never from the implementation):
 //   reduce360(x) in [0, 360); reduceHalf(x) in (-180, 180]; round3 = 3 decimals.
-//   KE02: dir = reduce360(a - turn of the dragged side), a = angle of (to - at) for out, of (at - to) for in; tension = t * |to-at| / |from-at|.
-//   KE03: turn = reduceHalf(a - dir); scale = (side scale, else 1) * |to-at| / |from-at|; both at 3 decimals; -0 is 0, -180 is 180.
+//   KE02: dir = reduce360(a - turn of the dragged side), a = angle of (to - at) for out, of (at - to) for in. Its length part (the tension) is KE14 (issue #140).
+//   KE03: turn = reduceHalf(a - dir); -0 is 0, -180 is 180, 3 decimals. Its length part (the scale) is KE15 (issue #140). The new laws are in knot-drag-tension.test.ts.
 //   KE04: turn = reduceHalf(nearest multiple of angleStep, ties up); scale = max(step, nearest multiple of scaleStep, ties up).
 //
 // READINGS (choices the contract does not settle word for word; each is marked `// READING:` where used):
@@ -32,14 +32,15 @@ import * as ke from "./knotedit.ts";
 type Pt = readonly [number, number];
 interface Side { turn?: number; scale?: number }
 type Result = { ok: true; source: string } | { ok: false; errors: string[] };
-type Drag = { ok: true; dir: number; tension: number } | { ok: false; error: string };
-type CornerDrag = { ok: true; turn: number; scale: number } | { ok: false; error: string };
+type Drag = { ok: true; dir: number; tension: number; capped: boolean } | { ok: false; error: string };
+type CornerDrag = { ok: true; turn: number; scale: number; capped: boolean } | { ok: false; error: string };
 interface Edit { dir?: number; tension?: number; in?: Side; out?: Side; smooth?: boolean }
-type KnotArg = { at: Pt; dir: number; tension: number; in?: Side; out?: Side };
+type KnotArg = { at: Pt; dir: number; tension?: number; in?: Side; out?: Side };
+type Stroke = { closed: boolean; tension: number; knots: readonly KnotArg[] };
 const api = ke as unknown as {
-  dragHandle: (k: KnotArg, side: "in" | "out", from: Pt, to: Pt) => Drag;
+  dragHandle: (s: Stroke, i: number, side: "in" | "out", to: Pt) => Drag;
   snapHandleDrag: (d: Drag, s: { angleStep: number; tensionStep: number }) => Drag;
-  dragCornerHandle: (k: KnotArg, side: "in" | "out", from: Pt, to: Pt) => CornerDrag;
+  dragCornerHandle: (s: Stroke, i: number, side: "in" | "out", to: Pt) => CornerDrag;
   snapCornerDrag: (d: CornerDrag, s: { angleStep: number; scaleStep: number }) => CornerDrag;
   SCALE_STEP: unknown;
   planKnotHandleEdit: (s: string, g: string, i: string, k: number, e: Edit, c: { values: Record<string, number> }) => Result;
@@ -148,143 +149,145 @@ test("KE01: a glyph's own with.knots carry their in/out into the inspection (kb:
   for (const n of ["ka", "kc"]) { const x = k.find((y) => y.name === n)!; assert.equal(has(x, "in") || has(x, "out"), false, n); }
 });
 
-// ================================================================ KE02 locked drag
-const K = { at: [10, 10] as Pt, dir: 0, tension: 0.5 };
+// ================================================================ KE02 locked drag (direction part; the length part is KE14, see knot-drag-tension.test.ts)
+// Stroke used here (issue #140 rewrite): prev (-40,10) dir 0 | K = (10,10) dir 0 own tension 0.5 (index 1) | next (60,40) dir 0; S = 0.5, open.
+//   next segment d = |(50,30)| = 58.31, d/3 = 19.44; previous segment d = 50, d/3 = 16.667. A drop at (10,30) has direction 90, meets next's din 0 at M = (10,40), t = 30.
+const K: KnotArg = { at: [10, 10], dir: 0, tension: 0.5 };
+const strokeOf = (k: KnotArg): Stroke => ({ closed: false, tension: 0.5, knots: [{ at: [-40, 10], dir: 0 }, k, { at: [60, 40], dir: 0 }] });
 const ok = <T extends { ok: boolean }>(r: T): Extract<T, { ok: true }> => { assert.equal(r.ok, true, "expected ok, got " + JSON.stringify(r)); return r as Extract<T, { ok: true }>; };
-const drag = (k: KnotArg, side: "in" | "out", from: Pt, to: Pt) => ok(api.dragHandle(k, side, from, to));
+const drag = (k: KnotArg, side: "in" | "out", to: Pt) => ok(api.dragHandle(strokeOf(k), 1, side, to));
 
-test("KE02 out: a = 90 (dropped straight above), out turn 30: dir = 90 - 30 = 60; tension 0.5 * 20 / 10 = 1", () => {
-  const r = drag({ ...K, out: { turn: 30 } }, "out", [20, 10], [10, 30]);
-  near(r.dir, 60, "dir"); near(r.tension, 1, "tension");
+test("KE02 out: a = 90 (dropped straight above), out turn 30: dir = 90 - 30 = 60; KE14 tension 20 / (1 * 30) = 0.667", () => {
+  const r = drag({ ...K, out: { turn: 30 } }, "out", [10, 30]);
+  near(r.dir, 60, "dir"); near(r.tension, 0.667, "tension");
 });
 
-test("KE02 in: a = angle of (at - to); to (-10,10): at - to = (20, 0), a = 0; in turn -30: dir = 0 - (-30) = 30; tension 0.5 * 20 / 10 = 1", () => {
-  const r = drag({ ...K, in: { turn: -30 } }, "in", [0, 10], [-10, 10]);
-  near(r.dir, 30, "dir"); near(r.tension, 1, "tension");
+test("KE02 in: a = angle of (at - to); to (-10,10): at - to = (20, 0), a = 0; in turn -30: dir = 0 - (-30) = 30; din 0 is collinear with the previous dout 0 (fallback): 20 * 0.5 / 16.667 = 0.6", () => {
+  const r = drag({ ...K, in: { turn: -30 } }, "in", [-10, 10]);
+  near(r.dir, 30, "dir"); near(r.tension, 0.6, "tension");
 });
 
 test("KE02: only the dragged side's turn counts", () => {
   // in drag to (10,0): at - to = (0, 10), a = 90; the in side has no turn, so dir 90 (not 90 - 30 = 60).
-  near(drag({ ...K, out: { turn: 30 } }, "in", [0, 10], [10, 0]).dir, 90, "in drag ignores out.turn");
+  near(drag({ ...K, out: { turn: 30 } }, "in", [10, 0]).dir, 90, "in drag ignores out.turn");
   // out drag to (10,30): a = 90; the out side has no turn, so dir 90 (not 120).
-  near(drag({ ...K, in: { turn: -30 } }, "out", [20, 10], [10, 30]).dir, 90, "out drag ignores in.turn");
+  near(drag({ ...K, in: { turn: -30 } }, "out", [10, 30]).dir, 90, "out drag ignores in.turn");
   // both sides given: out drag uses out.turn 50: 90 - 50 = 40; in drag (a = 90) uses in.turn -20: 90 + 20 = 110.
   const both = { ...K, in: { turn: -20 }, out: { turn: 50 } };
-  near(drag(both, "out", [20, 10], [10, 30]).dir, 40, "both, out");
-  near(drag(both, "in", [0, 10], [10, 0]).dir, 110, "both, in");
+  near(drag(both, "out", [10, 30]).dir, 40, "both, out");
+  near(drag(both, "in", [10, 0]).dir, 110, "both, in");
 });
 
 test("KE02: dir is reduced to [0, 360): a 45 with out turn 100 is -55 -> 305; a 315 with out turn -100 is 415 -> 55", () => {
-  near(drag({ ...K, out: { turn: 100 } }, "out", [20, 10], [20, 20]).dir, 305, "-55");
-  near(drag({ ...K, out: { turn: -100 } }, "out", [20, 10], [20, 0]).dir, 55, "415");
+  near(drag({ ...K, out: { turn: 100 } }, "out", [20, 20]).dir, 305, "-55");
+  near(drag({ ...K, out: { turn: -100 } }, "out", [20, 0]).dir, 55, "415");
 });
 
 test("KE02: dir at 3 decimals: vector (3,1) is 18.43494882 deg; out turn 0.1 gives 18.33494882 -> 18.335", () => {
-  near(drag({ ...K, out: { turn: 0.1 } }, "out", [20, 10], [13, 11]).dir, 18.335, "dir");
+  near(drag({ ...K, out: { turn: 0.1 } }, "out", [13, 11]).dir, 18.335, "dir");
 });
 
 test("KE02 READING R7: a = 0 with out turn 0.0004 is -0.0004, reduced 359.9996, rounded 360 -> 0 (never 360, never -0)", () => {
   // READING: as today's dir rule (reduce, round to 3 decimals, 360 becomes 0).
-  const r = drag({ ...K, out: { turn: 0.0004 } }, "out", [20, 10], [30, 10]);
+  const r = drag({ ...K, out: { turn: 0.0004 } }, "out", [30, 10]);
   assert.ok(Object.is(r.dir, 0), `expected 0, got ${r.dir}`);
 });
 
-test("KE02 law: for every angle and turn, dir = reduce360(a - turn) and tension = t * |to-at| / |from-at| (both sides)", () => {
+test("KE02 law: for every angle and turn, dir = reduce360(a - turn) (both sides); the length part is KE14's, here only that it is a finite number", () => {
   let n = 0;
   for (const side of ["in", "out"] as const)
     for (const turn of [-179, -90, -30, 0, 30, 90, 180, 250])
       for (let theta = 0; theta < 360; theta += 7) {
         // out: to = at + 15 * unit(theta), so a = theta. in: to = at - 15 * unit(theta), so at - to points along theta and a = theta.
         const to = side === "out" ? polar(K.at, theta, 15) : polar(K.at, theta + 180, 15);
-        const from = side === "out" ? polar(K.at, 0, 10) : polar(K.at, 180, 10);
-        const r = drag({ ...K, [side]: { turn } }, side, from, to);
+        const r = drag({ ...K, [side]: { turn } }, side, to);
         const want = reduce360(theta - turn);
         assert.ok(r.dir >= 0 && r.dir < 360, `${side} ${turn} ${theta}: dir ${r.dir} out of [0,360)`);
         near(r.dir, want, `${side} turn ${turn} theta ${theta}`);
-        near(r.tension, 0.75, `${side} tension 0.5 * 15 / 10`);
+        assert.ok(Number.isFinite(r.tension), `${side} ${turn} ${theta}: tension ${r.tension}`);
         n++;
       }
   assert.ok(n > 400, "vacuous");
 });
 
-test("KE02 law: a smooth knot behaves exactly as today: no in/out, empty in/out, turn 0, or scales only all give dir = a", () => {
+test("KE02 law: a smooth knot behaves exactly as before in direction: no in/out, empty in/out, turn 0, or scales only all give dir = a (and the same whole result unless a scale is given)", () => {
   for (const side of ["in", "out"] as const)
     for (let theta = 0; theta < 360; theta += 11) {
       const to = side === "out" ? polar(K.at, theta, 12) : polar(K.at, theta + 180, 12);
-      const from = side === "out" ? polar(K.at, 0, 10) : polar(K.at, 180, 10);
-      const plain = drag(K, side, from, to);
+      const plain = drag(K, side, to);
       near(plain.dir, reduce360(theta), `${side} ${theta} plain dir`);
-      near(plain.tension, 0.6, `${side} ${theta} plain tension 0.5 * 12 / 10`);
-      for (const extra of [{ in: {}, out: {} }, { in: { turn: 0 }, out: { turn: 0 } }, { in: { scale: 3 }, out: { scale: 0.2 } }])
-        assert.deepEqual(drag({ ...K, ...extra }, side, from, to), plain, `${side} ${theta} ${JSON.stringify(extra)}`);
+      for (const extra of [{ in: {}, out: {} }, { in: { turn: 0 }, out: { turn: 0 } }])
+        assert.deepEqual(drag({ ...K, ...extra }, side, to), plain, `${side} ${theta} ${JSON.stringify(extra)}`);
+      // a scale changes c, hence the tension (KE14), but never the direction.
+      near(drag({ ...K, in: { scale: 3 }, out: { scale: 0.2 } }, side, to).dir, plain.dir, `${side} ${theta} scales: dir`);
     }
 });
 
-test("KE02: refusals are as today: dropped on the knot, started on the knot, tension 0 (also on a corner knot)", () => {
+test("KE02: a drop on the knot is refused, plain and corner (KE17.1); the old 'started on the knot' and 'tension 0' refusals are gone (KE17)", () => {
   const c = { ...K, in: { turn: -30 }, out: { turn: 30 } };
-  for (const r of [api.dragHandle(c, "out", [20, 10], [10, 10]), api.dragHandle(c, "out", [10, 10], [20, 20]), api.dragHandle({ ...c, tension: 0 }, "out", [20, 10], [30, 10])]) {
-    assert.equal(r.ok, false);
-    if (!r.ok) assert.ok(typeof r.error === "string" && r.error.length > 0);
-  }
+  const r = api.dragHandle(strokeOf(c), 1, "out", [10, 10]);
+  assert.equal(r.ok, false);
+  if (!r.ok) assert.ok(typeof r.error === "string" && r.error.length > 0);
+  // a knot tension of 0 on a locked drag is no longer a refusal: the tension is found from the segment (20 / 30 = 0.667).
+  near(ok(api.dragHandle(strokeOf({ ...c, tension: 0 }), 1, "out", [10, 30])).tension, 0.667, "tension 0 knot");
 });
 
-test("KE02 snap: out turn 30, a = 80 gives raw 50 -> 50/15 = 3.33 -> 45 (the handle then sits at 45 + 30 = 75); tension stays 0.5", () => {
-  const r = api.snapHandleDrag(drag({ ...K, out: { turn: 30 } }, "out", [20, 10], polar(K.at, 80, 10)), { angleStep: 15, tensionStep: 0.05 });
-  assert.deepEqual(r, { ok: true, dir: 45, tension: 0.5 });
+test("KE02 snap: out turn 30, a = 80 gives raw 50 -> 50/15 = 3.33 -> 45 (the handle then sits at 45 + 30 = 75); capped false", () => {
+  const r = ok(api.snapHandleDrag(drag({ ...K, out: { turn: 30 } }, "out", polar(K.at, 80, 10)), { angleStep: 15, tensionStep: 0.05 }));
+  near(r.dir, 45, "dir"); assert.equal(r.capped, false);
 });
 
-test("KE02 snap: in side, in turn -45, a = 100 gives raw 145 -> 145/15 = 9.67 -> 150; tension 0.5 * 13 / 10 = 0.65 stays 0.65", () => {
+test("KE02 snap: in side, in turn -45, a = 100 gives raw 145 -> 145/15 = 9.67 -> 150", () => {
   // in: to = at + 13 * unit(280) = at - 13 * unit(100), so at - to points along 100.
-  const r = api.snapHandleDrag(drag({ ...K, in: { turn: -45 } }, "in", polar(K.at, 180, 10), polar(K.at, 280, 13)), { angleStep: 15, tensionStep: 0.05 });
-  assert.equal(r.ok, true);
-  if (r.ok) { near(r.dir, 150, "dir"); near(r.tension, 0.65, "tension"); }
+  const r = ok(api.snapHandleDrag(drag({ ...K, in: { turn: -45 } }, "in", polar(K.at, 280, 13)), { angleStep: 15, tensionStep: 0.05 }));
+  near(r.dir, 150, "dir");
 });
 
-// ================================================================ KE03 unlocked drag
-const cdrag = (k: KnotArg, side: "in" | "out", from: Pt, to: Pt) => ok(fn(api.dragCornerHandle, "dragCornerHandle")(k, side, from, to));
+// ================================================================ KE03 unlocked drag (turn part; the scale part is KE15, see knot-drag-tension.test.ts)
+const cdrag = (k: KnotArg, side: "in" | "out", to: Pt) => ok(fn(api.dragCornerHandle, "dragCornerHandle")(strokeOf(k), 1, side, to));
 
-test("KE03 out: dir 0, a = 90, length 20 from 10: turn 90, scale (no scale: 1) * 2 = 2", () => {
-  const r = cdrag(K, "out", [20, 10], [10, 30]);
-  near(r.turn, 90, "turn"); near(r.scale, 2, "scale");
+test("KE03 out: dir 0, a = 90 (drop (10,30)): turn 90; KE15 scale = L / (T t) = 20 / (0.5 * 30) = 1.333", () => {
+  const r = cdrag(K, "out", [10, 30]);
+  near(r.turn, 90, "turn"); near(r.scale, 1.333, "scale");
 });
 
 test("KE03 out: dir 45, a = 0: turn = 0 - 45 = -45", () => {
-  near(cdrag({ ...K, dir: 45 }, "out", [20, 10], [30, 10]).turn, -45, "turn");
+  near(cdrag({ ...K, dir: 45 }, "out", [30, 10]).turn, -45, "turn");
 });
 
 test("KE03 in: a = angle of (at - to): to (10,0) gives at - to = (0,10), a = 90; dir 0: turn 90", () => {
-  near(cdrag(K, "in", [0, 10], [10, 0]).turn, 90, "turn");
+  near(cdrag(K, "in", [10, 0]).turn, 90, "turn");
 });
 
 test("KE03: turn reduced to (-180, 180]: a 270 dir 0 -> -90; a 90 dir 300 -> -210 -> 150; a 200 dir 0 -> -160; a 350 dir 10 -> -20; a 10 dir 350 -> 20", () => {
-  near(cdrag(K, "out", [20, 10], polar(K.at, 270, 10)).turn, -90, "270");
-  near(cdrag({ ...K, dir: 300 }, "out", [20, 10], polar(K.at, 90, 10)).turn, 150, "-210");
-  near(cdrag(K, "out", [20, 10], polar(K.at, 200, 10)).turn, -160, "200");
-  near(cdrag({ ...K, dir: 10 }, "out", [20, 10], polar(K.at, 350, 10)).turn, -20, "340");
-  near(cdrag({ ...K, dir: 350 }, "out", [20, 10], polar(K.at, 10, 10)).turn, 20, "-340");
+  near(cdrag(K, "out", polar(K.at, 270, 10)).turn, -90, "270");
+  near(cdrag({ ...K, dir: 300 }, "out", polar(K.at, 90, 10)).turn, 150, "-210");
+  near(cdrag(K, "out", polar(K.at, 200, 10)).turn, -160, "200");
+  near(cdrag({ ...K, dir: 10 }, "out", polar(K.at, 350, 10)).turn, -20, "340");
+  near(cdrag({ ...K, dir: 350 }, "out", polar(K.at, 10, 10)).turn, 20, "-340");
 });
 
 test("KE03: -180 becomes 180: a 270 dir 90 (180) and a 90 dir 270 (-180) both give 180; a 180 dir 0 gives 180", () => {
-  near(cdrag({ ...K, dir: 90 }, "out", [20, 10], [10, 0]).turn, 180, "180");
-  near(cdrag({ ...K, dir: 270 }, "out", [20, 10], [10, 20]).turn, 180, "-180");
-  near(cdrag(K, "out", [20, 10], [0, 10]).turn, 180, "a 180");
+  near(cdrag({ ...K, dir: 90 }, "out", [10, 0]).turn, 180, "180");
+  near(cdrag({ ...K, dir: 270 }, "out", [10, 20]).turn, 180, "-180");
+  near(cdrag(K, "out", [0, 10]).turn, 180, "a 180");
 });
 
 test("KE03 READING R1: a 180, dir 359.9996: raw -179.9996 rounds to -180 at 3 decimals, returned as 180; dir 0.0004: 179.9996 -> 180", () => {
   // READING: the final 3-decimal value lies in (-180, 180].
-  near(cdrag({ ...K, dir: 359.9996 }, "out", [20, 10], [0, 10]).turn, 180, "-179.9996");
-  near(cdrag({ ...K, dir: 0.0004 }, "out", [20, 10], [0, 10]).turn, 180, "179.9996");
+  near(cdrag({ ...K, dir: 359.9996 }, "out", [0, 10]).turn, 180, "-179.9996");
+  near(cdrag({ ...K, dir: 0.0004 }, "out", [0, 10]).turn, 180, "179.9996");
 });
 
 test("KE03: -0 is 0: a 0, dir 0.0001 gives -0.0001, rounded -0, returned as +0; a 0 dir 0 gives +0", () => {
-  const a = cdrag({ ...K, dir: 0.0001 }, "out", [20, 10], [30, 10]).turn;
+  const a = cdrag({ ...K, dir: 0.0001 }, "out", [30, 10]).turn;
   assert.ok(Object.is(a, 0), `expected +0, got ${Object.is(a, -0) ? "-0" : a}`);
-  const b = cdrag(K, "out", [20, 10], [30, 10]).turn;
+  const b = cdrag(K, "out", [30, 10]).turn;
   assert.ok(Object.is(b, 0), `expected +0, got ${Object.is(b, -0) ? "-0" : b}`);
 });
 
 test("KE03: turn at 3 decimals: vector (3,1) is 18.43494882 deg; dir 0 -> 18.435", () => {
-  near(cdrag(K, "out", [20, 10], [13, 11]).turn, 18.435, "turn");
+  near(cdrag(K, "out", [13, 11]).turn, 18.435, "turn");
 });
 
 test("KE03 law: for every a and dir, turn = reduceHalf(a - dir), always in (-180, 180] (both sides)", () => {
@@ -293,41 +296,35 @@ test("KE03 law: for every a and dir, turn = reduceHalf(a - dir), always in (-180
     for (const dir of [0, 45, 90, 179, 180, 270, 300, 359])
       for (let theta = 0; theta < 360; theta += 13) {
         const to = side === "out" ? polar(K.at, theta, 10) : polar(K.at, theta + 180, 10);
-        const from = side === "out" ? polar(K.at, 0, 10) : polar(K.at, 180, 10);
-        const r = cdrag({ ...K, dir }, side, from, to);
+        const r = cdrag({ ...K, dir }, side, to);
         assert.ok(r.turn > -180 && r.turn <= 180, `${side} dir ${dir} theta ${theta}: turn ${r.turn} out of (-180, 180]`);
         near(r.turn, reduceHalf(theta - dir), `${side} dir ${dir} theta ${theta}`);
-        near(r.scale, 1, `${side} scale 1 * 10 / 10`);
+        assert.ok(Number.isFinite(r.scale), `${side} dir ${dir} theta ${theta}: scale ${r.scale}`);
         n++;
       }
   assert.ok(n > 400, "vacuous");
 });
 
-test("KE03: scale = (the side's scale, else 1) * |to-at| / |from-at| at 3 decimals; the knot's tension does not enter", () => {
-  // from length 10, to length 15: ratio 1.5.
-  near(cdrag(K, "out", [20, 10], [25, 10]).scale, 1.5, "no scale: 1 * 1.5");
-  near(cdrag({ ...K, out: { scale: 2 } }, "out", [20, 10], [25, 10]).scale, 3, "2 * 1.5");
-  near(cdrag({ ...K, tension: 0.8, out: { scale: 2 } }, "out", [20, 10], [25, 10]).scale, 3, "tension 0.8: still 3");
-  near(cdrag({ ...K, out: { turn: 40 } }, "out", [20, 10], [25, 10]).scale, 1.5, "turn only: scale 1 * 1.5");
-  // (3,1): |to-at| = sqrt(10) = 3.16227766; / 10 = 0.316227766 -> 0.316; with scale 0.5: 0.158113883 -> 0.158.
-  near(cdrag(K, "out", [20, 10], [13, 11]).scale, 0.316, "sqrt(10)/10");
-  near(cdrag({ ...K, out: { scale: 0.5 } }, "out", [20, 10], [13, 11]).scale, 0.158, "0.5 sqrt(10)/10");
+test("KE03: the scale is found from the segment: T = the knot's tension enters, the side's existing scale and turn do not", () => {
+  // out drop (10,30): L = 20, M = (10,40), t = 30. scale = 20 / (T * 30).
+  near(cdrag(K, "out", [10, 30]).scale, 1.333, "T 0.5: 20 / 15");
+  near(cdrag({ ...K, tension: 0.8, out: { scale: 2 } }, "out", [10, 30]).scale, 0.833, "T 0.8, existing scale 2 ignored: 20 / 24");
+  near(cdrag({ ...K, out: { turn: 40, scale: 9 } }, "out", [10, 30]).scale, 1.333, "turn 40 and scale 9 ignored");
+  // (3,1): the tangents do not meet (s < 0): fallback d/3 = 19.4365; scale = L * S / (T * d/3) = 3.1623 * 0.5 / (0.5 * 19.4365) = 0.1627 -> 0.163.
+  near(cdrag(K, "out", [13, 11]).scale, 0.163, "fallback");
 });
 
-test("KE03: the in drag uses in.scale, the out drag out.scale (in 3, out 7; ratio 2: in 6, out 14)", () => {
+test("KE03: neither existing scale enters: in 3 and out 7 give the same results as none (in drop (-10,10): fallback 20 * 0.5 / (0.5 * 16.667) = 1.2; out drop (10,30): 1.333)", () => {
   const k = { ...K, in: { scale: 3 }, out: { scale: 7 } };
-  near(cdrag(k, "in", [0, 10], [-10, 10]).scale, 6, "in");
-  near(cdrag(k, "out", [20, 10], [30, 10]).scale, 14, "out");
+  near(cdrag(k, "in", [-10, 10]).scale, 1.2, "in");
+  near(cdrag(k, "out", [10, 30]).scale, 1.333, "out");
 });
 
-test("KE03: four refusals, each a non-empty message and never a throw: to on the knot, from on the knot, tension 0, the side's scale 0", () => {
+test("KE03: refusals (KE17), each a non-empty message and never a throw: to on the knot, tension 0 (own tension 0)", () => {
   const d = fn(api.dragCornerHandle, "dragCornerHandle");
   const cases: [string, CornerDrag][] = [
-    ["to on the knot", d(K, "out", [20, 10], [10, 10])],
-    ["from on the knot", d(K, "out", [10, 10], [20, 20])],
-    ["tension 0", d({ ...K, tension: 0 }, "out", [20, 10], [30, 10])],
-    ["out scale 0", d({ ...K, out: { scale: 0 } }, "out", [20, 10], [30, 10])],
-    ["in scale 0", d({ ...K, in: { scale: 0, turn: 10 } }, "in", [0, 10], [-10, 10])],
+    ["to on the knot", d(strokeOf(K), 1, "out", [10, 10])],
+    ["tension 0", d(strokeOf({ ...K, tension: 0 }), 1, "out", [30, 10])],
   ];
   for (const [what, r] of cases) {
     assert.equal(r.ok, false, what);
@@ -335,12 +332,12 @@ test("KE03: four refusals, each a non-empty message and never a throw: to on the
   }
 });
 
-test("KE03: only the dragged side's scale 0 refuses: out scale 0 with an in drag is fine (scale 1 * 2 = 2)", () => {
-  near(cdrag({ ...K, out: { scale: 0 } }, "in", [0, 10], [-10, 10]).scale, 2, "in drag");
+test("KE03: the side's own scale 0 is no longer a refusal (the scale is replaced, not multiplied): out scale 0 with a drop at (10,30) gives 1.333", () => {
+  near(cdrag({ ...K, out: { scale: 0 } }, "out", [10, 30]).scale, 1.333, "scale");
 });
 
 // ================================================================ KE04 snapping an unlocked drag
-const snapC = (turn: number, scale: number, angleStep = 15, scaleStep = 0.05) => ok(fn(api.snapCornerDrag, "snapCornerDrag")({ ok: true, turn, scale }, { angleStep, scaleStep }));
+const snapC = (turn: number, scale: number, angleStep = 15, scaleStep = 0.05) => ok(fn(api.snapCornerDrag, "snapCornerDrag")({ ok: true, turn, scale, capped: false }, { angleStep, scaleStep }));
 
 test("KE04: SCALE_STEP is 0.05", () => {
   assert.equal(api.SCALE_STEP, 0.05);
@@ -414,7 +411,7 @@ test("KE04: a refused drag passes through unchanged, even with bad steps", () =>
 
 test("KE04: a bad step is an error naming the step value, as snapHandleDrag", () => {
   const snap = fn(api.snapCornerDrag, "snapCornerDrag");
-  const good: CornerDrag = { ok: true, turn: 20, scale: 1 };
+  const good: CornerDrag = { ok: true, turn: 20, scale: 1, capped: false };
   const cases: [{ angleStep: number; scaleStep: number }, string][] = [
     [{ angleStep: 0, scaleStep: 0.05 }, "0"], [{ angleStep: -5, scaleStep: 0.05 }, "-5"], [{ angleStep: Number.NaN, scaleStep: 0.05 }, "NaN"],
     [{ angleStep: Number.POSITIVE_INFINITY, scaleStep: 0.05 }, "Infinity"], [{ angleStep: 15, scaleStep: 0 }, "0"],
@@ -427,11 +424,12 @@ test("KE04: a bad step is an error naming the step value, as snapHandleDrag", ()
   }
 });
 
-test("KE03 + KE04 together: dir 0, a = 100, length 13 from 10, out scale 2: raw turn 100, scale 2.6 -> snapped 105, 2.6", () => {
-  // 100 / 15 = 6.67 -> 7 -> 105; 2 * 1.3 = 2.6, 2.6 / 0.05 = 52 -> 2.6.
-  const raw0 = fn(api.dragCornerHandle, "dragCornerHandle")({ ...K, out: { scale: 2 } }, "out", [20, 10], polar(K.at, 100, 13));
+test("KE03 + KE04 together: dir 0, a = 100, length 13: raw turn 100, scale 0.854 -> snapped 105, 0.85", () => {
+  // 100 / 15 = 6.67 -> 7 -> 105. KE15: the 100 degree line from (10,10) meets y = 40 at t = 30 / sin 100 = 30.463 (M.x = 4.71 < 60, s = 55.3 > 0);
+  // scale = 13 / (0.5 * 30.463) = 0.8535 -> 0.854 (uncapped, L < d = 58.3); 0.854 / 0.05 = 17.08 steps -> 17 -> 0.85.
+  const raw0 = fn(api.dragCornerHandle, "dragCornerHandle")(strokeOf({ ...K, out: { scale: 2 } }), 1, "out", polar(K.at, 100, 13));
   const r = ok(fn(api.snapCornerDrag, "snapCornerDrag")(raw0, { angleStep: 15, scaleStep: 0.05 }));
-  near(r.turn, 105, "turn"); near(r.scale, 2.6, "scale");
+  near(r.turn, 105, "turn"); near(r.scale, 0.85, "scale");
 });
 
 // ================================================================ KE05 to KE07 writing in/out

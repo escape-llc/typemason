@@ -1,6 +1,9 @@
 import { isMap, isScalar, isSeq, parseDocument, type Node as YNode } from "yaml";
 import { resolve, type Defs } from "./expr.ts";
 import { parse as parseExpr } from "./expr.parser.js";
+import { PARALLEL } from "./expand.ts";
+
+const DEG = Math.PI / 180;
 
 /** A drop in font units. An omitted axis is "not moved". */
 export interface KnotDrop { x?: number; y?: number }
@@ -298,44 +301,88 @@ const halfTurn = (d: number) => {
   return r <= -180 ? 180 : r + 0;
 };
 
-/** The knot a drag needs: where it is, its dir and tension, and the corner sides as placed (only the fields given). */
-export interface DraggedKnot {
-  at: readonly [number, number]; dir: number; tension: number;
+/** The knot a drag needs: where it is, its dir, its own tension (if any) and the corner sides as placed (only the fields given). */
+export interface DragKnot {
+  at: readonly [number, number]; dir: number; tension?: number;
   in?: { turn?: number; scale?: number }; out?: { turn?: number; scale?: number };
 }
+/** The stroke a drag happens in: its knots, whether it closes, and the stroke's own tension (S). */
+export interface DragStroke { closed: boolean; tension: number; knots: readonly DragKnot[] }
 
-/** Where a dragged handle leaves the knot: its new `dir` and `tension`. Points are in glyph units. */
-export function dragHandle(knot: DraggedKnot, side: "in" | "out", from: readonly [number, number], to: readonly [number, number]):
-  { ok: true; dir: number; tension: number } | { ok: false; error: string } {
-  const len = (p: readonly [number, number]) => Math.hypot(p[0] - knot.at[0], p[1] - knot.at[1]);
-  const lt = len(to), lf = len(from);
-  if (lt === 0) return { ok: false, error: "The handle was dropped on its knot, so it has no direction." };
-  if (lf === 0) return { ok: false, error: "The handle started on its knot, so there is no length to compare." };
-  if (knot.tension === 0) return { ok: false, error: "The knot's tension is 0, so the handle has no length to scale. Edit it in the YAML." };
-  const dx = to[0] - knot.at[0], dy = to[1] - knot.at[1];
+type Found = { ok: true; side: "in" | "out"; angle: number; L: number; d: number; len: number | null; K: DragKnot; S: number }
+  | { ok: false; error: string };
+
+/**
+ * What both drags need (SPEC section 6, inverted): the dropped handle length L, the segment length d, and `len`, the distance
+ * from the dragged knot to where the two tangents meet (null in the fallback: parallel, or the meeting is not ahead of both knots).
+ */
+function findSegment(stroke: DragStroke, index: number, side: "in" | "out", to: readonly [number, number]): Found {
+  const n = stroke.knots.length;
+  const K = Number.isInteger(index) && index >= 0 && index < n ? stroke.knots[index] : undefined;
+  if (!K) return { ok: false, error: `There is no knot ${String(index)}: expected an index from 0 to ${n - 1}.` };
+  const other = side === "out" ? (index + 1 < n ? index + 1 : stroke.closed ? 0 : -1) : (index > 0 ? index - 1 : stroke.closed ? n - 1 : -1);
+  if (other < 0) return { ok: false, error: `Knot ${index} has no ${side} side: the ${side === "in" ? "first" : "last"} knot of an open stroke has no segment on that side.` };
+  if (!Number.isFinite(to[0]) || !Number.isFinite(to[1])) return { ok: false, error: "The handle was dropped at a point that is not a finite position." };
+  const dx = to[0] - K.at[0], dy = to[1] - K.at[1];
+  const L = Math.hypot(dx, dy);
+  if (L === 0) return { ok: false, error: "The handle was dropped on its knot, so it has no direction." };
+  const O = stroke.knots[other]!;
+  const d = Math.hypot(O.at[0] - K.at[0], O.at[1] - K.at[1]);
+  if (d === 0) return { ok: false, error: `Knots ${index} and ${other} are on the same point, so the segment has no length and the handle has no length to set.` };
   const angle = (Math.atan2(side === "out" ? dy : -dy, side === "out" ? dx : -dx) * 180) / Math.PI;
+  const u = (deg: number): [number, number] => [Math.cos(deg * DEG), Math.sin(deg * DEG)];
+  const cross = (a: readonly [number, number], b: readonly [number, number]) => a[0] * b[1] - a[1] * b[0];
+  // P -> Q is the segment in travel order. The dragged knot is P for `out` and Q for `in`.
+  const P = side === "out" ? K : O, Q = side === "out" ? O : K;
+  const tP = u(side === "out" ? angle : P.dir + (P.out?.turn ?? 0)), tQ = u(side === "out" ? Q.dir + (Q.in?.turn ?? 0) : angle);
+  const den = cross(tP, tQ);
+  let len: number | null = null;
+  if (Math.abs(den) >= PARALLEL) {
+    const pq: [number, number] = [Q.at[0] - P.at[0], Q.at[1] - P.at[1]];
+    const t = cross(pq, tQ) / den, s = cross(tP, pq) / den;
+    // A distance within rounding of 0 is "the lines meet at the knot": the fallback, as the hand derivation says (and no huge tension).
+    if (t > 1e-9 && s > 1e-9) len = side === "out" ? t : s;
+  }
+  return { ok: true, side, angle, L, d, len, K, S: stroke.tension };
+}
+
+const FALLBACK_S = (S: number) => `The segment's tangents are parallel or do not meet ahead of both knots, so its handle follows d/3 scaled by tension / the stroke's tension; the stroke's tension is ${S}, so expected a stroke tension above 0.`;
+
+/**
+ * Where a dragged handle leaves the knot: its new `dir` and the `tension` that makes the handle as long as it was dropped (SPEC
+ * section 6, inverted). A handle is at most the segment length d: past it, the smallest tension that reaches d, with `capped`.
+ */
+export function dragHandle(stroke: DragStroke, index: number, side: "in" | "out", to: readonly [number, number]):
+  { ok: true; dir: number; tension: number; capped: boolean } | { ok: false; error: string } {
+  const f = findSegment(stroke, index, side, to);
+  if (!f.ok) return f;
+  const c = f.K[side]?.scale ?? 1;
+  if (c === 0) return { ok: false, error: `The ${side} side's scale is 0, so no tension changes the handle. Expected a scale above 0; edit it in the YAML.` };
+  if (f.len === null && !(f.S > 0)) return { ok: false, error: FALLBACK_S(f.S) };
+  const capped = f.L >= f.d;
+  const reach = Math.min(f.L, f.d);
+  const tension = f.len !== null ? reach / (c * f.len) : (reach * f.S) / (c * (f.d / 3));
   // A corner side's handle points along dir + turn, so the knot's dir is the handle angle minus the dragged side's turn.
-  return { ok: true, dir: normDir(angle - (knot[side]?.turn ?? 0)), tension: round3((knot.tension * lt) / lf) };
+  return { ok: true, dir: normDir(f.angle - (f.K[side]?.turn ?? 0)), tension: round3(tension), capped };
 }
 
 /** Where an unlocked drag leaves the handle: the dragged side's new `turn` (in (-180, 180]) and `scale`. */
-export type CornerDrag = { ok: true; turn: number; scale: number } | { ok: false; error: string };
+export type CornerDrag = { ok: true; turn: number; scale: number; capped: boolean } | { ok: false; error: string };
 
 /**
  * Drag a handle with the tangents unlocked: the knot's `dir` and `tension` stay, the dragged side's `turn` follows the handle's
- * angle and its `scale` the handle's length (relative to the side's scale, else 1). Points are in glyph units.
+ * angle and its `scale` makes the handle as long as it was dropped (capped at the segment length d, with `capped`).
  */
-export function dragCornerHandle(knot: DraggedKnot, side: "in" | "out", from: readonly [number, number], to: readonly [number, number]): CornerDrag {
-  const len = (p: readonly [number, number]) => Math.hypot(p[0] - knot.at[0], p[1] - knot.at[1]);
-  const lt = len(to), lf = len(from);
-  if (lt === 0) return { ok: false, error: "The handle was dropped on its knot, so it has no direction." };
-  if (lf === 0) return { ok: false, error: "The handle started on its knot, so there is no length to compare." };
-  if (knot.tension === 0) return { ok: false, error: "The knot's tension is 0, so the handle has no length to scale. Edit it in the YAML." };
-  const base = knot[side]?.scale ?? 1;
-  if (base === 0) return { ok: false, error: `The ${side} side's scale is 0, so the handle has no length to scale. Edit it in the YAML.` };
-  const dx = to[0] - knot.at[0], dy = to[1] - knot.at[1];
-  const angle = (Math.atan2(side === "out" ? dy : -dy, side === "out" ? dx : -dx) * 180) / Math.PI;
-  return { ok: true, turn: halfTurn(angle - knot.dir), scale: round3((base * lt) / lf) };
+export function dragCornerHandle(stroke: DragStroke, index: number, side: "in" | "out", to: readonly [number, number]): CornerDrag {
+  const f = findSegment(stroke, index, side, to);
+  if (!f.ok) return f;
+  const T = f.K.tension ?? stroke.tension;
+  if (T === 0) return { ok: false, error: "The knot's tension is 0, so no scale changes the handle. Expected a tension above 0; edit it in the YAML." };
+  if (f.len === null && !(f.S > 0)) return { ok: false, error: FALLBACK_S(f.S) };
+  const capped = f.L >= f.d;
+  const reach = Math.min(f.L, f.d);
+  const scale = f.len !== null ? reach / (T * f.len) : (reach * f.S) / (T * (f.d / 3));
+  return { ok: true, turn: halfTurn(f.angle - f.K.dir), scale: round3(scale), capped };
 }
 
 /** The angle steps offered in the editor, in degrees, and the one used until the person picks another. */
@@ -348,6 +395,8 @@ export type Snapped = { ok: true; value: number } | { ok: false; error: string }
 const badStep = (step: number): Snapped | null => (Number.isFinite(step) && step > 0 ? null : { ok: false, error: `The snap step ${String(step)} must be a number above 0.` });
 /** Nearest whole step, a tie going up. */
 const nearest = (v: number, step: number) => Math.floor(v / step + 0.5) * step;
+/** Smallest whole step at or above v (v is rounded to 3 decimals first, so an exact multiple stays). */
+const ceilStep = (v: number, step: number) => Math.ceil(Number((round3(v) / step).toFixed(6))) * step;
 
 /** Snap a direction to the nearest multiple of `step` degrees, in [0,360) (360 becomes 0), at 3 decimals. */
 export function snapDir(dir: number, step: number): Snapped {
@@ -357,10 +406,10 @@ export function snapDir(dir: number, step: number): Snapped {
 }
 
 /** Snap a tension to the nearest multiple of `step`, at 3 decimals. Never below one step: a tension of 0 could not be dragged again. */
-export function snapTension(tension: number, step: number): Snapped {
+export function snapTension(tension: number, step: number, capped = false): Snapped {
   const bad = badStep(step);
   if (bad) return bad;
-  return { ok: true, value: Math.max(round3(step), round3(nearest(tension, step))) };
+  return { ok: true, value: Math.max(round3(step), round3(capped ? ceilStep(tension, step) : nearest(tension, step))) };
 }
 
 /** An unlocked drag's corner side scale always moves in whole steps of this size. */
@@ -373,7 +422,9 @@ export function snapCornerDrag(drag: CornerDrag, steps: { angleStep: number; sca
     const bad = badStep(step);
     if (bad && !bad.ok) return bad;
   }
-  return { ok: true, turn: halfTurn(nearest(drag.turn, steps.angleStep)), scale: Math.max(round3(steps.scaleStep), round3(nearest(drag.scale, steps.scaleStep))) };
+  const scale = snapTension(drag.scale, steps.scaleStep, drag.capped);
+  if (!scale.ok) return scale;
+  return { ok: true, turn: halfTurn(nearest(drag.turn, steps.angleStep)), scale: scale.value, capped: drag.capped };
 }
 
 /** Snap the result of `dragHandle`. A refused drag passes through unchanged. */
@@ -381,7 +432,7 @@ export function snapHandleDrag(drag: ReturnType<typeof dragHandle>, steps: { ang
   if (!drag.ok) return drag;
   const d = snapDir(drag.dir, steps.angleStep);
   if (!d.ok) return d;
-  const t = snapTension(drag.tension, steps.tensionStep);
+  const t = snapTension(drag.tension, steps.tensionStep, drag.capped);
   if (!t.ok) return t;
-  return { ok: true, dir: d.value, tension: t.value };
+  return { ok: true, dir: d.value, tension: t.value, capped: drag.capped };
 }

@@ -110,14 +110,14 @@ for (const bad of [0, -15, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE
 }
 
 test("snapHandleDrag: snaps both numbers of an ok result (dir 20, tension 0.5833 with steps 15 and 0.05 -> dir 15, tension 0.6)", () => {
-  const r = k.snapHandleDrag({ ok: true, dir: 20, tension: 0.5833 }, { angleStep: 15, tensionStep: 0.05 });
-  assert.deepEqual(r, { ok: true, dir: 15, tension: 0.6 });
+  const r = k.snapHandleDrag({ ok: true, dir: 20, tension: 0.5833, capped: false }, { angleStep: 15, tensionStep: 0.05 });
+  assert.deepEqual(r, { ok: true, dir: 15, tension: 0.6, capped: false });
 });
 
 test("snapHandleDrag: wraps, floors the tension at one step, and honours the chosen steps", () => {
-  assert.deepEqual(k.snapHandleDrag({ ok: true, dir: 352.6, tension: 0.01 }, { angleStep: 15, tensionStep: 0.05 }), { ok: true, dir: 0, tension: 0.05 });
-  assert.deepEqual(k.snapHandleDrag({ ok: true, dir: 22, tension: 1.237 }, { angleStep: 5, tensionStep: 0.05 }), { ok: true, dir: 20, tension: 1.25 });
-  assert.deepEqual(k.snapHandleDrag({ ok: true, dir: 30, tension: 0.5 }, { angleStep: 45, tensionStep: 0.25 }), { ok: true, dir: 45, tension: 0.5 });
+  assert.deepEqual(k.snapHandleDrag({ ok: true, dir: 352.6, tension: 0.01, capped: false }, { angleStep: 15, tensionStep: 0.05 }), { ok: true, dir: 0, tension: 0.05, capped: false });
+  assert.deepEqual(k.snapHandleDrag({ ok: true, dir: 22, tension: 1.237, capped: false }, { angleStep: 5, tensionStep: 0.05 }), { ok: true, dir: 20, tension: 1.25, capped: false });
+  assert.deepEqual(k.snapHandleDrag({ ok: true, dir: 30, tension: 0.5, capped: false }, { angleStep: 45, tensionStep: 0.25 }), { ok: true, dir: 45, tension: 0.5, capped: false });
 });
 
 test("snapHandleDrag: an {ok:false} drag passes through unchanged (even with invalid steps)", () => {
@@ -127,7 +127,7 @@ test("snapHandleDrag: an {ok:false} drag passes through unchanged (even with inv
 });
 
 test("snapHandleDrag: invalid steps refuse, naming the step value", () => {
-  const ok = { ok: true, dir: 20, tension: 0.5 };
+  const ok = { ok: true, dir: 20, tension: 0.5, capped: false };
   for (const [s, shown] of [[{ angleStep: 0, tensionStep: 0.05 }, "0"], [{ angleStep: -5, tensionStep: 0.05 }, "-5"], [{ angleStep: Number.NaN, tensionStep: 0.05 }, "NaN"], [{ angleStep: 15, tensionStep: 0 }, "0"], [{ angleStep: 15, tensionStep: -0.05 }, "-0.05"], [{ angleStep: 15, tensionStep: Number.POSITIVE_INFINITY }, "Infinity"]] as const) {
     const r = k.snapHandleDrag(ok, s);
     assert.equal(r.ok, false, JSON.stringify(s));

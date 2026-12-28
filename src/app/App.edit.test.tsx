@@ -63,8 +63,8 @@ function stubSvg() {
 const knot = (n: number) => screen.getByTestId(`edit-knot-body-${n}`);
 const status = () => screen.getByTestId("edit-status").textContent;
 
-/** Select the head knot, then drag its out handle straight "up" (font +y) to twice its distance from the knot: dir 90, tension x2. */
-function dragHeadOut(): number {
+/** Select the head knot, then drag its out handle straight "up" (font +y) to twice its distance from the knot: dir 90. Returns the knot, the drop length L and the tension before. */
+function dragHeadOut(): { before: number; k: { x: number; y: number }; L: number } {
   const { svg, client } = stubSvg();
   const k = { x: num(knot(0), "cx"), y: num(knot(0), "cy") };
   const p = client(k.x, k.y);
@@ -78,7 +78,7 @@ function dragHeadOut(): number {
   fireEvent.pointerDown(h, { pointerId: 1, ...client(hp.x, hp.y) });
   fireEvent.pointerMove(svg, { pointerId: 1, ...client(to.x, to.y) });
   fireEvent.pointerUp(svg, { pointerId: 1, ...client(to.x, to.y) });
-  return before;
+  return { before, k, L: 2 * d };
 }
 const panelTension = () => Number(/tension (\d+\.\d+)/.exec(screen.getByTestId("edit-panel-knot").textContent!)![1]);
 
@@ -154,12 +154,15 @@ describe("Edit screen in the app", () => {
     await waitFor(() => expect(screen.queryByTestId("edit-canvas")).toBeNull());
   });
 
-  it("dragging the head's out handle then Save writes glyphs/C_.yaml once: head dir 90, tension doubled, nothing else changed", async () => {
+  it("dragging the head's out handle then Save writes glyphs/C_.yaml once: head dir 90, tension puts the handle at the drop (KE14), nothing else changed", async () => {
     const writeSource = vi.fn<Writer>().mockResolvedValue();
     render(<App launcher={launcher(writeSource)} />);
     await screen.findByTestId("count-Part");
     openEditor();
-    const before = dragHeadOut();
+    const { before, k, L } = dragHeadOut();
+    // The editor re-inspected the new text with the real compiler: the out handle is now drawn where the written tension puts it.
+    const hNew = screen.getByTestId("edit-handle-out");
+    const dist = Math.hypot(num(hNew, "cx") - k.x, num(hNew, "cy") - k.y);
     expect(status()).toBe("Unsaved changes");
     expect(writeSource).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -170,7 +173,15 @@ describe("Edit screen in the app", () => {
     const now = parse(out) as typeof was;
     const wk = was.spec.use[0]!.with.knots, nk = now.spec.use[0]!.with.knots;
     expect(nk[0]!.dir).toBe(90);
-    expect(Math.abs((nk[0]!.tension as number) - 2 * before)).toBeLessThan(0.0025);
+    // KE14 chose real geometry over the old ratio (not asserted: 2 * before). Its meaning: the written tension makes the real handle end at the drop
+    // (distance L along dir 90). Snapping the tension to 0.05 moves the end by at most 0.025 * t = 0.025 * L / tension, so allow 3 % of L / tension.
+    // If the drop is past the segment length d the handle is capped at d (shorter than L); then the handle grew but stays no longer than L.
+    const T = nk[0]!.tension as number;
+    expect(before).toBeGreaterThan(0);
+    expect(num(hNew, "cx")).toBeCloseTo(k.x, 1);
+    expect(dist).toBeGreaterThan(0);
+    if (dist < L - 0.03 * L / T) expect(dist).toBeLessThan(L); // capped: strictly shorter than the drop
+    else expect(Math.abs(dist - L)).toBeLessThanOrEqual(0.03 * L / T);
     expect(nk.slice(1)).toEqual(wk.slice(1));
     expect({ ...nk[0], dir: 0, tension: 0 }).toEqual({ ...wk[0], dir: 0, tension: 0 });
     expect(out.split("\n").length).toBe(ORIGINAL.split("\n").length);
