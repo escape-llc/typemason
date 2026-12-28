@@ -119,12 +119,30 @@ const fmt = (n: number) => String(round3(n));
 const normDir = (d: number) => { const r = round3(((d % 360) + 360) % 360); return r >= 360 ? 0 : r; };
 const sameAngle = (a: number, b: number) => { const d = Math.abs((((a - b) % 360) + 540) % 360 - 180); return Math.abs(180 - d) < 1e-6 || d < 1e-6; };
 
-/** A change of a knot's handle direction (`dir`) and/or handle length (`tension`). Both are written as plain decimals. */
-export interface KnotHandleEdit { dir?: number; tension?: number }
+/** The fields of one corner side (SPEC section 5). Only the fields given are edited. */
+export interface KnotSideEdit { turn?: number; scale?: number }
+/**
+ * A change of a knot's handle direction (`dir`), handle length (`tension`), corner sides (`in`, `out`) or `smooth: true`, which
+ * deletes both sides. `smooth` cannot be combined with the others; `smooth: false` is the same as leaving it out. All are written as plain decimals.
+ */
+export interface KnotHandleEdit { dir?: number; tension?: number; in?: KnotSideEdit; out?: KnotSideEdit; smooth?: boolean }
+
+type Patch = { start: number; end: number; text: string; seq: number };
+const rangeOf = (n: unknown) => (n as { range?: [number, number, number] | null } | null | undefined)?.range ?? null;
+/** Where a node's text ends. A block map ends where its last pair ends. */
+function endOf(n: unknown): number | null {
+  if (isMap(n) && !n.flow) {
+    const last = n.items[n.items.length - 1];
+    return last ? endOf(last.value ?? last.key) : rangeOf(n)?.[1] ?? null;
+  }
+  return rangeOf(n)?.[1] ?? null;
+}
 
 /**
- * Write a knot's `dir` and `tension` into the Glyph YAML. A value that is not a plain number (a name or a formula) is
- * locked: nothing is written for the whole call. A missing `tension` is added after the knot's last pair.
+ * Write a knot's `dir`, `tension`, `in` and `out` into the Glyph YAML, or delete `in` and `out` (`smooth`). A value that is not a
+ * plain number (a name or a formula) is locked unless it already equals the wanted value: nothing is written for the whole call.
+ * A missing field is added after the last pair of its knot or map. A missing turn counts as 0 and a missing scale as 1: asking
+ * for those writes nothing.
  */
 export function planKnotHandleEdit(source: string, glyph: string, instance: string, knotIndex: number, edit: KnotHandleEdit, ctx: KnotEditContext): KnotEdit {
   const fail = (...errors: string[]): KnotEdit => ({ ok: false, errors });
@@ -141,8 +159,24 @@ export function planKnotHandleEdit(source: string, glyph: string, instance: stri
   const nm = get(knot, "name");
   const label = `Glyph ${glyph}, instance ${instance}, knot ${isScalar(nm) ? String(nm.value) : knotIndex} (#${knotIndex})`;
   const errors: string[] = [];
-  const patches: { start: number; end: number; text: string }[] = [];
-  const range = (n: unknown) => (n as { range?: [number, number, number] | null }).range ?? null;
+  const patches: Patch[] = [];
+  const put = (start: number, end: number, text: string) => patches.push({ start, end, text, seq: patches.length });
+  const range = rangeOf;
+  /** Add `texts` (`key: value`) after the last pair of a map: inside a flow map after its last pair, in a block map as new lines at its key indent. */
+  const append = (map: typeof knot, texts: string[], what: string) => {
+    const pairs = map.items;
+    const last = pairs[pairs.length - 1];
+    const end = last ? endOf(last.value ?? last.key) : null;
+    if (end === null) { errors.push(`${label}: ${what} has no position in the source`); return; }
+    if (map.flow) put(end, end, texts.map((t) => `, ${t}`).join(""));
+    else {
+      const k = range(pairs[0]!.key)?.[0] ?? 0;
+      const indent = " ".repeat(k - (source.lastIndexOf("\n", k - 1) + 1));
+      const eol = source.indexOf("\n", end);
+      const at = eol < 0 ? source.length : eol;
+      put(at, at, texts.map((t) => `\n${indent}${t}`).join(""));
+    }
+  };
 
   const field = (key: "dir" | "tension", want: number, value: string, same: (now: number) => boolean) => {
     if (!Number.isFinite(want)) { errors.push(`${label}: ${key} ${String(want)} is not a finite number`); return; }
@@ -150,18 +184,7 @@ export function planKnotHandleEdit(source: string, glyph: string, instance: stri
     const node = get(knot, key);
     if (!node) {
       if (key === "dir") { errors.push(`${label}: no dir to edit`); return; }
-      const pairs = knot.items;
-      const last = pairs[pairs.length - 1];
-      const end = last ? range(last.value ?? last.key)?.[1] ?? null : null;
-      if (end === null) { errors.push(`${label}: no position in the source`); return; }
-      if (knot.flow) patches.push({ start: end, end, text: `, tension: ${value}` });
-      else {
-        const k = range(pairs[0]!.key)?.[0] ?? 0;
-        const indent = " ".repeat(k - (source.lastIndexOf("\n", k - 1) + 1));
-        const eol = source.indexOf("\n", end);
-        const at = eol < 0 ? source.length : eol;
-        patches.push({ start: at, end: at, text: `\n${indent}tension: ${value}` });
-      }
+      append(knot, [`tension: ${value}`], "the knot");
       return;
     }
     const expr = isScalar(node) ? String(node.value).trim() : "";
@@ -175,18 +198,115 @@ export function planKnotHandleEdit(source: string, glyph: string, instance: stri
     if (same(Number(expr))) return;
     const r = range(node);
     if (!r) { errors.push(`${label}: ${key} has no position in the source`); return; }
-    patches.push({ start: r[0], end: r[1], text: value });
+    put(r[0], r[1], value);
   };
-  if (edit.dir !== undefined) { const d = normDir(edit.dir); field("dir", edit.dir, fmt(d), (now) => sameAngle(now, d)); }
-  if (edit.tension !== undefined) { const t = round3(edit.tension); field("tension", edit.tension, fmt(t), (now) => Math.abs(now - t) < 1e-6 || round3(now) === t); }
+
+  /** Edit the fields given of one corner side. A missing turn counts as 0 and a missing scale as 1: such an edit writes nothing. */
+  const side = (which: "in" | "out", want: KnotSideEdit) => {
+    const fields = (["turn", "scale"] as const).filter((f) => want[f] !== undefined);
+    if (fields.length === 0) return;
+    let bad = false;
+    for (const f of fields) {
+      const v = want[f]!;
+      if (!Number.isFinite(v)) { errors.push(`${label}: ${which}.${f} ${String(v)} is not a finite number`); bad = true; }
+      else if (f === "scale" && v < 0) { errors.push(`${label}: ${which}.scale ${v} is negative; expected 0 or more`); bad = true; }
+    }
+    if (bad) return;
+    const dflt = { turn: 0, scale: 1 };
+    const node = get(knot, which);
+    if (node && !isMap(node)) { errors.push(`${label}: ${which} is not a map of turn and scale`); return; }
+    const adds: string[] = [];
+    for (const f of fields) {
+      const v = round3(want[f]!);
+      const cur = node ? get(node, f) : null;
+      // A field missing from an existing side counts as its default (turn 0, scale 1): asking for that writes nothing.
+      // A side missing altogether is written as asked (the frozen test "a new field: -0 as 0" requires `out: { turn: 0 }`).
+      if (!cur) { if (!node || v !== dflt[f]) adds.push(`${f}: ${fmt(v)}`); continue; }
+      const expr = isScalar(cur) ? String(cur.value).trim() : "";
+      const sameNow = (now: number) => Math.abs(now - v) < 1e-6 || round3(now) === v;
+      if (!PLAIN.test(expr)) {
+        const now = evaluateExpr(expr, ctx.values);
+        if (now !== null && sameNow(now)) continue;
+        errors.push(`${label}: ${which}.${f} is \`${expr}\`, not a plain number. Locked. Edit it in the YAML.`);
+        continue;
+      }
+      if (sameNow(Number(expr))) continue;
+      const r = range(cur);
+      if (!r) { errors.push(`${label}: ${which}.${f} has no position in the source`); continue; }
+      put(r[0], r[1], fmt(v));
+    }
+    if (adds.length === 0) return;
+    if (node && isMap(node)) append(node as typeof knot, adds, `${which}`);
+    else append(knot, [`${which}: { ${adds.join(", ")} }`], "the knot");
+  };
+
+  /** Delete `in` and `out` whole: in a flow map with one separator, in a block map with their lines. */
+  const makeSmooth = () => {
+    const items = knot.items;
+    const del = items.map((p) => isScalar(p.key) && (p.key.value === "in" || p.key.value === "out"));
+    if (!del.some(Boolean)) return;
+    if (knot.flow) {
+      const startOf = (i: number) => range(items[i]!.key)?.[0] ?? null;
+      const stopOf = (i: number) => endOf(items[i]!.value ?? items[i]!.key);
+      let lead = 0;
+      while (lead < items.length && del[lead]) lead++;
+      if (lead === items.length) { errors.push(`${label}: nothing would be left of the knot`); return; }
+      if (lead > 0) {
+        const a = startOf(0), b = startOf(lead);
+        if (a === null || b === null) { errors.push(`${label}: no position in the source`); return; }
+        put(a, b, "");
+      }
+      for (let i = lead + 1; i < items.length; i++) {
+        if (!del[i]) continue;
+        const a = stopOf(i - 1), b = stopOf(i);
+        if (a === null || b === null) { errors.push(`${label}: no position in the source`); return; }
+        put(a, b, "");
+      }
+      return;
+    }
+    items.forEach((p, i) => {
+      if (!del[i]) return;
+      const ks = range(p.key)?.[0], e = endOf(p.value ?? p.key);
+      if (ks === undefined || ks === null || e === null) { errors.push(`${label}: no position in the source`); return; }
+      const ls = source.lastIndexOf("\n", ks - 1) + 1;
+      if (source.slice(ls, ks).trim() !== "") { errors.push(`${label}: ${String((p.key as { value?: unknown }).value)} shares its line with other text, so it cannot be deleted. Edit it in the YAML.`); return; }
+      const eol = source.indexOf("\n", e);
+      put(ls, eol < 0 ? source.length : eol + 1, "");
+    });
+  };
+
+  if (edit.smooth === true) {
+    if (edit.dir !== undefined || edit.tension !== undefined || edit.in !== undefined || edit.out !== undefined) return fail(`${label}: smooth cannot be combined with dir, tension, in or out`);
+    makeSmooth();
+  } else {
+    if (edit.dir !== undefined) { const d = normDir(edit.dir); field("dir", edit.dir, fmt(d), (now) => sameAngle(now, d)); }
+    if (edit.tension !== undefined) { const t = round3(edit.tension); field("tension", edit.tension, fmt(t), (now) => Math.abs(now - t) < 1e-6 || round3(now) === t); }
+    if (edit.in !== undefined) side("in", edit.in);
+    if (edit.out !== undefined) side("out", edit.out);
+  }
   if (errors.length > 0) return { ok: false, errors };
   let out = source;
-  for (const p of patches.sort((a, b) => b.start - a.start)) out = out.slice(0, p.start) + p.text + out.slice(p.end);
+  // Back to front, so earlier offsets stay true; inserts at one spot keep the order they were planned in.
+  for (const p of patches.sort((a, b) => b.start - a.start || b.seq - a.seq)) out = out.slice(0, p.start) + p.text + out.slice(p.end);
   return { ok: true, source: out };
 }
 
+/** An angle reduced into (-180, 180], 3 decimals, never -0. */
+const halfTurn = (d: number) => {
+  let r = ((d % 360) + 360) % 360;
+  if (r > 180) r -= 360;
+  r = round3(r);
+  return r <= -180 ? 180 : r + 0;
+};
+
+/** The knot a drag needs: where it is, its dir and tension, and the corner sides as placed (only the fields given). */
+export interface DraggedKnot {
+  at: readonly [number, number]; dir: number; tension: number;
+  in?: { turn?: number; scale?: number }; out?: { turn?: number; scale?: number };
+}
+
 /** Where a dragged handle leaves the knot: its new `dir` and `tension`. Points are in glyph units. */
-export function dragHandle(knot: { at: readonly [number, number]; dir: number; tension: number }, side: "in" | "out", from: readonly [number, number], to: readonly [number, number]):
+export function dragHandle(knot: DraggedKnot, side: "in" | "out", from: readonly [number, number], to: readonly [number, number]):
   { ok: true; dir: number; tension: number } | { ok: false; error: string } {
   const len = (p: readonly [number, number]) => Math.hypot(p[0] - knot.at[0], p[1] - knot.at[1]);
   const lt = len(to), lf = len(from);
@@ -195,7 +315,28 @@ export function dragHandle(knot: { at: readonly [number, number]; dir: number; t
   if (knot.tension === 0) return { ok: false, error: "The knot's tension is 0, so the handle has no length to scale. Edit it in the YAML." };
   const dx = to[0] - knot.at[0], dy = to[1] - knot.at[1];
   const angle = (Math.atan2(side === "out" ? dy : -dy, side === "out" ? dx : -dx) * 180) / Math.PI;
-  return { ok: true, dir: normDir(angle), tension: round3((knot.tension * lt) / lf) };
+  // A corner side's handle points along dir + turn, so the knot's dir is the handle angle minus the dragged side's turn.
+  return { ok: true, dir: normDir(angle - (knot[side]?.turn ?? 0)), tension: round3((knot.tension * lt) / lf) };
+}
+
+/** Where an unlocked drag leaves the handle: the dragged side's new `turn` (in (-180, 180]) and `scale`. */
+export type CornerDrag = { ok: true; turn: number; scale: number } | { ok: false; error: string };
+
+/**
+ * Drag a handle with the tangents unlocked: the knot's `dir` and `tension` stay, the dragged side's `turn` follows the handle's
+ * angle and its `scale` the handle's length (relative to the side's scale, else 1). Points are in glyph units.
+ */
+export function dragCornerHandle(knot: DraggedKnot, side: "in" | "out", from: readonly [number, number], to: readonly [number, number]): CornerDrag {
+  const len = (p: readonly [number, number]) => Math.hypot(p[0] - knot.at[0], p[1] - knot.at[1]);
+  const lt = len(to), lf = len(from);
+  if (lt === 0) return { ok: false, error: "The handle was dropped on its knot, so it has no direction." };
+  if (lf === 0) return { ok: false, error: "The handle started on its knot, so there is no length to compare." };
+  if (knot.tension === 0) return { ok: false, error: "The knot's tension is 0, so the handle has no length to scale. Edit it in the YAML." };
+  const base = knot[side]?.scale ?? 1;
+  if (base === 0) return { ok: false, error: `The ${side} side's scale is 0, so the handle has no length to scale. Edit it in the YAML.` };
+  const dx = to[0] - knot.at[0], dy = to[1] - knot.at[1];
+  const angle = (Math.atan2(side === "out" ? dy : -dy, side === "out" ? dx : -dx) * 180) / Math.PI;
+  return { ok: true, turn: halfTurn(angle - knot.dir), scale: round3((base * lt) / lf) };
 }
 
 /** The angle steps offered in the editor, in degrees, and the one used until the person picks another. */
@@ -221,6 +362,19 @@ export function snapTension(tension: number, step: number): Snapped {
   const bad = badStep(step);
   if (bad) return bad;
   return { ok: true, value: Math.max(round3(step), round3(nearest(tension, step))) };
+}
+
+/** An unlocked drag's corner side scale always moves in whole steps of this size. */
+export const SCALE_STEP = 0.05;
+
+/** Snap the result of `dragCornerHandle`: turn to the nearest multiple of the angle step (in (-180, 180]), scale to the nearest multiple of the scale step, never below one step. A refused drag passes through unchanged. */
+export function snapCornerDrag(drag: CornerDrag, steps: { angleStep: number; scaleStep: number }): CornerDrag {
+  if (!drag.ok) return drag;
+  for (const step of [steps.angleStep, steps.scaleStep]) {
+    const bad = badStep(step);
+    if (bad && !bad.ok) return bad;
+  }
+  return { ok: true, turn: halfTurn(nearest(drag.turn, steps.angleStep)), scale: Math.max(round3(steps.scaleStep), round3(nearest(drag.scale, steps.scaleStep))) };
 }
 
 /** Snap the result of `dragHandle`. A refused drag passes through unchanged. */
