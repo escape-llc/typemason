@@ -111,6 +111,15 @@ Started 2026-12-20 from SPEC.md, AGENTS.md and the contracts of issues #11 and #
 | J01 | job runner | Every job ends with exactly one `JobResult`, last. Event `seq` runs 0,1,2,... and `progress` stays in [0,1] and never decreases. A throwing handler, an unknown kind or a duplicate live id gives `ok:false`, never a rejection. `cancel` of a live job gives `cancelled:true`, `ok:false`; of an unknown or finished id gives false | SPEC §14.1; issue #84 contract | `src/core/jobs.test.ts` | |
 | J02 | Node jobs | `check`, `export` and `compile` report phases in order (check, export, build, proof), outputs as sorted workspace-relative paths of files that exist, and every failure as a diagnostic; a broken foundry stops after check. Results are plain JSON | SPEC §14.1; issue #84 contract | `tools/jobs.test.ts` | |
 
+## App navigation (`src/app/navHistory.ts`; issue #122)
+
+| ID | Object | Law | Source outside the code | Coverage | Backlog |
+|---|---|---|---|---|---|
+| N01 | `navigate`, `goBack`, `goForward` | `navigate` then `goBack` returns to the previous current location; `goBack` then `goForward` returns to the same history (inverses where defined) | owner choice (App navigation history); issue #122 | `navHistory.test.ts` | |
+| N02 | `navigate` | `navigate` after going back drops every forward entry; `canGoForward` is then false | owner choice (App navigation history); issue #122 | `navHistory.test.ts` | |
+| N03 | `navigate`, `sameLocation` | No two adjacent entries are the same location; navigating to the current location is a no-op (same object) | owner choice (App navigation history); issue #122 | `navHistory.test.ts` | |
+| N04 | `NavHistory` | The history never exceeds `HISTORY_LIMIT` (100) entries and the index is always in range; no function mutates its input (the limit of 100 is unsourced, the arbiter's choice) | owner choice (App navigation history); issue #122 | `navHistory.test.ts` | |
+
 ## Narration only (not laws)
 
 Behaviour a test pins because the code does it today, with no source outside the code. These catch regressions but never set a Coverage entry.
