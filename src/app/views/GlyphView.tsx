@@ -2,7 +2,8 @@
 import { useRef, useState } from "react";
 import { Layers, ListChecks, ListTree, PencilRuler, Shapes, Stethoscope } from "lucide-react";
 import { PageHeading } from "./PageHeading.tsx";
-import { Accordion, Alert, Button, Checkbox, Content, HStack, Switch, Text, Toggle, ToggleGroup, VStack } from "#toolcrib";
+import { Accordion, Alert, Button, Checkbox, HStack, Switch, Text, Toggle, ToggleGroup, VStack } from "#toolcrib";
+import { DrawingRow, PanelToggle, SidePanel, ZoomControls, areaStyle, pageStyle, useDrawingView, useSidePanel } from "./DrawingViewport.tsx";
 import type { Inspected } from "@core/index.ts";
 import { LAYERS, centreLinePath, contourPath, glyphBox, glyphColors, layersKey, parseLayers, type LayerId } from "./glyphview.ts";
 import { GuideLegend, GuideLines, HALO, portGroups } from "./GlyphGuides.tsx";
@@ -35,6 +36,9 @@ export function GlyphView({ font, glyph, masters, inspect, workspace, storage, e
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   const ins = inspect(master);
   const box = glyphBox(ins);
+  const vp = useDrawingView(box);
+  const panel = useSidePanel(store, workspace);
+  const { px } = vp;
   const toggle = (id: LayerId, on: boolean) => {
     const next = { ...layers, [id]: on };
     setLayers(next);
@@ -65,15 +69,20 @@ export function GlyphView({ font, glyph, masters, inspect, workspace, storage, e
     setErrors(result.ok ? [] : result.errors);
   };
   return (
-    <Content gap="md">
+    // Raw column: it must fill the height the page gives it so the drawing can; toolcrib has no such surface. Theme variables only.
+    <div style={pageStyle}>
       <PageHeading icon={Shapes}>Glyph {glyph} ({font})</PageHeading>
-      {onEdit && <HStack><Button variant="outline" size="sm" leadingIcon={<PencilRuler aria-hidden size={14} />} onClick={onEdit}>Edit</Button></HStack>}
-      {masters.length > 1 && (
-        <ToggleGroup aria-label="Master" type="single" value={master} onChange={(v) => { const n = Array.isArray(v) ? v[0] : v; if (n) { setMaster(n); setSelected(null); } }} options={masters.map((m) => ({ value: m, label: m }))} />
-      )}
-      {/* toolcrib has no fixed-size surface: a raw box keeps the drawing from shrinking in the flex column. Theme variables only. */}
-      <div data-testid="drawing-area" style={{ userSelect: "none", width: "100%", height: "24rem", minHeight: "24rem", flexShrink: 0, background: "var(--ai-bg-surface)", border: "0.0625rem solid var(--ai-border)", borderRadius: "var(--ai-radius-sm)" }}>
-          <svg role="img" onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => setBoth(null)} aria-label={`${glyph} ${master}`} viewBox={`${box.x} ${-(box.y + box.h)} ${box.w} ${box.h}`} width="100%" height="100%">
+      <HStack gap="md" align="center" wrap>
+        {onEdit && <Button variant="outline" size="sm" leadingIcon={<PencilRuler aria-hidden size={14} />} onClick={onEdit}>Edit</Button>}
+        {masters.length > 1 && (
+          <ToggleGroup aria-label="Master" type="single" value={master} onChange={(v) => { const n = Array.isArray(v) ? v[0] : v; if (n) { setMaster(n); setSelected(null); } }} options={masters.map((m) => ({ value: m, label: m }))} />
+        )}
+        <ZoomControls vp={vp} />
+        <PanelToggle panel={panel} />
+      </HStack>
+      <DrawingRow drawing={
+      <div data-testid="drawing-area" ref={vp.areaRef} style={areaStyle}>
+          <svg role="img" onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => setBoth(null)} {...vp.svgProps} style={{ cursor: vp.cursor, touchAction: "none" }} aria-label={`${glyph} ${master}`} viewBox={vp.viewBox} width="100%" height="100%">
             <g transform="scale(1,-1)">
               {layers.guides && <GuideLines ins={ins} box={box} colors={colors} />}
               {layers.outline && (
@@ -92,7 +101,7 @@ export function GlyphView({ font, glyph, masters, inspect, workspace, storage, e
               {layers.handles && (
                 <g data-layer="handles">
                   {strokes.flatMap((i) => i.knots.flatMap((k, n) => [k.handleIn, k.handleOut].map((h, w) => h && (
-                    <g key={`${i.id}.${n}.${w}`}><line data-part={i.id} x1={k.at[0]} y1={k.at[1]} x2={h[0]} y2={h[1]} stroke={colors.handles} strokeWidth={1} vectorEffect="non-scaling-stroke" /><circle data-part={i.id} cx={h[0]} cy={h[1]} r={6} fill={colors.handles} /></g>
+                    <g key={`${i.id}.${n}.${w}`}><line data-part={i.id} x1={k.at[0]} y1={k.at[1]} x2={h[0]} y2={h[1]} stroke={colors.handles} strokeWidth={1} vectorEffect="non-scaling-stroke" /><circle data-part={i.id} cx={h[0]} cy={h[1]} r={px(6)} fill={colors.handles} /></g>
                   ))))}
                 </g>
               )}
@@ -103,7 +112,7 @@ export function GlyphView({ font, glyph, masters, inspect, workspace, storage, e
                     const here = drag && drag.instance === i.id && drag.index === n ? drag : null;
                     return (
                       <circle key={`${i.id}.${n}`} data-part={i.id} data-testid={`knot-${i.id}-${n}`} data-locked={locked ? "true" : undefined}
-                        cx={here ? here.x : k.at[0]} cy={here ? here.y : k.at[1]} r={locked ? 11 : 8} fill={locked ? colors.locked : colorOf(i.id).stroke} stroke={locked ? colorOf(i.id).stroke : undefined} strokeWidth={locked ? 3 : undefined}
+                        cx={here ? here.x : k.at[0]} cy={here ? here.y : k.at[1]} r={px(locked ? 11 : 8)} fill={locked ? colors.locked : colorOf(i.id).stroke} stroke={locked ? colorOf(i.id).stroke : undefined} strokeWidth={locked ? px(3) : undefined}
                         onPointerDown={locked ? undefined : (e) => { e.currentTarget.ownerSVGElement?.setPointerCapture?.(e.pointerId); setBoth({ instance: i.id, index: n, x: k.at[0], y: k.at[1], moved: false }); }} />
                     );
                   }))}
@@ -113,10 +122,10 @@ export function GlyphView({ font, glyph, masters, inspect, workspace, storage, e
                 <g data-layer="labels">
                   {strokes.flatMap((i) => i.knots.map((k, n) => (
                     <text key={`${i.id}.${n}`} data-testid={`label-${i.id}-${n}`} data-part={i.id} data-locked={lockedKnots?.[`${i.id}:${n}`] !== undefined ? "true" : undefined}
-                      transform={`translate(${k.at[0] + 16},${k.at[1] + 16}) scale(1,-1)`} fontSize={40} fontWeight="bold" fill={colors.labels.knot} {...HALO} opacity={dim(i.id)} pointerEvents="none">{k.name ?? n}</text>
+                      transform={`translate(${k.at[0] + px(16)},${k.at[1] + px(16)}) scale(1,-1)`} fontSize={px(40)} fontWeight="bold" fill={colors.labels.knot} {...HALO} opacity={dim(i.id)} pointerEvents="none">{k.name ?? n}</text>
                   )))}
                   {layers.ports && shown.flatMap((i) => portGroups(i.ports).map((g) => (
-                    <text key={`${i.id}.p.${g.key}`} data-part={i.id} transform={`translate(${g.at[0] - 16},${g.at[1] - 44}) scale(1,-1)`} textAnchor="end" fontSize={40} fontWeight="bold" fontStyle="italic" fill={colors.labels.port} {...HALO} opacity={dim(i.id)} pointerEvents="none">
+                    <text key={`${i.id}.p.${g.key}`} data-part={i.id} transform={`translate(${g.at[0] - px(16)},${g.at[1] - px(44)}) scale(1,-1)`} textAnchor="end" fontSize={px(40)} fontWeight="bold" fontStyle="italic" fill={colors.labels.port} {...HALO} opacity={dim(i.id)} pointerEvents="none">
                       {g.names.map((name, n) => <tspan key={name} x="0" dy={n === 0 ? undefined : "1.1em"} data-testid={`label-port-${i.id}-${name}`}>{name}</tspan>)}
                     </text>
                   )))}
@@ -124,14 +133,13 @@ export function GlyphView({ font, glyph, masters, inspect, workspace, storage, e
               )}
               {layers.ports && (
                 <g data-layer="ports">
-                  {shown.flatMap((i) => i.ports.map((p) => <circle key={`${i.id}.${p.name}`} data-part={i.id} cx={p.at[0]} cy={p.at[1]} r={14} fill="none" stroke={colors.ports} strokeDasharray="6 4" strokeWidth={3} opacity={dim(i.id)} vectorEffect="non-scaling-stroke" />))}
+                  {shown.flatMap((i) => i.ports.map((p) => <circle key={`${i.id}.${p.name}`} data-part={i.id} cx={p.at[0]} cy={p.at[1]} r={px(14)} fill="none" stroke={colors.ports} strokeDasharray="6 4" strokeWidth={3} opacity={dim(i.id)} vectorEffect="non-scaling-stroke" />))}
                 </g>
               )}
             </g>
           </svg>
       </div>
-      {errors.length > 0 && <Alert subtheme="error"><Alert.Description>{errors.map((m) => <div key={m}>{m}</div>)}</Alert.Description></Alert>}
-      {layers.diagnostics && ins.diagnostics.some((d) => d.severity === "error") && <Alert subtheme="error"><Alert.Description>This glyph has errors; the drawing shows what could be built.</Alert.Description></Alert>}
+      } panel={panel.open ? <SidePanel>
       <Accordion type="multiple" defaultValue={["layers", "parts", "details", "diagnostics"]} items={[
         { value: "layers", title: <Heading icon={Layers}>Layers</Heading>, content: <VStack gap="md">
               <HStack gap="md" wrap>
@@ -177,6 +185,9 @@ export function GlyphView({ font, glyph, masters, inspect, workspace, storage, e
               </VStack>
         </VStack> },
       ]} />
-    </Content>
+      </SidePanel> : null} />
+      {errors.length > 0 && <Alert subtheme="error"><Alert.Description>{errors.map((m) => <div key={m}>{m}</div>)}</Alert.Description></Alert>}
+      {layers.diagnostics && ins.diagnostics.some((d) => d.severity === "error") && <Alert subtheme="error"><Alert.Description>This glyph has errors; the drawing shows what could be built.</Alert.Description></Alert>}
+    </div>
   );
 }

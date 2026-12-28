@@ -53,13 +53,11 @@ const alerts = () => screen.queryAllByRole("alert").filter((a) => !a.hasAttribut
 const closed = async (n: string) => { fireEvent.click(header(n)); await waitFor(() => expect(header(n).getAttribute("aria-expanded")).toBe("false")); };
 
 describe("1. the drawing area", () => {
-  it("is a full-width 24rem box that never shrinks, with the svg inside, filling it", () => {
+  it("Z01: has no fixed 24rem height, keeps a 24rem minimum, with the svg inside, filling it", () => {
     show();
     const s = (area() as HTMLElement).style;
-    expect(s.height).toBe("24rem");
+    expect(s.height).not.toBe("24rem"); // the fixed height is gone: the area is as tall as the window allows
     expect(s.minHeight).toBe("24rem");
-    expect(s.flexShrink).toBe("0");
-    expect(s.width).toBe("100%");
     expect(area().contains(svg())).toBe(true);
     expect(svg().getAttribute("width")).toBe("100%");
     expect(svg().getAttribute("height")).toBe("100%");

@@ -2,7 +2,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Layers, ListChecks, PencilRuler, Redo2, Save, Undo2 } from "lucide-react";
 import { PageHeading } from "./PageHeading.tsx";
-import { Accordion, Alert, Button, Checkbox, Content, HStack, Switch, Text, ToggleGroup, VStack } from "#toolcrib";
+import { Accordion, Alert, Button, Checkbox, HStack, Switch, Text, ToggleGroup, VStack } from "#toolcrib";
+import { DrawingRow, PanelToggle, SidePanel, ZoomControls, areaStyle, pageStyle, useDrawingView, useSidePanel } from "./DrawingViewport.tsx";
 import { ANGLE_STEPS, DEFAULT_ANGLE_STEP, SCALE_STEP, TENSION_STEP, dragCornerHandle, dragHandle, planKnotHandleEdit, snapCornerDrag, snapHandleDrag, type Inspected, type KnotHandleEdit } from "@core/index.ts";
 import { canRedo, canUndo, isDirty, markSaved, newHistory, record, redo, undo, type History } from "./editHistory.ts";
 import { LAYERS, centreLinePath, contourPath, glyphBox, glyphColors, layersKey, parseLayers, type LayerId } from "./glyphview.ts";
@@ -177,6 +178,9 @@ export function GlyphEditor({ font, glyph, masters, source, inspectSource, save,
   const back = () => { if (dirty) setConfirmLeave(true); else onClose(); };
 
   const box = ins ? glyphBox(ins) : { x: 0, y: 0, w: 1, h: 1 };
+  const vp = useDrawingView(box);
+  const panel = useSidePanel(store, workspace);
+  const { px } = vp;
   const handleAt = (side: "in" | "out"): Pt | undefined => {
     const h = side === "in" ? vKnot?.handleIn : vKnot?.handleOut;
     return h;
@@ -184,7 +188,8 @@ export function GlyphEditor({ font, glyph, masters, source, inspectSource, save,
 
   return (
     // Raw wrapper: toolcrib layout components take no event handlers, and the undo/redo keys must reach the whole editor.
-    <div><Content gap="md">
+    // The page is a raw column that fills the height it is given, so the drawing can (toolcrib has no such surface).
+    <div style={pageStyle}>
       <PageHeading icon={PencilRuler}>Edit glyph {glyph} ({font})</PageHeading>
       <HStack gap="sm" align="center" wrap>
         <Button variant="outline" size="sm" leadingIcon={<ArrowLeft aria-hidden size={14} />} onClick={back}>Back to glyph</Button>
@@ -192,10 +197,12 @@ export function GlyphEditor({ font, glyph, masters, source, inspectSource, save,
         <Button variant="outline" size="sm" leadingIcon={<Redo2 aria-hidden size={14} />} disabled={!canRedo(history)} onClick={doRedo}>Redo</Button>
         <Button size="sm" leadingIcon={<Save aria-hidden size={14} />} disabled={!dirty} onClick={doSave}>Save</Button>
         <Text as="span" size="sm" tone="secondary" data-testid="edit-status">{dirty ? "Unsaved changes" : "Saved"}</Text>
+        {masters.length > 1 && (
+          <ToggleGroup aria-label="Master" type="single" value={master} onChange={(v) => { const n = Array.isArray(v) ? v[0] : v; if (n) setMaster(n); }} options={masters.map((m) => ({ value: m, label: m }))} />
+        )}
+        <ZoomControls vp={vp} />
+        <PanelToggle panel={panel} />
       </HStack>
-      {masters.length > 1 && (
-        <ToggleGroup aria-label="Master" type="single" value={master} onChange={(v) => { const n = Array.isArray(v) ? v[0] : v; if (n) setMaster(n); }} options={masters.map((m) => ({ value: m, label: m }))} />
-      )}
       {confirmLeave && (
         <Alert subtheme="warning">
           <Alert.Description>
@@ -210,17 +217,18 @@ export function GlyphEditor({ font, glyph, masters, source, inspectSource, save,
         </Alert>
       )}
       {errors.length > 0 && <Alert subtheme="error"><Alert.Description>{errors.map((m) => <div key={m}>{m}</div>)}</Alert.Description></Alert>}
-      {/* toolcrib has no fixed-size surface: a raw box keeps the drawing large and from shrinking. Theme variables only. */}
-      <div data-testid="edit-canvas" style={{ userSelect: "none", boxSizing: "border-box", width: "100%", height: "36rem", minHeight: "32rem", flexShrink: 0, background: "var(--ai-bg-surface)", border: "0.0625rem solid var(--ai-border)", borderRadius: "var(--ai-radius-sm)" }}>
-        <svg role="img" aria-label={`${glyph} ${master}`} viewBox={`${box.x} ${-(box.y + box.h)} ${box.w} ${box.h}`} width="100%" height="100%"
-          style={{ touchAction: "none", userSelect: "none" }} /* raw svg: no touch scroll or text selection may start inside the drawing */
+      {layers.diagnostics && (vIns?.diagnostics ?? []).some((d) => d.severity === "error") && <Alert subtheme="error"><Alert.Description>This glyph has errors; the drawing shows what could be built.</Alert.Description></Alert>}
+      <DrawingRow drawing={
+      <div data-testid="edit-canvas" ref={vp.areaRef} style={areaStyle}>
+        <svg role="img" aria-label={`${glyph} ${master}`} viewBox={vp.viewBox} width="100%" height="100%" {...vp.svgProps}
+          style={{ touchAction: "none", userSelect: "none", cursor: vp.cursor }} /* raw svg: no touch scroll or text selection may start inside the drawing */
           onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => setG(null)} onPointerDown={(e) => { if (e.target === e.currentTarget) swallowClick.current = false; }}
           onClick={(e) => { if (swallowClick.current) { swallowClick.current = false; return; } if (e.target === e.currentTarget) setActive(null); }}>
           <g transform="scale(1,-1)">
             {layers.guides && vIns && <GuideLines ins={vIns} box={box} colors={colors} />}
             {layers.outline && <g data-layer="outline">{vShown.flatMap((i) => i.outline.map((c) => <path key={c.id} data-part={i.id} d={contourPath(c)} fill={colorOf(i.id).fill} stroke={colorOf(i.id).stroke} strokeWidth={2} vectorEffect="non-scaling-stroke" />))}</g>}
             {layers.skeleton && <g data-layer="skeleton">{vShownStrokes.map((i) => <path key={i.id} data-part={i.id} d={centreLinePath(i)} fill="none" stroke={colorOf(i.id).stroke} strokeWidth={2} vectorEffect="non-scaling-stroke" />)}</g>}
-            {layers.ports && <g data-layer="ports">{vShown.flatMap((i) => i.ports.map((p) => <circle key={`${i.id}.${p.name}`} data-part={i.id} cx={p.at[0]} cy={p.at[1]} r={14} fill="none" stroke={colors.ports} strokeDasharray="6 4" strokeWidth={3} vectorEffect="non-scaling-stroke" />))}</g>}
+            {layers.ports && <g data-layer="ports">{vShown.flatMap((i) => i.ports.map((p) => <circle key={`${i.id}.${p.name}`} data-part={i.id} cx={p.at[0]} cy={p.at[1]} r={px(14)} fill="none" stroke={colors.ports} strokeDasharray="6 4" strokeWidth={3} vectorEffect="non-scaling-stroke" />))}</g>}
             {vKnot && (["in", "out"] as const).map((side) => {
               const h = handleAt(side);
               return h && <line key={side} x1={vKnot.at[0]} y1={vKnot.at[1]} x2={h[0]} y2={h[1]} stroke={colors.handles} strokeWidth={2} vectorEffect="non-scaling-stroke" />;
@@ -228,8 +236,8 @@ export function GlyphEditor({ font, glyph, masters, source, inspectSource, save,
             {vShownStrokes.flatMap((i) => i.knots.map((k, n) => {
               const on = active?.instance === i.id && active.index === n && vKnot !== undefined;
               return (
-                <circle key={`${i.id}.${n}`} data-testid={`edit-knot-${i.id}-${n}`} data-active={on ? "true" : "false"} data-corner={k.in !== undefined || k.out !== undefined ? "true" : "false"} cx={k.at[0]} cy={k.at[1]} r={on ? 18 : 14}
-                  fill={on ? colors.locked : colorOf(i.id).stroke} stroke={on ? colorOf(i.id).stroke : undefined} strokeWidth={on ? 3 : undefined} style={{ cursor: "pointer" }}
+                <circle key={`${i.id}.${n}`} data-testid={`edit-knot-${i.id}-${n}`} data-active={on ? "true" : "false"} data-corner={k.in !== undefined || k.out !== undefined ? "true" : "false"} cx={k.at[0]} cy={k.at[1]} r={px(on ? 18 : 14)}
+                  fill={on ? colors.locked : colorOf(i.id).stroke} stroke={on ? colorOf(i.id).stroke : undefined} strokeWidth={on ? px(3) : undefined} style={{ cursor: "pointer" }}
                   onPointerDown={(e) => { e.preventDefault(); e.currentTarget.ownerSVGElement?.setPointerCapture?.(e.pointerId); swallowClick.current = true; /* pointer capture sends the click to the svg */ setG({ kind: "knot", instance: i.id, index: n, moved: false, sx: e.clientX, sy: e.clientY }); }} />
               );
             }))}
@@ -237,17 +245,17 @@ export function GlyphEditor({ font, glyph, masters, source, inspectSource, save,
               const h = handleAt(side);
               const rest = side === "in" ? vKnot.handleIn : vKnot.handleOut;
               return h && rest && (
-                <circle key={side} data-testid={`edit-handle-${side}`} cx={h[0]} cy={h[1]} r={14} fill={colors.handles} style={{ cursor: "grab" }}
+                <circle key={side} data-testid={`edit-handle-${side}`} cx={h[0]} cy={h[1]} r={px(14)} fill={colors.handles} style={{ cursor: "grab" }}
                   onPointerDown={(e) => { e.preventDefault(); e.currentTarget.ownerSVGElement?.setPointerCapture?.(e.pointerId); swallowClick.current = true; setG({ kind: "handle", side, from: rest, x: rest[0], y: rest[1], moved: false }); }} />
               );
             })}
             {layers.labels && (
               <g data-layer="labels">
                 {vShownStrokes.flatMap((i) => i.knots.map((k, n) => (
-                  <text key={`${i.id}.${n}`} data-testid={`label-${i.id}-${n}`} data-part={i.id} transform={`translate(${k.at[0] + 18},${k.at[1] + 18}) scale(1,-1)`} fontSize={40} fontWeight="bold" fill={colors.labels.knot} {...HALO} pointerEvents="none">{k.name ?? n}</text>
+                  <text key={`${i.id}.${n}`} data-testid={`label-${i.id}-${n}`} data-part={i.id} transform={`translate(${k.at[0] + px(18)},${k.at[1] + px(18)}) scale(1,-1)`} fontSize={px(40)} fontWeight="bold" fill={colors.labels.knot} {...HALO} pointerEvents="none">{k.name ?? n}</text>
                 )))}
                 {layers.ports && vShown.flatMap((i) => portGroups(i.ports).map((g) => (
-                  <text key={`${i.id}.p.${g.key}`} data-part={i.id} transform={`translate(${g.at[0] - 16},${g.at[1] - 44}) scale(1,-1)`} textAnchor="end" fontSize={40} fontWeight="bold" fontStyle="italic" fill={colors.labels.port} {...HALO} pointerEvents="none">
+                  <text key={`${i.id}.p.${g.key}`} data-part={i.id} transform={`translate(${g.at[0] - px(16)},${g.at[1] - px(44)}) scale(1,-1)`} textAnchor="end" fontSize={px(40)} fontWeight="bold" fontStyle="italic" fill={colors.labels.port} {...HALO} pointerEvents="none">
                     {g.names.map((name, n) => <tspan key={name} x="0" dy={n === 0 ? undefined : "1.1em"} data-testid={`label-port-${i.id}-${name}`}>{name}</tspan>)}
                   </text>
                 )))}
@@ -256,6 +264,7 @@ export function GlyphEditor({ font, glyph, masters, source, inspectSource, save,
           </g>
         </svg>
       </div>
+      } panel={panel.open ? <SidePanel><VStack gap="md">
       <VStack gap="xs" data-testid="edit-panel">
         <div data-testid="edit-angle-step">
           <ToggleGroup aria-label="Angle step" type="single" value={String(angleStep)} onChange={(v) => { const n = Number(Array.isArray(v) ? v[0] : v); if (ANGLE_STEPS.some((a) => a === n)) setAngleStep(n); }} options={ANGLE_STEPS.map((a) => ({ value: String(a), label: String(a) }))} />
@@ -278,7 +287,6 @@ export function GlyphEditor({ font, glyph, masters, source, inspectSource, save,
           </VStack>
         ) : <Text as="p" size="sm" tone="secondary">Select a knot to edit its handles.</Text>}
       </VStack>
-      {layers.diagnostics && (vIns?.diagnostics ?? []).some((d) => d.severity === "error") && <Alert subtheme="error"><Alert.Description>This glyph has errors; the drawing shows what could be built.</Alert.Description></Alert>}
       <Accordion type="multiple" defaultValue={["layers", "parts"]} items={[
         { value: "layers", title: <HStack gap="sm" align="center"><Layers aria-hidden size={18} /><Text as="span" weight="bold">Layers</Text></HStack>, content: (
           <VStack gap="md" data-testid="edit-layers">
@@ -300,6 +308,7 @@ export function GlyphEditor({ font, glyph, masters, source, inspectSource, save,
           </VStack>
         ) },
       ]} />
-    </Content></div>
+      </VStack></SidePanel> : null} />
+    </div>
   );
 }
