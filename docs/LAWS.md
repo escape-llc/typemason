@@ -154,6 +154,7 @@ Started 2026-12-20 from SPEC.md, AGENTS.md and the contracts of issues #11 and #
 | KE10 | editor | "Make smooth" is enabled only on a corner knot and is one undo step | issue #141 | `GlyphEditor.unlock.test.tsx` | |
 | KE11 | editor | The panel shows each side's turn and scale (defaults 0 and 1); a corner knot's circle has `data-corner="true"` | issue #141 | `GlyphEditor.unlock.test.tsx` | |
 | KE12 | editor | Undo, redo, Save and the dirty guard cover every new edit | issue #141 | `GlyphEditor.unlock.test.tsx` | |
+| KE13 | editor | The `<svg>` has `touch-action: none`; knot and handle `pointerdown` call `preventDefault()`; capture stays on the `<svg>` | issue #141 (Pointer Events: touch-action; selection start is the pointerdown default) | `GlyphEditor.unlock.test.tsx` | |
 
 ## Narration only (not laws)
 
