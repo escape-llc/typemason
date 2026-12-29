@@ -73,6 +73,7 @@ const hookD = () => screen.getByRole("img", { name: "j regular" }).querySelector
 const type = (el: HTMLInputElement, v: string) => fireEvent.change(el, { target: { value: v } });
 const enter = (el: HTMLElement) => fireEvent.keyDown(el, { key: "Enter", code: "Enter" });
 const escape = (el: HTMLElement) => fireEvent.keyDown(el, { key: "Escape", code: "Escape" });
+const boldItem = () => ["radio", "button"].map((r) => screen.queryAllByRole(r, { name: "bold" })[0]).find(Boolean)!;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const lastText = (m: { mock: { calls: any[][] } }) => m.mock.calls[m.mock.calls.length - 1]![0] as string;
 
@@ -298,7 +299,7 @@ describe("PE16: changing master updates the values and keeps the texts", () => {
     const regularWeight = cell("hook", "weight").textContent;
     const texts = ["length", "radius", "turn", "weight", "tail"].map((p) => field("hook", p).value);
     const boldStem = loadFoundry(FILES).inspect("arcs", "j", "bold")!.scope["stem"]!;
-    fireEvent.click(screen.getByRole("button", { name: "bold" }));
+    fireEvent.click(boldItem());
     expect(cell("hook", "weight").textContent).toBe(boldStem.toFixed(2));
     expect(cell("hook", "weight").textContent).not.toBe(regularWeight);
     expect(["length", "radius", "turn", "weight", "tail"].map((p) => field("hook", p).value)).toEqual(texts);
@@ -307,7 +308,7 @@ describe("PE16: changing master updates the values and keeps the texts", () => {
     setup({ masters: ["regular", "bold"] });
     type(field("hook", "radius"), "r");
     enter(field("hook", "radius"));
-    fireEvent.click(screen.getByRole("button", { name: "bold" }));
+    fireEvent.click(boldItem());
     expect(field("hook", "radius").value).toBe("r");
     expect(status()).toBe("Unsaved changes");
   });

@@ -103,7 +103,7 @@ describe("PE08: paramRows lists every param of the Part drawn, in declaration or
     for (const g of ["C", "j", "e", "f"]) for (const i of inspect(g).instances) assert.ok(!i.paramRows.some((r) => r.type === "knots" || r.name === "knots"), `${g}.${i.id}`);
   });
   it("every instance of every sample glyph has paramRows, one row per name", () => {
-    for (const g of ["C", "j", "e", "f", "d"]) {
+    for (const g of ["C", "j", "e", "f", "G"]) {
       const r = inspect(g);
       assert.ok(r.instances.length > 0, `${g} has instances`);
       for (const i of r.instances) {
