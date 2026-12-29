@@ -293,6 +293,98 @@ export function planKnotHandleEdit(source: string, glyph: string, instance: stri
   return { ok: true, source: out };
 }
 
+/** Where a node's text ends, looking into the last item of a block map or list (a collection's own range may run past its last line). */
+function tailOf(n: unknown): number | null {
+  if (isMap(n) && !n.flow) {
+    const last = n.items[n.items.length - 1];
+    return last ? tailOf(last.value ?? last.key) : rangeOf(n)?.[1] ?? null;
+  }
+  if (isSeq(n) && !n.flow) {
+    const last = n.items[n.items.length - 1];
+    return last ? tailOf(last) : rangeOf(n)?.[1] ?? null;
+  }
+  return rangeOf(n)?.[1] ?? null;
+}
+
+const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
+const PLAIN_SAFE = /^[A-Za-z0-9_.][A-Za-z0-9_. +\-*/()^%]*$/;
+/** The text as a YAML value: bare when YAML reads it back unchanged in both block and flow position, else double-quoted. */
+function yamlText(text: string): string {
+  const same = (v: unknown) => v === text || (typeof v === "number" && String(v) === text);
+  if (PLAIN_SAFE.test(text)) {
+    try {
+      const block = parseDocument(`a: ${text}\n`), flow = parseDocument(`{ a: ${text} }\n`);
+      if (block.errors.length === 0 && flow.errors.length === 0 && same(block.toJS().a) && same(flow.toJS().a)) return text;
+    } catch { /* fall through to quoting */ }
+  }
+  return JSON.stringify(text);
+}
+
+/**
+ * Set `with.<param>` of one instance in the Glyph YAML to the expression `text` (trimmed). A text patch: an existing value is replaced in
+ * place; a new param is added to the end of a flow `with` or as a new line of a block `with`; an instance with no `with` gets
+ * `with: { <param>: <text> }`. Refused (nothing written) when the text is blank or not an expression, the param is not a name or its
+ * present value is not a single value, or the glyph or instance is not there. The same text again returns the source unchanged.
+ */
+export function planParamEdit(source: string, glyph: string, instance: string, param: string, rawText: string): KnotEdit {
+  const text = rawText.trim();
+  const label = `Glyph ${glyph}, instance ${instance}, param ${param} (${text})`;
+  const fail = (...errors: string[]): KnotEdit => ({ ok: false, errors });
+  const doc = parseDocument(source);
+  if (doc.errors.length > 0) return fail(`Glyph ${glyph}: the source is not valid YAML: ${doc.errors[0]!.message}`);
+  const name = get(get(doc.contents, "metadata"), "name");
+  if (!isScalar(name) || name.value !== glyph) return fail(`Glyph ${glyph}: not found in this document (it holds ${isScalar(name) ? String(name.value) : "no Glyph"})`);
+  const use = get(get(doc.contents, "spec"), "use");
+  const inst = isSeq(use) ? use.items.find((i) => isMap(i) && i.get("id") === instance) : undefined;
+  if (!inst || !isMap(inst)) return fail(`${label}: no instance "${instance}" in use`);
+  if (!IDENT.test(param)) return fail(`${label}: "${param}" is not a param name; expected a name of letters, digits and _, not starting with a digit`);
+  if (text === "") return fail(`${label}: the text is empty; expected an expression such as stem or 0.5 * x_height`);
+  try { parseExpr(text); } catch (x) { return fail(`${label}: not an expression: ${x instanceof Error ? x.message : String(x)}`); }
+  const value = yamlText(text);
+
+  const wnode = get(inst, "with");
+  let at: number, end: number, out: string;
+  if (!wnode || (isScalar(wnode) && wnode.value === null)) {
+    // No `with`: add one after the last pair of the instance.
+    const last = inst.items[inst.items.length - 1];
+    const stop = last ? tailOf(last.value ?? last.key) : null;
+    if (stop === null) return fail(`${label}: the instance has no position in the source`);
+    if (inst.flow) { at = end = stop; out = `, with: { ${param}: ${value} }`; }
+    else {
+      const k = rangeOf(inst.items[0]!.key)?.[0] ?? 0;
+      const indent = " ".repeat(k - (source.lastIndexOf("\n", k - 1) + 1));
+      const eol = source.indexOf("\n", stop);
+      at = end = eol < 0 || eol < stop ? source.length : eol;
+      out = `\n${indent}with: { ${param}: ${value} }`;
+    }
+  } else if (!isMap(wnode)) {
+    return fail(`${label}: "with" is not a map of params`);
+  } else {
+    const pair = wnode.items.find((p) => isScalar(p.key) && String(p.key.value) === param);
+    if (pair) {
+      const v = pair.value;
+      if (!isScalar(v) || v.value === null) return fail(`${label}: the present value of ${param} is not a single value, so it is not edited here. Edit it in the YAML.`);
+      if (String(v.value).trim() === text) return { ok: true, source };
+      const r = rangeOf(v);
+      if (!r) return fail(`${label}: ${param} has no position in the source`);
+      at = r[0]; end = r[1]; out = value;
+    } else {
+      const last = wnode.items[wnode.items.length - 1];
+      const stop = last ? tailOf(last.value ?? last.key) : null;
+      if (stop === null) return fail(`${label}: "with" has no position in the source`);
+      if (wnode.flow) { at = end = stop; out = `, ${param}: ${value}`; }
+      else {
+        const k = rangeOf(wnode.items[0]!.key)?.[0] ?? 0;
+        const indent = " ".repeat(k - (source.lastIndexOf("\n", k - 1) + 1));
+        const eol = source.indexOf("\n", stop);
+        at = end = eol < 0 ? source.length : eol;
+        out = `\n${indent}${param}: ${value}`;
+      }
+    }
+  }
+  return { ok: true, source: source.slice(0, at) + out + source.slice(end) };
+}
+
 /** An angle reduced into (-180, 180], 3 decimals, never -0. */
 const halfTurn = (d: number) => {
   let r = ((d % 360) + 360) % 360;

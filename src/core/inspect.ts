@@ -9,7 +9,7 @@
 import type { Contour, Diagnostic, Outline, Point, Stroke } from "./contracts.ts";
 import { type Bound, assertBound } from "./bound.ts";
 import { type TrimRecord, curve, dirIn, dirOut, expandDetailed, sideTension } from "./expand.ts";
-import { type AttachInfo, placeDetailed } from "./place.ts";
+import { type AttachInfo, type ParamRow, placeDetailed } from "./place.ts";
 import { criticalTs, spaceDetailed } from "./space.ts";
 
 const DEG = Math.PI / 180;
@@ -19,11 +19,14 @@ export interface Box { minX: number; minY: number; maxX: number; maxY: number }
 export interface InspectedSide { turn?: number; scale?: number }
 export interface InspectedKnot { name?: string; at: Point; dir: number; width: number; tension?: number; in?: InspectedSide; out?: InspectedSide; handleIn?: Point; handleOut?: Point }
 export interface InspectedPort { name: string; at: Point; dir?: number; width?: number }
+export type InspectedParam = ParamRow;
 export interface InspectedInstance {
   id: string; part: string; kind: "stroke" | "shape"; closed: boolean;
   /** A stroke's own tension: the default for knots without their own. Absent for shapes. */
   tension?: number;
   params: Record<string, number>;
+  /** Every param the Part declares (knots excluded), in declaration order: the text, whether the glyph sets it, and its value in this master. */
+  paramRows: InspectedParam[];
   knots: InspectedKnot[];
   ports: InspectedPort[];
   outline: Contour[];
@@ -121,6 +124,7 @@ export function inspectGlyph(bound: Bound, glyph: string, master: string): Inspe
       id: info.id, part: info.part, kind: item.kind, closed: item.kind === "shape" ? true : item.closed,
       ...(item.kind === "stroke" ? { tension: item.tension } : {}),
       params: info.params,
+      paramRows: info.paramRows,
       knots: item.kind === "stroke" ? knotsWithHandles(item) : [],
       ports: info.ports,
       outline,
