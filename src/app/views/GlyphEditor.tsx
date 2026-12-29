@@ -2,9 +2,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Layers, ListChecks, PencilRuler, Redo2, Save, Undo2 } from "lucide-react";
 import { PageHeading } from "./PageHeading.tsx";
-import { Accordion, Alert, Button, Checkbox, HStack, Switch, Text, ToggleGroup, Toolbar, UIGroup, VStack } from "#toolcrib";
+import { Accordion, Alert, Button, Checkbox, HStack, Input, Switch, Text, ToggleGroup, Toolbar, UIGroup, VStack } from "#toolcrib";
 import { DrawingRow, PanelToggle, SidePanel, ZoomControls, areaStyle, pageStyle, useDrawingView, useSidePanel } from "./DrawingViewport.tsx";
-import { ANGLE_STEPS, DEFAULT_ANGLE_STEP, SCALE_STEP, TENSION_STEP, dragCornerHandle, dragHandle, planKnotHandleEdit, snapCornerDrag, snapHandleDrag, type Inspected, type KnotHandleEdit } from "@core/index.ts";
+import { ANGLE_STEPS, DEFAULT_ANGLE_STEP, SCALE_STEP, TENSION_STEP, dragCornerHandle, dragHandle, planKnotHandleEdit, planParamEdit, snapCornerDrag, snapHandleDrag, type Inspected, type KnotHandleEdit } from "@core/index.ts";
 import { canRedo, canUndo, isDirty, markSaved, newHistory, record, redo, undo, type History } from "./editHistory.ts";
 import { LAYERS, centreLinePath, contourPath, glyphBox, glyphColors, layersKey, parseLayers, type LayerId } from "./glyphview.ts";
 import { GuideLegend, GuideLines, HALO, portGroups } from "./GlyphGuides.tsx";
@@ -14,6 +14,8 @@ type Pt = readonly [number, number];
 type Active = { instance: string; index: number };
 type Press = { kind: "knot"; instance: string; index: number; moved: boolean; sx: number; sy: number };
 const CLICK_SLOP_PX = 4; // a press that ends closer than this to where it began is a click, not a drag (real mice jitter)
+/** The text being typed into one part param, not yet committed. */
+type Draft = { instance: string; param: string; text: string };
 type HandleDrag = { kind: "handle"; side: "in" | "out"; from: Pt; x: number; y: number; moved: boolean };
 
 type Snapped = { ok: true; mode: "locked"; dir: number; tension: number; capped: boolean } | { ok: true; mode: "unlocked"; side: "in" | "out"; turn: number; scale: number; capped: boolean } | { ok: false; error: string };
@@ -43,6 +45,7 @@ export function GlyphEditor({ font, glyph, masters, source, inspectSource, save,
   const [master, setMaster] = useState(masters[0] ?? "");
   const [active, setActive] = useState<Active | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
+  const [draft, setDraft] = useState<Draft | null>(null);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [gesture, setGesture] = useState<Press | HandleDrag | null>(null);
   const gestureRef = useRef<Press | HandleDrag | null>(null);
@@ -115,7 +118,30 @@ export function GlyphEditor({ font, glyph, masters, source, inspectSource, save,
     // eslint-disable-next-line react-hooks/exhaustive-deps -- liveKey stands for liveSnap; planSnapped reads only these
     [liveKey, history.present, master, active?.instance, active?.index, ins]); // liveKey names the mode and the fields written
   livePlan.current = liveSnap && preview ? { key: liveKey, result: preview } : null;
-  const vIns = preview?.ok ? preview.ins : ins;
+  // A part's param being typed: the text plans, adds no error and shows in the drawing and the values. Nothing is recorded until it is committed.
+  const planParam = (d: Draft): { ok: true; source: string; ins: Inspected | null } | { ok: false; errors: string[] } => {
+    const label = `Glyph ${glyph}, instance ${d.instance}, param ${d.param} (${d.text.trim()})`;
+    const plan = planParamEdit(history.present, glyph, d.instance, d.param, d.text);
+    if (!plan.ok) return { ok: false, errors: plan.errors };
+    if (plan.source === history.present) return { ok: true, source: plan.source, ins };
+    const after = inspectSource(plan.source, master);
+    if (!after) return { ok: false, errors: [`${label}: the foundry refuses to build with this value (a unit or name it does not accept); expected a value of the param's own kind, such as a length or an angle`] };
+    const before = errorMessages(ins);
+    const added = [...errorMessages(after)].filter((m) => !before.has(m));
+    if (added.length > 0) return { ok: false, errors: added.map((m) => `${label}: ${m}`) };
+    return { ok: true, source: plan.source, ins: after };
+  };
+  const paramPreview = useMemo(() => (draft ? planParam(draft) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- planParam reads only these
+    [draft, history.present, master, ins, inspectSource]);
+  const commitParam = (instance: string, param: string) => {
+    if (!draft || draft.instance !== instance || draft.param !== param) return;
+    const planned = paramPreview ?? planParam(draft);
+    if (!planned.ok) { setErrors(planned.errors); return; }
+    setDraft(null);
+    if (planned.source !== history.present) apply(planned.source);
+  };
+  const vIns = preview?.ok ? preview.ins : paramPreview?.ok && paramPreview.ins ? paramPreview.ins : ins;
   const vStrokes = (vIns?.instances ?? []).filter((x) => x.kind === "stroke");
   const vInst = active ? vStrokes.find((x) => x.id === active.instance) : undefined;
   const vKnot = active && vInst ? vInst.knots[active.index] : undefined;
@@ -159,8 +185,8 @@ export function GlyphEditor({ font, glyph, masters, source, inspectSource, save,
     const r = await save(text);
     if (r.ok) { setHistory((h) => (h.present === text ? markSaved(h) : h)); setErrors([]); } else setErrors(r.errors);
   };
-  const doUndo = () => { setHistory(undo); setErrors([]); };
-  const doRedo = () => { setHistory(redo); setErrors([]); };
+  const doUndo = () => { setHistory(undo); setDraft(null); setErrors([]); };
+  const doRedo = () => { setHistory(redo); setDraft(null); setErrors([]); };
   const onKey = (e: KeyboardEvent) => {
     if (!(e.ctrlKey || e.metaKey)) return;
     const k = e.key.toLowerCase();
@@ -306,11 +332,32 @@ export function GlyphEditor({ font, glyph, masters, source, inspectSource, save,
         { value: "parts", title: <HStack gap="sm" align="center"><ListChecks aria-hidden size={18} /><Text as="span" weight="bold">Parts</Text></HStack>, content: (
           <VStack gap="sm" data-testid="parts-list">
             {(ins?.instances ?? []).map((i) => (
-              <HStack key={i.id} gap="md" align="center" data-testid={`part-row-${i.id}`}>
-                {/* toolcrib has no colour swatch; a themed-size box with the part's wheel colour. */}
-                <span data-testid={`part-swatch-${i.id}`} data-color={colorOf(i.id).stroke} style={{ display: "inline-block", width: "0.75rem", height: "0.75rem", borderRadius: "var(--ai-radius-sm)", background: colorOf(i.id).stroke }} />
-                <Checkbox label={`Show ${i.id}`} checked={!hidden.has(i.id)} onChange={(on) => showPart(i.id, on)} />
-              </HStack>
+              <VStack key={i.id} gap="xs">
+                <HStack gap="md" align="center" data-testid={`part-row-${i.id}`}>
+                  {/* toolcrib has no colour swatch; a themed-size box with the part's wheel colour. */}
+                  <span data-testid={`part-swatch-${i.id}`} data-color={colorOf(i.id).stroke} style={{ display: "inline-block", width: "0.75rem", height: "0.75rem", borderRadius: "var(--ai-radius-sm)", background: colorOf(i.id).stroke }} />
+                  <Checkbox label={`Show ${i.id}`} checked={!hidden.has(i.id)} onChange={(on) => showPart(i.id, on)} />
+                </HStack>
+                {(i.paramRows ?? []).map((r) => { // `?? []`: an inspection from an older caller or a test double may lack the rows
+                  const shown = vIns?.instances.find((x) => x.id === i.id)?.paramRows?.find((x) => x.name === r.name) ?? r;
+                  const mine = draft?.instance === i.id && draft.param === r.name;
+                  return (
+                    <VStack key={r.name} gap="xs" data-testid={`param-row-${i.id}-${r.name}`} data-default={r.given ? "false" : "true"}>
+                      <HStack gap="sm" align="center" justify="between" wrap>
+                        <Text as="span" size="sm" weight="bold">{r.name}</Text>
+                        <HStack gap="sm" align="center">
+                          {!r.given && <Text as="span" size="sm" tone="secondary">default</Text>}
+                          <Text as="span" size="sm" mono data-testid={`param-value-${i.id}-${r.name}`}>{shown.value.toFixed(2)}</Text>
+                        </HStack>
+                      </HStack>
+                      <Input size="sm" font="mono" aria-label={`${i.id} ${r.name}`} value={mine ? draft.text : r.expr}
+                        onChange={(e) => setDraft({ instance: i.id, param: r.name, text: e.target.value })}
+                        onBlur={() => commitParam(i.id, r.name)}
+                        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); commitParam(i.id, r.name); } else if (e.key === "Escape") { e.preventDefault(); setDraft(null); } }} />
+                    </VStack>
+                  );
+                })}
+              </VStack>
             ))}
           </VStack>
         ) },

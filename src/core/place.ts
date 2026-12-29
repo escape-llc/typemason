@@ -39,6 +39,8 @@ interface Geo {
   ports: Map<string, Port>;
   /** The instance's `with` values (numbers, font units), for inspection only. */
   params?: Record<string, number>;
+  /** One row per declared param, for inspection only. */
+  paramRows?: ParamRow[];
   /** How the instance was attached, for inspection only. */
   attaches?: AttachInfo[];
 }
@@ -47,9 +49,11 @@ export interface AttachInfo {
   ownPort: string; targetInstance: string; targetPort: string; join: "butt" | "smooth";
   transform: { dx: number; dy: number; angle: number; scale?: number };
 }
+/** One param of an instance's Part: its declared type, whether the glyph sets it, the text (the glyph's, else the Part's default) and its number in this master. */
+export interface ParamRow { name: string; type: string; given: boolean; expr: string; value: number }
 /** What place knows about one placed instance beyond the Skeleton: part drawn, resolved `with` values, ports, attaches. */
 export interface PlacedInfo {
-  id: string; part: string; params: Record<string, number>;
+  id: string; part: string; params: Record<string, number>; paramRows: ParamRow[];
   ports: { name: string; at: Point; dir?: number; width?: number }[];
   attaches: AttachInfo[];
 }
@@ -175,7 +179,7 @@ export function placeDetailed(bound: Bound, glyph: string, master: string): { sk
       for (const [n, p] of done.ports) ports.set(n, p);
       placed.set(u.id, ports);
       info.push({
-        id: u.id, part: partName, params: done.params ?? {},
+        id: u.id, part: partName, params: done.params ?? {}, paramRows: done.paramRows ?? [],
         ports: [...ports].map(([name, p]) => ({ name, at: p.at, ...(p.dir !== undefined ? { dir: p.dir } : {}), ...(p.width !== undefined ? { width: p.width } : {}) })),
         attaches: done.attaches ?? [],
       });
@@ -314,6 +318,17 @@ function build(part: Doc, u: any, withPath: string, gdoc: Doc, glyphGet: Get, to
     if (p.width !== undefined) port.width = num(p.width, `spec.ports.${n}.width`);
     geo.ports.set(n, port);
   }
+  // Inspection: one row per declared param (not knots), in the Part's declaration order. Defaults not used above are evaluated now.
+  const rows: ParamRow[] = [];
+  for (const [name, d] of Object.entries<any>(decl)) {
+    if (d?.type === "knots") continue;
+    const isGiven = u.with !== undefined && u.with !== null && Object.hasOwn(u.with, name);
+    let value: number;
+    try { value = partGet(name).v; } catch { continue; }
+    const raw = isGiven ? u.with[name] : d.default;
+    rows.push({ name, type: String(d.type), given: isGiven, expr: String(raw).trim(), value });
+  }
+  geo.paramRows = rows;
   return geo;
 }
 
