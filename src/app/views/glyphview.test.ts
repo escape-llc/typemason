@@ -145,18 +145,55 @@ describe("wheelHues", () => {
 });
 
 describe("glyphColors", () => {
-  it("hands out slots in order: guides 0..7, handles 8, locked 9, ports 10, part k is 11 + k, all from wheelHues(11 + P)", () => {
-    // Contract point 3 (#96 underlay/overlay): wheelHues(11 + P), ports take slot 10.
-    // Contract point 3 (#96 metric guides): eight guides in the order baseline, left, advance, right, xheight, cap, ascender, descender.
-    const P = 3, w = wheelHues(11 + P), c = glyphColors(P); // 14 slots, 360 / 14 degrees apart
-    const ids = ["baseline", "left", "advance", "right", "xheight", "cap", "ascender", "descender"] as const;
+  // #155: part k takes slot Math.round(k * N / P) of wheelHues(N), N = 11 + P; the other colours fill the remaining slots
+  // in ascending order: baseline, left, advance, right, xheight, cap, ascender, descender, handles, locked, ports.
+  const ids = ["baseline", "left", "advance", "right", "xheight", "cap", "ascender", "descender"] as const;
+  const check = (P: number, partSlots: number[], guideSlots: number[], handles: number, locked: number, ports: number) => {
+    const w = wheelHues(11 + P), c = glyphColors(P);
     expect(Object.keys(c.guides)).toEqual([...ids]);
-    expect(ids.map((g) => hue(c.guides[g]))).toEqual(w.slice(0, 8));
-    expect(hue(c.handles)).toBe(w[8]);
-    expect(hue(c.locked)).toBe(w[9]);
-    expect(hue(c.ports)).toBe(w[10]);
-    expect(c.parts.map((p) => hue(p.stroke))).toEqual([w[11], w[12], w[13]]);
-    expect(c.parts).toHaveLength(3);
+    expect(c.parts.map((p) => hue(p.stroke))).toEqual(partSlots.map((s) => w[s]));
+    expect(ids.map((g) => hue(c.guides[g]))).toEqual(guideSlots.map((s) => w[s]));
+    expect(hue(c.handles)).toBe(w[handles]);
+    expect(hue(c.locked)).toBe(w[locked]);
+    expect(hue(c.ports)).toBe(w[ports]);
+  };
+
+  it("#155 P=1, N=12: the part takes slot 0, everything else slots 1..11 in order", () => {
+    check(1, [0], [1, 2, 3, 4, 5, 6, 7, 8], 9, 10, 11);
+  });
+
+  it("#155 P=2, N=13: parts take slots 0 and 7 (round(6.5) = 7), the rest fill 1-6, 8-12", () => {
+    check(2, [0, 7], [1, 2, 3, 4, 5, 6, 8, 9], 10, 11, 12);
+    // Degrees by hand: 360 / 13 per slot.
+    const c = glyphColors(2);
+    expect(c.parts.map((p) => hue(p.stroke))).toEqual([0, (7 * 360) / 13]);
+  });
+
+  it("#155 P=3, N=14: parts take slots 0, 5, 9; guides 1,2,3,4,6,7,8,10; handles 11; locked 12; ports 13", () => {
+    check(3, [0, 5, 9], [1, 2, 3, 4, 6, 7, 8, 10], 11, 12, 13);
+  });
+
+  it("#155 P=0 gives the 11 non-part colours on wheelHues(11) in order and no parts", () => {
+    check(0, [], [0, 1, 2, 3, 4, 5, 6, 7], 8, 9, 10);
+    expect(glyphColors(0).parts).toEqual([]);
+  });
+
+  it("#155 the gap between consecutive part hues, wrapping round, is at least floor(N / P) * 360 / N for P = 1..20", () => {
+    for (let P = 1; P <= 20; P++) {
+      const N = 11 + P;
+      const hs = glyphColors(P).parts.map((p) => hue(p.stroke));
+      expect(hs, "P=" + P).toHaveLength(P);
+      const min = (Math.floor(N / P) * 360) / N;
+      for (let k = 0; k < P; k++) {
+        const next = k + 1 < P ? hs[k + 1] : hs[0] + 360;
+        expect(next - hs[k], `P=${P} k=${k}`).toBeGreaterThanOrEqual(min - 1e-9);
+      }
+    }
+  });
+
+  it("#155 owner's complaint: with 2 parts the two part hues are more than 150 degrees apart", () => {
+    const [a, b] = glyphColors(2).parts.map((p) => hue(p.stroke));
+    expect(Math.abs(b - a)).toBeGreaterThan(150);
   });
 
   // Point 7 (#96 underlay/overlay): the fill is translucent, exactly hsla(<H>, 70%, 50%, 0.25), H the stroke's hue (was a lighter opaque tint).
