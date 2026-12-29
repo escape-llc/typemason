@@ -173,6 +173,12 @@ Started 2026-12-20 from SPEC.md, AGENTS.md and the contracts of issues #11 and #
 | Z05 | both screens | Knots, handles, ports and labels are drawn at their Fit size ÷ z (glyph units), label offsets too; lines stay non-scaling | issue #143; SPEC §8 | `GlyphView.zoom.test.tsx`, `GlyphEditor.zoom.test.tsx` | |
 | Z06 | both screens | At any zoom and pan, a knot drag (glyph page) and a handle drag (editor) convert the pointer through the current view: the drop is the glyph point under the pointer | issue #143 | `GlyphView.zoom.test.tsx`, `GlyphEditor.zoom.test.tsx` | |
 
+## Glyph view colours (`glyphview.ts`; issue #155)
+
+| Id | Where | Law | Source | Proof | Notes |
+|---|---|---|---|---|---|
+| GC01 | `glyphColors(P)` | One wheel `wheelHues(11 + P)`. Part k takes slot round(k × N / P) (halves up), N = 11 + P, so the parts spread over the whole wheel; the other colours fill the free slots lowest first, in the order baseline, left, advance, right, xheight, cap, ascender, descender, handles, locked, ports. No two colours share a hue; P = 0 gives no parts | issue #155 (owner: part hues too close) | `glyphview.test.ts` | worked examples P = 1, 2, 3 in the issue |
+
 ## Narration only (not laws)
 
 Behaviour a test pins because the code does it today, with no source outside the code. These catch regressions but never set a Coverage entry.
