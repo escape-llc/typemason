@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { Maximize2, PanelRightClose, PanelRightOpen, ZoomIn, ZoomOut } from "lucide-react";
-import { Button, HStack, Text } from "#toolcrib";
+import { Button, HStack, Text, Tooltip, UIGroup } from "#toolcrib";
 import { fitView, panBy, resizeView, zoomAt, zoomLevel, type View } from "./zoom.ts";
 
 /*
@@ -133,13 +133,18 @@ export function useDrawingView(box: Box) {
 }
 export type DrawingView = ReturnType<typeof useDrawingView>;
 
-/** Zoom out / Fit / Zoom in and the read-out, for the top row. */
+/**
+ * Zoom out / Fit / Zoom in as one group of icon buttons (named by aria-label, with the key in a tooltip), then the read-out,
+ * kept together on one line; goes on the right of the top row's Toolbar.
+ */
 export function ZoomControls({ vp }: { vp: DrawingView }) {
   return (
     <HStack gap="sm" align="center">
-      <Button variant="outline" size="sm" leadingIcon={<ZoomOut aria-hidden size={14} />} onClick={vp.zoomOut}>Zoom out</Button>
-      <Button variant="outline" size="sm" leadingIcon={<Maximize2 aria-hidden size={14} />} onClick={vp.fit}>Fit</Button>
-      <Button variant="outline" size="sm" leadingIcon={<ZoomIn aria-hidden size={14} />} onClick={vp.zoomIn}>Zoom in</Button>
+      <UIGroup>
+        <Tooltip content="Zoom out (-)"><Button variant="outline" size="sm" aria-label="Zoom out" icon={<ZoomOut aria-hidden size={14} />} onClick={vp.zoomOut} /></Tooltip>
+        <Tooltip content="Fit (0)"><Button variant="outline" size="sm" aria-label="Fit" icon={<Maximize2 aria-hidden size={14} />} onClick={vp.fit} /></Tooltip>
+        <Tooltip content="Zoom in (+)"><Button variant="outline" size="sm" aria-label="Zoom in" icon={<ZoomIn aria-hidden size={14} />} onClick={vp.zoomIn} /></Tooltip>
+      </UIGroup>
       <Text as="span" size="sm" tone="secondary" mono data-testid="zoom-level">{`${Math.round(vp.z * 100)}%`}</Text>
     </HStack>
   );
