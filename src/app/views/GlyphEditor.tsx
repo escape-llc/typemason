@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Layers, ListChecks, PencilRuler, Redo2, Save, Undo2 } from "lucide-react";
 import { PageHeading } from "./PageHeading.tsx";
-import { Accordion, Alert, Button, Checkbox, HStack, Switch, Text, ToggleGroup, VStack } from "#toolcrib";
+import { Accordion, Alert, Button, Checkbox, HStack, Switch, Text, ToggleGroup, Toolbar, UIGroup, VStack } from "#toolcrib";
 import { DrawingRow, PanelToggle, SidePanel, ZoomControls, areaStyle, pageStyle, useDrawingView, useSidePanel } from "./DrawingViewport.tsx";
 import { ANGLE_STEPS, DEFAULT_ANGLE_STEP, SCALE_STEP, TENSION_STEP, dragCornerHandle, dragHandle, planKnotHandleEdit, snapCornerDrag, snapHandleDrag, type Inspected, type KnotHandleEdit } from "@core/index.ts";
 import { canRedo, canUndo, isDirty, markSaved, newHistory, record, redo, undo, type History } from "./editHistory.ts";
@@ -191,18 +191,25 @@ export function GlyphEditor({ font, glyph, masters, source, inspectSource, save,
     // The page is a raw column that fills the height it is given, so the drawing can (toolcrib has no such surface).
     <div style={pageStyle}>
       <PageHeading icon={PencilRuler}>Edit glyph {glyph} ({font})</PageHeading>
-      <HStack gap="sm" align="center" wrap>
-        <Button variant="outline" size="sm" leadingIcon={<ArrowLeft aria-hidden size={14} />} onClick={back}>Back to glyph</Button>
-        <Button variant="outline" size="sm" leadingIcon={<Undo2 aria-hidden size={14} />} disabled={!canUndo(history)} onClick={doUndo}>Undo</Button>
-        <Button variant="outline" size="sm" leadingIcon={<Redo2 aria-hidden size={14} />} disabled={!canRedo(history)} onClick={doRedo}>Redo</Button>
-        <Button size="sm" leadingIcon={<Save aria-hidden size={14} />} disabled={!dirty} onClick={doSave}>Save</Button>
-        <Text as="span" size="sm" tone="secondary" data-testid="edit-status">{dirty ? "Unsaved changes" : "Saved"}</Text>
-        {masters.length > 1 && (
-          <ToggleGroup aria-label="Master" type="single" value={master} onChange={(v) => { const n = Array.isArray(v) ? v[0] : v; if (n) setMaster(n); }} options={masters.map((m) => ({ value: m, label: m }))} />
-        )}
-        <ZoomControls vp={vp} />
-        <PanelToggle panel={panel} />
-      </HStack>
+      {/* Toolbar.Left never wraps, so the left side is a wrapping HStack: on a narrow window its buttons drop to a second line while the view controls on the right keep their place. */}
+      <Toolbar aria-label="Editor">
+        <HStack gap="sm" align="center" wrap>
+          <Button variant="outline" size="sm" leadingIcon={<ArrowLeft aria-hidden size={14} />} onClick={back}>Back to glyph</Button>
+          <UIGroup>
+            <Button variant="outline" size="sm" leadingIcon={<Undo2 aria-hidden size={14} />} disabled={!canUndo(history)} onClick={doUndo}>Undo</Button>
+            <Button variant="outline" size="sm" leadingIcon={<Redo2 aria-hidden size={14} />} disabled={!canRedo(history)} onClick={doRedo}>Redo</Button>
+          </UIGroup>
+          <Button size="sm" leadingIcon={<Save aria-hidden size={14} />} disabled={!dirty} onClick={doSave}>Save</Button>
+          <Text as="span" size="sm" tone="secondary" data-testid="edit-status">{dirty ? "Unsaved changes" : "Saved"}</Text>
+          {masters.length > 1 && (
+            <ToggleGroup aria-label="Master" type="single" value={master} onChange={(v) => { const n = Array.isArray(v) ? v[0] : v; if (n) setMaster(n); }} options={masters.map((m) => ({ value: m, label: m }))} />
+          )}
+        </HStack>
+        <Toolbar.Right>
+          <ZoomControls vp={vp} />
+          <PanelToggle panel={panel} />
+        </Toolbar.Right>
+      </Toolbar>
       {confirmLeave && (
         <Alert subtheme="warning">
           <Alert.Description>

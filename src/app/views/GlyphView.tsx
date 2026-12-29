@@ -2,7 +2,7 @@
 import { useRef, useState } from "react";
 import { Layers, ListChecks, ListTree, PencilRuler, Shapes, Stethoscope } from "lucide-react";
 import { PageHeading } from "./PageHeading.tsx";
-import { Accordion, Alert, Button, Checkbox, HStack, Switch, Text, Toggle, ToggleGroup, VStack } from "#toolcrib";
+import { Accordion, Alert, Button, Checkbox, HStack, Switch, Text, Toggle, ToggleGroup, Toolbar, VStack } from "#toolcrib";
 import { DrawingRow, PanelToggle, SidePanel, ZoomControls, areaStyle, pageStyle, useDrawingView, useSidePanel } from "./DrawingViewport.tsx";
 import type { Inspected } from "@core/index.ts";
 import { LAYERS, centreLinePath, contourPath, glyphBox, glyphColors, layersKey, parseLayers, type LayerId } from "./glyphview.ts";
@@ -72,14 +72,19 @@ export function GlyphView({ font, glyph, masters, inspect, workspace, storage, e
     // Raw column: it must fill the height the page gives it so the drawing can; toolcrib has no such surface. Theme variables only.
     <div style={pageStyle}>
       <PageHeading icon={Shapes}>Glyph {glyph} ({font})</PageHeading>
-      <HStack gap="md" align="center" wrap>
-        {onEdit && <Button variant="outline" size="sm" leadingIcon={<PencilRuler aria-hidden size={14} />} onClick={onEdit}>Edit</Button>}
-        {masters.length > 1 && (
-          <ToggleGroup aria-label="Master" type="single" value={master} onChange={(v) => { const n = Array.isArray(v) ? v[0] : v; if (n) { setMaster(n); setSelected(null); } }} options={masters.map((m) => ({ value: m, label: m }))} />
-        )}
-        <ZoomControls vp={vp} />
-        <PanelToggle panel={panel} />
-      </HStack>
+      {/* Toolbar.Left never wraps, so the left side is a wrapping HStack: on a narrow window its buttons drop to a second line while the view controls on the right keep their place. */}
+      <Toolbar aria-label="Glyph">
+        <HStack gap="sm" align="center" wrap>
+          {onEdit && <Button variant="outline" size="sm" leadingIcon={<PencilRuler aria-hidden size={14} />} onClick={onEdit}>Edit</Button>}
+          {masters.length > 1 && (
+            <ToggleGroup aria-label="Master" type="single" value={master} onChange={(v) => { const n = Array.isArray(v) ? v[0] : v; if (n) { setMaster(n); setSelected(null); } }} options={masters.map((m) => ({ value: m, label: m }))} />
+          )}
+        </HStack>
+        <Toolbar.Right>
+          <ZoomControls vp={vp} />
+          <PanelToggle panel={panel} />
+        </Toolbar.Right>
+      </Toolbar>
       <DrawingRow drawing={
       <div data-testid="drawing-area" ref={vp.areaRef} style={areaStyle}>
           <svg role="img" onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => setBoth(null)} {...vp.svgProps} style={{ cursor: vp.cursor, touchAction: "none" }} aria-label={`${glyph} ${master}`} viewBox={vp.viewBox} width="100%" height="100%">
