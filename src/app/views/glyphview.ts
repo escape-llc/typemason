@@ -81,17 +81,25 @@ const soft = (h: number) => `hsl(${h}, 45%, 62%)`; // underlay: guides
 const bold = (h: number) => `hsl(${h}, 90%, 36%)`; // overlay: handles, locked knots, ports
 
 /**
- * Every colour in the glyph view, all from one wheel of `11 + partCount` hues: the eight guides take the first eight,
- * the handles the ninth, locked knots the tenth, ports the eleventh, then one per part in instance order. No two things share a hue.
+ * Every colour in the glyph view, all from one wheel of `11 + partCount` hues, so no two things share a hue.
+ * The parts are spread evenly round the whole wheel (part k takes slot round(k * N / P), N the wheel size, P the part count),
+ * so their hues are far apart. The eleven other colours (eight guides, handles, locked knots, ports) fill the slots the parts
+ * leave free, lowest first, in that order.
  */
 export function glyphColors(partCount: number): GlyphColors {
-  const h = wheelHues(11 + partCount);
+  const n = 11 + partCount;
+  const w = wheelHues(n);
+  const partSlots = Array.from({ length: partCount }, (_, k) => Math.round((k * n) / partCount));
+  const taken = new Set(partSlots);
+  const free: number[] = [];
+  for (let s = 0; s < n; s++) if (!taken.has(s)) free.push(s);
+  const h = (i: number) => w[free[i]!]!;
   return {
-    guides: { baseline: soft(h[0]!), left: soft(h[1]!), advance: soft(h[2]!), right: soft(h[3]!), xheight: soft(h[4]!), cap: soft(h[5]!), ascender: soft(h[6]!), descender: soft(h[7]!) },
-    handles: bold(h[8]!),
-    locked: bold(h[9]!),
-    ports: bold(h[10]!),
+    guides: { baseline: soft(h(0)), left: soft(h(1)), advance: soft(h(2)), right: soft(h(3)), xheight: soft(h(4)), cap: soft(h(5)), ascender: soft(h(6)), descender: soft(h(7)) },
+    handles: bold(h(8)),
+    locked: bold(h(9)),
+    ports: bold(h(10)),
     labels: { knot: "hsl(0, 0%, 8%)", port: "hsl(0, 0%, 30%)" },
-    parts: h.slice(11).map((x) => ({ fill: tint(x), stroke: stroke(x) })),
+    parts: partSlots.map((s) => ({ fill: tint(w[s]!), stroke: stroke(w[s]!) })),
   };
 }
