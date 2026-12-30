@@ -385,6 +385,67 @@ export function planParamEdit(source: string, glyph: string, instance: string, p
   return { ok: true, source: source.slice(0, at) + out + source.slice(end) };
 }
 
+type YPair = { key: unknown; value: unknown };
+const pairStart = (p: YPair) => rangeOf(p.key)?.[0] ?? null;
+const pairEnd = (p: YPair) => tailOf(p.value ?? p.key);
+
+/**
+ * Remove item `i` of a map from the source text, as a text patch. A flow map loses the item and one separating comma with its spacing.
+ * A block map loses the item's own lines. Returns the new source, or null when a position is missing.
+ */
+function removeItem(source: string, map: { flow?: boolean | null; items: YPair[] }, i: number): string | null {
+  const item = map.items[i]!;
+  const start = pairStart(item), end = pairEnd(item);
+  if (start === null || end === null) return null;
+  const only = map.items.length === 1;
+  if (map.flow) {
+    if (only) return source.slice(0, start) + source.slice(end);
+    if (i > 0) { const from = pairEnd(map.items[i - 1]!); return from === null ? null : source.slice(0, from) + source.slice(end); }
+    const next = pairStart(map.items[i + 1]!);
+    return next === null ? null : source.slice(0, start) + source.slice(next);
+  }
+  const lineStart = source.lastIndexOf("\n", start - 1) + 1;
+  if (source.slice(lineStart, start).trim() !== "") {
+    // The first key shares its line with a "- " marker: take it up to the next key instead.
+    const next = i + 1 < map.items.length ? pairStart(map.items[i + 1]!) : null;
+    return next === null ? null : source.slice(0, start) + source.slice(next);
+  }
+  const eol = source.indexOf("\n", end);
+  if (eol < 0) return source.slice(0, Math.max(0, lineStart - 1)) + source.slice(source.length);
+  return source.slice(0, lineStart) + source.slice(eol + 1);
+}
+
+/**
+ * Take `with.<param>` of one instance out of the Glyph YAML, so the part's default applies. A text patch, the reverse of
+ * `planParamEdit`: a flow `with` loses the entry and one comma, a block `with` loses the entry's lines, and when the last entry goes
+ * the whole `with` key goes. A param that is not set returns the source unchanged. Refused (nothing written) when the param is not
+ * a name or its present value is not a single value, or the glyph or instance is not there.
+ */
+export function planParamRemove(source: string, glyph: string, instance: string, param: string): KnotEdit {
+  const label = `Glyph ${glyph}, instance ${instance}, param ${param}`;
+  const fail = (...errors: string[]): KnotEdit => ({ ok: false, errors });
+  const doc = parseDocument(source);
+  if (doc.errors.length > 0) return fail(`Glyph ${glyph}: the source is not valid YAML: ${doc.errors[0]!.message}`);
+  const name = get(get(doc.contents, "metadata"), "name");
+  if (!isScalar(name) || name.value !== glyph) return fail(`Glyph ${glyph}: not found in this document (it holds ${isScalar(name) ? String(name.value) : "no Glyph"})`);
+  const use = get(get(doc.contents, "spec"), "use");
+  const inst = isSeq(use) ? use.items.find((i) => isMap(i) && i.get("id") === instance) : undefined;
+  if (!inst || !isMap(inst)) return fail(`${label}: no instance "${instance}" in use`);
+  if (!IDENT.test(param)) return fail(`${label}: "${param}" is not a param name; expected a name of letters, digits and _, not starting with a digit`);
+  const wnode = get(inst, "with");
+  if (!wnode || (isScalar(wnode) && wnode.value === null)) return { ok: true, source };
+  if (!isMap(wnode)) return fail(`${label}: "with" is not a map of params`);
+  const at = wnode.items.findIndex((p) => isScalar(p.key) && String(p.key.value) === param);
+  if (at < 0) return { ok: true, source };
+  const v = wnode.items[at]!.value;
+  if (!isScalar(v) || v.value === null) return fail(`${label}: the present value of ${param} is not a single value, so it is not edited here. Edit it in the YAML.`);
+  let out: string | null;
+  if (wnode.items.length > 1) out = removeItem(source, wnode as never, at);
+  else out = removeItem(source, inst as never, inst.items.findIndex((p) => p.value === wnode));
+  if (out === null) return fail(`${label}: the entry has no position in the source`);
+  return { ok: true, source: out };
+}
+
 /** An angle reduced into (-180, 180], 3 decimals, never -0. */
 const halfTurn = (d: number) => {
   let r = ((d % 360) + 360) % 360;

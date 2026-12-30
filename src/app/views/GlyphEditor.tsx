@@ -1,10 +1,10 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Layers, ListChecks, PencilRuler, Redo2, Save, Undo2 } from "lucide-react";
+import { ArrowLeft, Layers, ListChecks, PencilRuler, Redo2, RotateCcw, Save, Undo2 } from "lucide-react";
 import { PageHeading } from "./PageHeading.tsx";
 import { Accordion, Alert, Button, Checkbox, HStack, Input, Switch, Text, ToggleGroup, Toolbar, UIGroup, VStack } from "#toolcrib";
 import { DrawingRow, PanelToggle, SidePanel, ZoomControls, areaStyle, pageStyle, useDrawingView, useSidePanel } from "./DrawingViewport.tsx";
-import { ANGLE_STEPS, DEFAULT_ANGLE_STEP, SCALE_STEP, TENSION_STEP, dragCornerHandle, dragHandle, planKnotHandleEdit, planParamEdit, snapCornerDrag, snapHandleDrag, type Inspected, type KnotHandleEdit } from "@core/index.ts";
+import { ANGLE_STEPS, DEFAULT_ANGLE_STEP, SCALE_STEP, TENSION_STEP, dragCornerHandle, dragHandle, planKnotHandleEdit, planParamEdit, planParamRemove, snapCornerDrag, snapHandleDrag, type Inspected, type KnotHandleEdit } from "@core/index.ts";
 import { canRedo, canUndo, isDirty, markSaved, newHistory, record, redo, undo, type History } from "./editHistory.ts";
 import { LAYERS, centreLinePath, contourPath, glyphBox, glyphColors, layersKey, parseLayers, type LayerId } from "./glyphview.ts";
 import { GuideLegend, GuideLines, HALO, portGroups } from "./GlyphGuides.tsx";
@@ -89,15 +89,24 @@ export function GlyphEditor({ font, glyph, masters, source, inspectSource, save,
     return d.ok ? { ok: true, mode: "locked", dir: d.dir, tension: d.tension, capped: d.capped } : d;
   };
   // The dear half: write the edit into the text and inspect it (reloads the foundry), refusing anything that adds an error.
-  const planEdit = (edit: KnotHandleEdit): { ok: true; source: string; ins: Inspected } | { ok: false; errors: string[] } => {
-    if (!ins || !active) return { ok: false, errors: [] };
-    const plan = planKnotHandleEdit(history.present, glyph, active.instance, active.index, edit, { values: ins.scope ?? {} });
-    if (!plan.ok) return { ok: false, errors: plan.errors };
-    const after = inspectSource(plan.source, master);
+  // Inspect an edited text and refuse it with a specific reason: the errors the edit adds, each under what was edited.
+  const checkEdited = (text: string, label: string): { ok: true; ins: Inspected } | { ok: false; errors: string[] } => {
+    const after = inspectSource(text, master);
+    if (!after) return { ok: false, errors: [`${label}: the edited glyph could not be inspected, so the edit cannot be checked and was not made`] };
     const before = errorMessages(ins);
     const added = [...errorMessages(after)].filter((m) => !before.has(m));
-    if (added.length > 0 || !after) return { ok: false, errors: added };
-    return { ok: true, source: plan.source, ins: after };
+    if (added.length > 0) return { ok: false, errors: added.map((m) => `${label}: ${m}`) };
+    if (after.instances.length === 0 && (ins?.instances.length ?? 0) > 0) return { ok: false, errors: [`${label}: the foundry builds nothing from the edited glyph; expected the glyph to keep its parts`] };
+    return { ok: true, ins: after };
+  };
+  const planEdit = (edit: KnotHandleEdit): { ok: true; source: string; ins: Inspected } | { ok: false; errors: string[] } => {
+    if (!ins || !active) return { ok: false, errors: [`Glyph ${glyph}: there is no knot to edit; select a knot first`] };
+    const label = `Glyph ${glyph}, instance ${active.instance}, knot #${active.index} (${edit.smooth ? "Make smooth" : "handle drag"})`;
+    const plan = planKnotHandleEdit(history.present, glyph, active.instance, active.index, edit, { values: ins.scope ?? {} });
+    if (!plan.ok) return { ok: false, errors: plan.errors };
+    const checked = checkEdited(plan.source, label);
+    if (!checked.ok) return checked;
+    return { ok: true, source: plan.source, ins: checked.ins };
   };
   const planSnapped = (d: Extract<Snapped, { ok: true }>) => planEdit(d.mode === "locked" ? { dir: d.dir, tension: d.tension } : { [d.side]: { turn: d.turn, scale: d.scale } });
   // The key names the mode and every field written, so a locked and an unlocked drag never share a cached plan.
@@ -106,7 +115,7 @@ export function GlyphEditor({ font, glyph, masters, source, inspectSource, save,
   // Release reuses the preview when it landed on the same snapped result, so it does not inspect the same text twice.
   const planDrag = (g: HandleDrag): { ok: true; source: string; ins: Inspected } | { ok: false; errors: string[] } => {
     const dragged = snapDrag(g);
-    if (!dragged.ok) return { ok: false, errors: dragged.error ? [dragged.error] : [] };
+    if (!dragged.ok) return { ok: false, errors: [dragged.error || `Glyph ${glyph}: the handle drag could not be placed; select a knot and drag one of its handles`] };
     const cached = livePlan.current;
     return cached && cached.key === snapKey(dragged) ? cached.result : planSnapped(dragged);
   };
@@ -124,12 +133,19 @@ export function GlyphEditor({ font, glyph, masters, source, inspectSource, save,
     const plan = planParamEdit(history.present, glyph, d.instance, d.param, d.text);
     if (!plan.ok) return { ok: false, errors: plan.errors };
     if (plan.source === history.present) return { ok: true, source: plan.source, ins };
-    const after = inspectSource(plan.source, master);
-    if (!after) return { ok: false, errors: [`${label}: the foundry refuses to build with this value (a unit or name it does not accept); expected a value of the param's own kind, such as a length or an angle`] };
-    const before = errorMessages(ins);
-    const added = [...errorMessages(after)].filter((m) => !before.has(m));
-    if (added.length > 0) return { ok: false, errors: added.map((m) => `${label}: ${m}`) };
-    return { ok: true, source: plan.source, ins: after };
+    const checked = checkEdited(plan.source, label);
+    return checked.ok ? { ok: true, source: plan.source, ins: checked.ins } : checked;
+  };
+  // Use default: take the param's entry out of the glyph's `with`, through the same refusal as a typed edit; recorded at once.
+  const useDefault = (instance: string, param: string) => {
+    const label = `Glyph ${glyph}, instance ${instance}, param ${param} (use default)`;
+    const plan = planParamRemove(history.present, glyph, instance, param);
+    if (!plan.ok) { setErrors(plan.errors); return; }
+    if (plan.source === history.present) return;
+    const checked = checkEdited(plan.source, label);
+    if (!checked.ok) { setErrors(checked.errors); return; }
+    setDraft(null);
+    apply(plan.source);
   };
   const paramPreview = useMemo(() => (draft ? planParam(draft) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- planParam reads only these
@@ -347,6 +363,7 @@ export function GlyphEditor({ font, glyph, masters, source, inspectSource, save,
                         <Text as="span" size="sm" weight="bold">{r.name}</Text>
                         <HStack gap="sm" align="center">
                           {!r.given && <Text as="span" size="sm" tone="secondary">default</Text>}
+                          {r.given && <Button size="sm" variant="ghost" aria-label={`Use default for ${i.id} ${r.name}`} icon={<RotateCcw aria-hidden size={14} />} onClick={() => useDefault(i.id, r.name)} />}
                           <Text as="span" size="sm" mono data-testid={`param-value-${i.id}-${r.name}`}>{shown.value.toFixed(2)}</Text>
                         </HStack>
                       </HStack>
