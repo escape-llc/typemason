@@ -43,6 +43,17 @@ export function loadFoundry(files: SourceFile[]): Loaded {
   return { counts, diagnostics, fonts, codepoints, masters, inspect };
 }
 
+/**
+ * What the editor gets for an edited glyph file: the real inspection when the Font binds, else an inspection with no instances
+ * whose diagnostics hold the load and bind errors (so a refusal can say why).
+ */
+export function inspectEdited(loaded: Loaded, font: string, glyph: string, master: string): Inspected {
+  const ins = loaded.inspect(font, glyph, master);
+  if (ins) return ins;
+  const zero = { minX: 0, minY: 0, maxX: 0, maxY: 0 };
+  return { instances: [], trims: [], attaches: [], diagnostics: loaded.diagnostics.filter((d) => d.severity === "error"), bbox: zero, advance: 0, lsb: 0, rsb: 0, anchors: {}, scope: {} };
+}
+
 export function summarize(files: SourceFile[]): Summary {
   const loaded = load(files, parse(schemaText));
   const bound = bindAll(loaded.project);

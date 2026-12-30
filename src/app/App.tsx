@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, ArrowRight, FolderOpen, LayoutDashboard, Languages, ListChecks, Stethoscope } from "lucide-react";
 import { Alert, AppShell, Breadcrumb, Button, HStack, Sidebar, Text, ToolcribProvider } from "#toolcrib";
 import { format, knotLocks, planKnotEdit } from "@core/index.ts";
-import { foundryFiles, glyphSource, loadFoundry } from "./foundry.ts";
+import { foundryFiles, glyphSource, inspectEdited, loadFoundry } from "./foundry.ts";
 import { diagnosticRows, totals } from "./views/diagnostics.ts";
 import { OverviewView } from "./views/OverviewView.tsx";
 import { DiagnosticsView } from "./views/DiagnosticsView.tsx";
@@ -84,7 +84,8 @@ export function App({ launcher, jobs, readOutput }: { launcher?: Launcher; jobs?
   const glyphFile = open && ws ? glyphSource(ws.files, open.glyph) : undefined;
   const locks = useMemo(() => (glyphFile && open ? knotLocks(glyphFile.text, open.glyph) : {}), [glyphFile, open]);
   // The edit screen inspects the glyph as if its text were the file, without touching the workspace.
-  const inspectSource = (text: string, master: string) => (open && glyphFile ? loadFoundry(ws!.files.map((f) => (f === glyphFile ? { ...f, text } : f))).inspect(open.font, open.glyph, master) : null);
+  // An edit the Font cannot be bound with comes back as an inspection with no instances and the errors; null only without a glyph file.
+  const inspectSource = (text: string, master: string) => (open && glyphFile ? inspectEdited(loadFoundry(ws!.files.map((f) => (f === glyphFile ? { ...f, text } : f))), open.font, open.glyph, master) : null);
   const saveSource = async (text: string) => {
     if (!ws || !glyphFile) return { ok: false as const, errors: ["No source file found for this glyph."] };
     try { await launcher?.writeSource?.(glyphFile.path, text); } catch (e) { return { ok: false as const, errors: [`Could not save ${glyphFile.path}: ${message(e)}`] }; }
