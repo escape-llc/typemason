@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Layers, ListChecks, PencilRuler, Redo2, RotateCcw, Save, Undo2 } from "lucide-react";
 import { PageHeading } from "./PageHeading.tsx";
-import { Accordion, Alert, Button, Checkbox, HStack, Input, Switch, Text, ToggleGroup, Toolbar, UIGroup, VStack } from "#toolcrib";
+import { Accordion, Alert, Button, Checkbox, HStack, Input, Switch, Text, ToggleGroup, Toolbar, Tooltip, UIGroup, VStack } from "#toolcrib";
 import { DrawingRow, PanelToggle, SidePanel, ZoomControls, areaStyle, pageStyle, useDrawingView, useSidePanel } from "./DrawingViewport.tsx";
 import { ANGLE_STEPS, DEFAULT_ANGLE_STEP, SCALE_STEP, TENSION_STEP, dragCornerHandle, dragHandle, planKnotHandleEdit, planParamEdit, planParamRemove, snapCornerDrag, snapHandleDrag, type Inspected, type KnotHandleEdit } from "@core/index.ts";
 import { canRedo, canUndo, isDirty, markSaved, newHistory, record, redo, undo, type History } from "./editHistory.ts";
@@ -363,7 +363,7 @@ export function GlyphEditor({ font, glyph, masters, source, inspectSource, save,
                         <Text as="span" size="sm" weight="bold">{r.name}</Text>
                         <HStack gap="sm" align="center">
                           {!r.given && <Text as="span" size="sm" tone="secondary">default</Text>}
-                          {r.given && <Button size="sm" variant="ghost" aria-label={`Use default for ${i.id} ${r.name}`} icon={<RotateCcw aria-hidden size={14} />} onClick={() => useDefault(i.id, r.name)} />}
+                          {r.given && <Tooltip content="Use default"><Button size="sm" variant="ghost" aria-label={`Use default for ${i.id} ${r.name}`} icon={<RotateCcw aria-hidden size={14} />} onClick={() => useDefault(i.id, r.name)} /></Tooltip>}
                           <Text as="span" size="sm" mono data-testid={`param-value-${i.id}-${r.name}`}>{shown.value.toFixed(2)}</Text>
                         </HStack>
                       </HStack>
